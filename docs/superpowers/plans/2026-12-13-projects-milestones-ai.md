@@ -347,6 +347,18 @@ Routes: GET/POST `/projects/:id/milestones`; PATCH/DELETE `/milestones/:id`; POS
 
 # Phase 3: Portfolio, project page, timeline, brief
 
+**As built (13 Dec 2026).** Where the build differs from the task text below, this list wins:
+
+- The response shapes live in `src/shared/exec/recordViews.ts`. `buildPortfolio` answers `{ today, areas }` and `buildTimeline(input, from, to, today)` answers `{ from, to, today, rows }`; a card also carries `openTasks` and `daysSinceUpdate`.
+- The three read routes share one file, `server/exec/routes/portfolio.ts` (`portfolioRouter`, `timelineRouter`, `searchRouter`). The client hooks for the whole record are in `src/api/record.ts`, not one file per entity.
+- `GET /projects/:id/brief` answers JSON unless `?format=md` is sent. The JSON carries every milestone, dropped ones too, so the page can reopen one. The markdown leaves dropped milestones out, lists their open tasks under "Other open tasks", and numbers each milestone by its place among all of them (the number `POST /milestones/:id/reorder` takes). One-line fields are flattened to one line and the later lines of an update body are indented, so nothing a caller writes can open a section of its own.
+- Added `GET /projects/:id/history?limit=`: the project's events plus a title for every id they mention, so the history can name a task that was closed or moved away. The page asks for the latest 100.
+- `GET /timeline` defaults to 14 days before today to 90 days after; with only a past `to` it opens 90 days before it. A window over 800 days is refused. `projects=` shows the named projects even when archived. Rows follow the portfolio order (area, then set order, then name).
+- Search treats control characters as spaces between words. There is no search screen yet; the route is for the API in Phase 4.
+- The timeline is at `/projects/timeline`, linked from the Portfolio. Its zooms are Weeks (14 days), Month (42) and Quarter (119), each opening on the first day of a planning week.
+- The inline "add task" captures the task (POST `/tasks`) and then files it (PATCH with `projectId`, `milestoneId`, `status: 'later'`); if filing fails the capture is deleted again. Tasks have no order inside a milestone (there is no column for it); they are listed by due date. Milestones reorder with Up and Down and by dragging.
+- `src/screens/Projects.tsx` and its test are no longer routed but were not deleted: `git rm` needs Ali's approval in this session. They are safe to delete.
+
 ### Task 3.1: Pure read models
 
 **Files:** Create `src/shared/exec/portfolio.ts`, `brief.ts`, `timeline.ts` with tests.

@@ -9,9 +9,11 @@ const answer = (url: string) =>
     ? json(SETTINGS)
     : url.includes('/days/')
       ? json(makeDayView())
-      : /\/(must-ships|tasks|projects)/.test(url)
-        ? json([])
-        : healthOk();
+      : url.endsWith('/portfolio')
+        ? json({ today: '2026-09-29', areas: [] })
+        : /\/(must-ships|tasks|projects)/.test(url)
+          ? json([])
+          : healthOk();
 
 beforeEach(() => vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => answer(String(input)))));
 afterEach(() => vi.unstubAllGlobals());
@@ -30,7 +32,7 @@ describe('the app shell', () => {
       'Today',
       'Week',
       'Inbox',
-      'Projects',
+      'Portfolio',
       'Review',
     ]);
   });
@@ -38,7 +40,7 @@ describe('the app shell', () => {
   it.each([
     ['/week', 'Week'],
     ['/inbox', 'Inbox'],
-    ['/projects', 'Projects'],
+    ['/projects', 'Portfolio'],
     ['/review', 'Review'],
   ])('shows %s inside the shell', async (path, title) => {
     renderRoute(path);

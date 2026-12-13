@@ -14,6 +14,7 @@ import { deepWorkRouter } from './routes/deepWork';
 import { milestonesRouter } from './routes/milestones';
 import { updatesRouter } from './routes/updates';
 import { eventsRouter } from './routes/events';
+import { portfolioRouter, timelineRouter, searchRouter } from './routes/portfolio';
 
 export type ExecRouterOptions = { extend?: (router: Router) => void };
 
@@ -56,6 +57,9 @@ export function createExecRouter(db: Database.Database, options?: ExecRouterOpti
   router.use('/milestones', milestonesRouter(db));
   router.use('/updates', updatesRouter(db));
   router.use('/events', eventsRouter(db));
+  router.use('/portfolio', portfolioRouter(db));
+  router.use('/timeline', timelineRouter(db));
+  router.use('/search', searchRouter(db));
   // Test-only hook: registers routes after the router's own, before the 404
   // catch-all and the error handler. Production never passes it.
   options?.extend?.(router);

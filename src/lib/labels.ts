@@ -1,5 +1,6 @@
 import type { DeepWorkBlock, MustShipStatus } from '../shared/exec/todaySchemas';
-import type { Outcome, OutcomeCategory, ProjectStatus, ReviewReason } from '../shared/exec/schemas';
+import type { Area, Outcome, OutcomeCategory, ProjectStatus, Rag, ReviewReason } from '../shared/exec/schemas';
+import type { MilestoneStatus, UpdateKind } from '../shared/exec/projectSchemas';
 
 export const CATEGORY_LABELS: Record<OutcomeCategory, string> = {
   office: 'Office',
@@ -26,6 +27,37 @@ export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
   active: 'Active',
   done: 'Done',
   archived: 'Archived',
+};
+
+export const AREA_LABELS: Record<Area, string> = {
+  job: 'Job',
+  business: 'Business',
+  partner: 'Partner',
+  future: 'Future',
+  build: 'Build',
+  personal: 'Personal',
+};
+
+export const RAG_LABELS: Record<Rag, string> = {
+  green: 'Green',
+  amber: 'Amber',
+  red: 'Red',
+  none: 'No RAG',
+};
+
+export const MILESTONE_STATUS_LABELS: Record<MilestoneStatus, string> = {
+  planned: 'Planned',
+  active: 'Active',
+  done: 'Done',
+  dropped: 'Dropped',
+};
+
+export const UPDATE_KIND_LABELS: Record<UpdateKind, string> = {
+  update: 'Update',
+  decision: 'Decision',
+  risk: 'Risk',
+  status: 'Status',
+  meeting: 'Meeting',
 };
 
 export const MUST_SHIP_STATUS_LABELS: Record<MustShipStatus, string> = {

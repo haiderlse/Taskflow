@@ -8,7 +8,8 @@ const NAV = [
   { to: '/', label: 'Today', end: true },
   { to: '/week', label: 'Week', end: false },
   { to: '/inbox', label: 'Inbox', end: false },
-  { to: '/projects', label: 'Projects', end: false },
+  // Portfolio took the place of the Projects list at the same address, so the menu stays at five.
+  { to: '/projects', label: 'Portfolio', end: false },
   { to: '/review', label: 'Review', end: false },
 ];
 

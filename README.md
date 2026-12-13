@@ -87,7 +87,26 @@ week — each needs a definition of done, and a title that reads like an
 activity ("Work on…", "Look into…") gets a nudge to say what will exist when
 it is finished. A fourth is never added: on `/week`, "Replace an outcome"
 asks which one gives up its slot, and why. Progress on each outcome is set by
-hand on `/week`. Projects live at `/projects`, work and build kept apart.
+hand on `/week`.
+
+## Portfolio, project page and timeline
+
+"Portfolio" in the menu (`/projects`) shows every project that is not archived,
+grouped by area. Each card has the RAG colour with its word, the goal, the next
+move, the milestone the project is on with its progress, and counts of open,
+overdue and owed tasks. A card goes grey when the project has had no update for
+more than 14 days. New projects are added on the same page.
+
+A project's page holds its brief (edit it in place; a RAG change asks why),
+its milestones with their open tasks (fold them, add a task inline, tick one
+done, set a due date, reorder with Up and Down or by dragging), what is owed to
+you with Chased and Received, the update log, the long context, and the history
+of every change, each with an Undo. "Brief as markdown" opens the same brief as
+a text document for an AI to read.
+
+`/projects/timeline` draws one row per project: a bar for each dated milestone,
+a dot for each due task (red when overdue) and a line for today, over two
+weeks, six weeks or a quarter.
 
 ## Today and the Must Ship
 
@@ -143,11 +162,15 @@ Each project carries what it is for: an area (`job`, `business`, `partner`,
 people and links. Under it sit milestones (ordered, with dates and a status), a
 dated log of updates (`update`, `decision`, `risk`, `meeting`; a `status` entry
 is written by itself when the RAG changes) and the tasks, each of which may
-belong to one milestone of its own project. The screens for these arrive next;
-the API under `/api/exec` is live:
+belong to one milestone of its own project. The API under `/api/exec`:
 
 | Method and path | Does |
 |---|---|
+| GET `/portfolio` | every project that is not archived, grouped by area, with its counts |
+| GET `/projects/:id/brief` (`?format=md` for markdown) | the one document to read first about a project |
+| GET `/projects/:id/history?limit=` | the project's changes, with a title for everything they mention |
+| GET `/timeline?from=&to=&projects=` | milestone bars and due tasks between two dates (at most 800 days) |
+| GET `/search?q=` | full-text search over projects, milestones, tasks and updates (50 results) |
 | GET/POST `/projects/:id/milestones` | list in order, add at the end |
 | PATCH/DELETE `/milestones/:id`, POST `/milestones/:id/reorder` `{ position }` | change, remove (its tasks stay in the project), move |
 | GET/POST `/projects/:id/updates`, PATCH `/updates/:id` | the update log |

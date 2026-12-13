@@ -1,0 +1,110 @@
+import { useState, type DragEvent } from 'react';
+import { ProgressBar } from '../ProgressBar';
+import { TaskRows } from './TaskRows';
+import { AddTaskForm } from './AddTaskForm';
+import { MilestoneForm } from './MilestoneForm';
+import { CARD, QUIET, SMALL_FIELD } from '../ui';
+import { useDeleteMilestone, useUpdateMilestone } from '../../api/record';
+import { useReportError } from '../../api/errors';
+import { MILESTONE_STATUS_LABELS } from '../../lib/labels';
+import { formatDay } from '../../shared/exec/dates';
+import { CLOSED_MILESTONE_STATUSES, MILESTONE_STATUSES, type MilestoneStatus } from '../../shared/exec/projectSchemas';
+import type { Project } from '../../shared/exec/schemas';
+import type { Brief } from '../../shared/exec/recordViews';
+
+export const MILESTONE_DRAG_TYPE = 'application/x-taskflow-milestone';
+
+type Props = {
+  entry: Brief['milestones'][number];
+  project: Project;
+  today: string;
+  /** 1 is first. */
+  position: number;
+  count: number;
+  moving: boolean;
+  /** Moves the milestone with this id to a position; used by the buttons and by a drop. */
+  onMove: (id: string, position: number) => void;
+};
+
+function dates(start: string | null, due: string | null, today: string): string {
+  if (start && due) return `${formatDay(start, today)} to ${formatDay(due, today)}`;
+  if (due) return `due ${formatDay(due, today)}`;
+  return start ? `starts ${formatDay(start, today)}` : 'no dates';
+}
+
+/** One milestone: a header that folds, its open tasks, and an inline "add task". Drag the header, or use Up and Down, to reorder. */
+export function MilestoneSection({ entry, project, today, position, count, moving, onMove }: Props) {
+  const { milestone, done, total, openTasks } = entry;
+  const [open, setOpen] = useState(!CLOSED_MILESTONE_STATUSES.includes(milestone.status));
+  const [mode, setMode] = useState<'view' | 'edit' | 'delete'>('view');
+  const update = useUpdateMilestone();
+  const remove = useDeleteMilestone();
+  const report = useReportError();
+  const save = (patch: Parameters<typeof update.mutate>[0]['patch'], done?: () => void) =>
+    update.mutate({ id: milestone.id, patch }, { onSuccess: done, onError: report('update the milestone') });
+
+  const onDragStart = (event: DragEvent) => {
+    event.dataTransfer.setData(MILESTONE_DRAG_TYPE, milestone.id);
+    event.dataTransfer.effectAllowed = 'move';
+  };
+  const onDragOver = (event: DragEvent) => {
+    // No drop while a move is being saved: the positions on screen are about to change.
+    if (!moving && event.dataTransfer.types.includes(MILESTONE_DRAG_TYPE)) event.preventDefault();
+  };
+  const onDrop = (event: DragEvent) => {
+    const id = event.dataTransfer.getData(MILESTONE_DRAG_TYPE);
+    if (!id || moving) return;
+    event.preventDefault();
+    if (id !== milestone.id) onMove(id, position);
+  };
+
+  return (
+    <section aria-label={milestone.title} onDragOver={onDragOver} onDrop={onDrop} className={`${CARD} space-y-3`}>
+      <div draggable onDragStart={onDragStart} className="flex cursor-grab flex-wrap items-center gap-x-3 gap-y-2">
+        <h3 className="min-w-0 flex-1 font-medium">
+          <button type="button" aria-expanded={open} onClick={() => setOpen((current) => !current)} className="text-left">
+            <span aria-hidden="true" className="mr-2 inline-block w-3 text-ink-muted">{open ? '▾' : '▸'}</span>
+            {milestone.title}
+          </button>
+        </h3>
+        <span className="text-sm text-ink-muted">{dates(milestone.startDate, milestone.dueDate, today)}</span>
+        <select
+          aria-label={`Status of ${milestone.title}`}
+          value={milestone.status}
+          onChange={(e) => save({ status: e.target.value as MilestoneStatus })}
+          className={SMALL_FIELD}
+        >
+          {MILESTONE_STATUSES.map((status) => <option key={status} value={status}>{MILESTONE_STATUS_LABELS[status]}</option>)}
+        </select>
+      </div>
+      <ProgressBar label={`${milestone.title} progress`} done={done} total={total} />
+      {open && mode === 'view' && (
+        <>
+          {milestone.definitionOfDone && <p className="whitespace-pre-wrap text-sm"><span className="text-ink-muted">Done when: </span>{milestone.definitionOfDone}</p>}
+          <TaskRows tasks={openTasks} today={today} />
+          <AddTaskForm project={project} milestoneId={milestone.id} label={`New task in ${milestone.title}`} />
+          <div className="flex flex-wrap gap-1">
+            <button type="button" aria-label={`Move ${milestone.title} up`} disabled={position === 1 || moving} onClick={() => onMove(milestone.id, position - 1)} className={QUIET}>Up</button>
+            <button type="button" aria-label={`Move ${milestone.title} down`} disabled={position === count || moving} onClick={() => onMove(milestone.id, position + 1)} className={QUIET}>Down</button>
+            <button type="button" aria-label={`Edit ${milestone.title}`} onClick={() => setMode('edit')} className={QUIET}>Edit</button>
+            <button type="button" aria-label={`Delete ${milestone.title}`} onClick={() => setMode('delete')} className={QUIET}>Delete</button>
+          </div>
+        </>
+      )}
+      {open && mode === 'edit' && (
+        <MilestoneForm initial={milestone} submitLabel="Save milestone" pending={update.isPending} onCancel={() => setMode('view')} onSubmit={(fields) => save(fields, () => setMode('view'))} />
+      )}
+      {open && mode === 'delete' && (
+        <div role="alertdialog" aria-label={`Delete ${milestone.title}?`} className="space-y-2 text-sm">
+          <p>Delete this milestone? Its tasks stay in the project, and the deletion can be undone from the history.</p>
+          <div className="flex gap-2">
+            <button type="button" disabled={remove.isPending} onClick={() => remove.mutate(milestone.id, { onError: report('delete the milestone') })} className="rounded bg-red-700 px-3 py-1.5 text-sm text-white disabled:opacity-40">
+              Delete milestone
+            </button>
+            <button type="button" onClick={() => setMode('view')} className={QUIET}>Keep it</button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

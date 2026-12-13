@@ -8,7 +8,7 @@ test('Today opens with the first-week banner and a working API', async ({ page }
     'Today',
     'Week',
     'Inbox',
-    'Projects',
+    'Portfolio',
     'Review',
   ]);
   await expect(page.getByRole('status')).toHaveCount(0);
@@ -16,7 +16,7 @@ test('Today opens with the first-week banner and a working API', async ({ page }
 
 test('the primary navigation reaches every screen', async ({ page }) => {
   await page.goto('/');
-  for (const name of ['Week', 'Inbox', 'Projects', 'Review']) {
+  for (const name of ['Week', 'Inbox', 'Portfolio', 'Review']) {
     await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name }).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
   }

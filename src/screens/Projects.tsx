@@ -51,7 +51,10 @@ function Group({ label, projects }: { label: 'Work' | 'Build'; projects: Project
   );
 }
 
-/** Spec C "Projects": a list, never a board, with work and build kept apart (§16). */
+/**
+ * Spec C "Projects": a list, never a board, with work and build kept apart (§16).
+ * No longer routed: Portfolio replaced it at /projects on 13 Dec 2026. Safe to delete with its test.
+ */
 export default function Projects() {
   const query = useProjects();
   const projects = query.data;

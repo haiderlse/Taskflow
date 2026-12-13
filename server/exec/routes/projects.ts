@@ -10,6 +10,9 @@ import { listProjectSummaries, getProject, getProjectDetail, createProject, patc
 import { createMilestone, listMilestones } from '../milestones/store';
 import { addUpdate, listUpdates } from '../updates/store';
 import { listEvents } from '../events/store';
+import { loadBrief, loadHistory, todayOf } from '../portfolio/store';
+import { briefQuerySchema } from '../../../src/shared/exec/recordViews';
+import { briefToMarkdown } from '../../../src/shared/exec/brief';
 
 export function projectsRouter(db: Database.Database, clock: () => string = nowIso): Router {
   const router = Router();
@@ -36,6 +39,18 @@ export function projectsRouter(db: Database.Database, clock: () => string = nowI
     const project = patchProject(db, req.params.id, projectPatchSchema.parse(req.body), ctx);
     if (!project) throw notFound();
     ok(res, project);
+  });
+
+  /** The one-call brief: JSON in the envelope, or `?format=md` for the same sections as a markdown document. */
+  router.get('/:id/brief', (req, res) => {
+    const { format, today } = briefQuerySchema.parse(req.query);
+    const brief = loadBrief(db, req.params.id, today ?? todayOf(db, clock()));
+    if (!brief) throw notFound();
+    if (format === 'md') {
+      res.type('text/markdown; charset=utf-8').send(briefToMarkdown(brief));
+      return;
+    }
+    ok(res, brief);
   });
 
   router.get('/:id/milestones', (req, res) => {
@@ -67,6 +82,14 @@ export function projectsRouter(db: Database.Database, clock: () => string = nowI
     mustExist(req.params.id);
     const { limit } = eventListQuerySchema.pick({ limit: true }).parse(req.query);
     ok(res, listEvents(db, { projectId: req.params.id, limit }));
+  });
+
+  /** The same events with a title for everything they mention: what the project page shows. */
+  router.get('/:id/history', (req, res) => {
+    const { limit } = eventListQuerySchema.pick({ limit: true }).parse(req.query);
+    const history = loadHistory(db, req.params.id, limit);
+    if (!history) throw notFound();
+    ok(res, history);
   });
 
   return router;

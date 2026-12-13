@@ -1,6 +1,9 @@
 import type { DeepWorkBlock, DayView, MustShip } from '../shared/exec/todaySchemas';
 import type { Scoreboard } from '../shared/exec/reviewSchemas';
-import type { Outcome, ProjectSummary, Settings, Task, Week, WeekLookup, WeekView } from '../shared/exec/schemas';
+import type { Outcome, Project, ProjectSummary, Settings, Task, Week, WeekLookup, WeekView } from '../shared/exec/schemas';
+import type { Milestone, Update } from '../shared/exec/projectSchemas';
+import type { Event } from '../shared/exec/eventSchemas';
+import type { Brief } from '../shared/exec/recordViews';
 
 export const SETTINGS: Settings = {
   timezone: 'Asia/Karachi',
@@ -118,6 +121,75 @@ export function makeProjectSummary(overrides: Partial<ProjectSummary> = {}): Pro
     mustShipCandidates: 0,
     ...overrides,
   };
+}
+
+/** A project as the record routes return it: no list counts. */
+export function makeProject(overrides: Partial<Project> = {}): Project {
+  const { activeOutcomes: _a, openTasks: _o, mustShipCandidates: _m, ...project } = makeProjectSummary();
+  return { ...project, ...overrides };
+}
+
+/** A planned milestone with no dates, first in its project, unless overridden. */
+export function makeMilestone(overrides: Partial<Milestone> = {}): Milestone {
+  counter += 1;
+  return {
+    id: `60000000-0000-4000-8000-${String(counter).padStart(12, '0')}`,
+    projectId: '30000000-0000-4000-8000-000000000000',
+    title: `Milestone ${counter}`,
+    definitionOfDone: '',
+    startDate: null,
+    dueDate: null,
+    status: 'planned',
+    sortOrder: 1,
+    closedAt: null,
+    createdAt: STAMP,
+    updatedAt: STAMP,
+    ...overrides,
+  };
+}
+
+/** A plain update written by Ali on 13 Dec 2026 (Karachi), unless overridden. */
+export function makeUpdate(overrides: Partial<Update> = {}): Update {
+  counter += 1;
+  return {
+    id: `70000000-0000-4000-8000-${String(counter).padStart(12, '0')}`,
+    projectId: '30000000-0000-4000-8000-000000000000',
+    milestoneId: null,
+    taskId: null,
+    kind: 'update',
+    body: `Update ${counter}`,
+    actor: 'ali',
+    occurredAt: '2026-12-13T05:00:00.000Z',
+    createdAt: '2026-12-13T05:00:00.000Z',
+    updatedAt: '2026-12-13T05:00:00.000Z',
+    ...overrides,
+  };
+}
+
+/** A task status change recorded on 13 Dec 2026, unless overridden. */
+export function makeEvent(overrides: Partial<Event> = {}): Event {
+  counter += 1;
+  return {
+    id: `80000000-0000-4000-8000-${String(counter).padStart(12, '0')}`,
+    writeId: `write-${counter}`,
+    entityType: 'task',
+    entityId: '00000000-0000-4000-8000-000000000000',
+    projectId: null,
+    kind: 'status_changed',
+    before: { status: 'inbox' },
+    after: { status: 'later' },
+    actor: 'ali',
+    reason: '',
+    undoes: null,
+    occurredAt: '2026-12-13T05:00:00.000Z',
+    ...overrides,
+  };
+}
+
+/** An empty brief for a project, read on 13 Dec 2026, unless overridden. */
+export function makeBrief(overrides: Partial<Brief> = {}): Brief {
+  const project = overrides.project ?? makeProject();
+  return { today: '2026-12-13', project, milestones: [], otherTasks: [], owedToMe: [], updates: [], context: project.notes, ...overrides };
 }
 
 /** A work Must Ship for Tuesday 29 Sep 2026, planned, unless overridden. */

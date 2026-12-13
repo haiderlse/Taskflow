@@ -1,0 +1,112 @@
+import { formatDay } from './dates';
+import { localClock } from './time';
+import { isOpen, isOwed, milestoneProgress } from './portfolio';
+import type { Project, Task } from './schemas';
+import type { Milestone, Update } from './projectSchemas';
+import type { Brief } from './recordViews';
+
+export const BRIEF_UPDATES = 10;
+
+export type BriefInput = {
+  project: Project;
+  milestones: Milestone[];
+  /** Every task of the project, open or closed. */
+  tasks: Task[];
+  /** Newest first. */
+  updates: Update[];
+  timeZone: string;
+};
+
+const LAST = '9999-12-31';
+const byDue = (a: Task, b: Task) => (a.dueDate ?? LAST).localeCompare(b.dueDate ?? LAST) || a.capturedAt.localeCompare(b.capturedAt);
+const byFollowUp = (a: Task, b: Task) => (a.followUpDate ?? LAST).localeCompare(b.followUpDate ?? LAST) || byDue(a, b);
+
+/** The one document an agent (or Ali) reads first about a project. */
+export function buildBrief(input: BriefInput, today: string): Brief {
+  const open = input.tasks.filter(isOpen).sort(byDue);
+  const milestones = [...input.milestones]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((milestone) => ({
+      ...milestoneProgress(milestone, input.tasks),
+      openTasks: open.filter((task) => task.milestoneId === milestone.id),
+    }));
+  return {
+    today,
+    project: input.project,
+    milestones,
+    otherTasks: open.filter((task) => task.milestoneId === null),
+    owedToMe: input.tasks.filter(isOwed).sort(byFollowUp),
+    updates: input.updates
+      .slice(0, BRIEF_UPDATES)
+      .map((update) => ({ ...update, date: localClock(new Date(update.occurredAt), input.timeZone).date })),
+    context: input.project.notes,
+  };
+}
+
+/** One line stays one line, so a title can never start a heading or a new list item of its own. */
+const inline = (text: string): string => text.replace(/\s+/g, ' ').trim();
+/** Text of several lines, every line after the first indented, so nothing in it can open a section of its own. */
+const block = (text: string): string =>
+  text
+    .trim()
+    .split(/\r?\n|\r/)
+    .map((line) => line.trimEnd())
+    .join('\n    ');
+const orNotSet =(text: string): string => inline(text) || '(not set)';
+
+const taskLine = (task: Task, today: string): string =>
+  `- [ ] ${inline(task.title)}${task.dueDate ? ` (${formatDay(task.dueDate, today)})` : ''}`;
+
+function owedLine(task: Task, today: string): string {
+  const dates = [
+    task.dueDate ? `due ${formatDay(task.dueDate, today)}` : '',
+    task.followUpDate ? `chase ${formatDay(task.followUpDate, today)}` : '',
+  ].filter(Boolean);
+  return `- ${inline(task.ownerName ?? 'Someone')}: ${inline(task.title)}${dates.length > 0 ? ` (${dates.join(', ')})` : ''}`;
+}
+
+function milestoneLines(entry: Brief['milestones'][number], index: number, today: string): string[] {
+  const { milestone, done, total, openTasks } = entry;
+  const due = milestone.dueDate ? `due ${formatDay(milestone.dueDate, today)}` : 'no due date';
+  const closed = milestone.status === 'done' ? ' · done' : '';
+  return [
+    `${index + 1}. ${inline(milestone.title)}: ${due} · ${done} of ${total} done${closed}`,
+    ...openTasks.map((task) => `   ${taskLine(task, today)}`),
+  ];
+}
+
+/** The brief as markdown, in the layout of the design (section 5). */
+export function briefToMarkdown(brief: Brief): string {
+  const { project, today } = brief;
+  const people = project.people.map((person) => (person.role ? `${inline(person.name)} (${inline(person.role)})` : inline(person.name)));
+  const links = project.links.map((link) => `${inline(link.label)} ${link.url}`);
+  const status = project.status === 'active' ? [] : [`Status: ${project.status}`];
+  // A dropped milestone is not part of the plan any more; what is still open under it is listed with the other tasks.
+  const planned = brief.milestones.filter((entry) => entry.milestone.status !== 'dropped');
+  const dropped = brief.milestones.filter((entry) => entry.milestone.status === 'dropped');
+  const otherTasks = [...brief.otherTasks, ...dropped.flatMap((entry) => entry.openTasks)];
+  const lines = [
+    `# ${inline(project.name)}  ·  ${project.area}  ·  ${project.rag === 'none' ? 'NO RAG' : project.rag.toUpperCase()}`,
+    ...status,
+    `Goal: ${orNotSet(project.goal)}`,
+    `Why: ${orNotSet(project.why)}`,
+    `Next move: ${orNotSet(project.nextMove)}`,
+    `People: ${people.join(', ') || '(none)'}`,
+    `Links: ${links.join(' · ') || '(none)'}`,
+    '',
+    '## Milestones',
+    // Numbered by place among all milestones, dropped ones included: the number is the position the reorder route takes.
+    ...(planned.length > 0 ? planned.flatMap((entry) => milestoneLines(entry, brief.milestones.indexOf(entry), today)) : ['No milestones yet.']),
+    ...(otherTasks.length > 0 ? ['', '## Other open tasks', ...otherTasks.map((task) => taskLine(task, today))] : []),
+    '',
+    '## Owed to me',
+    ...(brief.owedToMe.length > 0 ? brief.owedToMe.map((task) => owedLine(task, today)) : ['Nothing owed.']),
+    '',
+    `## Latest updates (last ${BRIEF_UPDATES})`,
+    ...(brief.updates.length > 0 ? brief.updates.map((update) => `${update.date} ${update.kind} (${inline(update.actor)}): ${block(update.body)}`) : ['No updates yet.']),
+    '',
+    '## Context',
+    brief.context.trim() || '(none)',
+  ];
+  return `${lines.join('\n')}\n`;
+}

@@ -56,7 +56,7 @@ test('creates a project and opens its page', async ({ page }) => {
   await page.goto('/projects');
   await page.getByRole('textbox', { name: 'Project name' }).fill('September supply plan');
   await page.getByRole('button', { name: 'Create project' }).click();
-  await page.getByRole('region', { name: 'Work' }).getByRole('link', { name: 'September supply plan' }).click();
+  await page.getByRole('region', { name: 'Business' }).getByRole('link', { name: 'September supply plan' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'September supply plan' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Outcomes' })).toContainText('No outcomes yet.');
 });

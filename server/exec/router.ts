@@ -1,4 +1,4 @@
-import express, { Router } from 'express';
+import express, { Router, type RequestHandler } from 'express';
 import type Database from 'better-sqlite3';
 import { currentVersion } from './db/migrate';
 import { ok, ApiError, execErrorHandler } from './http';
@@ -17,9 +17,26 @@ import { eventsRouter } from './routes/events';
 
 export type ExecRouterOptions = { extend?: (router: Router) => void };
 
+const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
+ * A browser says where a request came from in Sec-Fetch-Site. A write that
+ * another website asked the browser to send (a hidden form, a script) is
+ * refused before anything reads its body. The app's own pages send
+ * same-origin; a client that is not a browser sends no such header.
+ */
+const refuseCrossSiteWrites: RequestHandler = (req, _res, next) => {
+  if (!READ_METHODS.has(req.method) && req.get('Sec-Fetch-Site') === 'cross-site') {
+    next(new ApiError(403, 'FORBIDDEN', 'this request came from another website'));
+    return;
+  }
+  next();
+};
+
 /** Every /api/exec resource mounts here. Later phases add one file per resource. */
 export function createExecRouter(db: Database.Database, options?: ExecRouterOptions): Router {
   const router = Router();
+  router.use(refuseCrossSiteWrites);
   // This router owns its own body parsing so a malformed or oversized body
   // to any /api/exec/* path stays inside the envelope, even if it is mounted
   // before the app-level parser.

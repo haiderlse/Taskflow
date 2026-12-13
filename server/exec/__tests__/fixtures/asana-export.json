@@ -1,0 +1,63 @@
+{
+  "exportedAt": "2026-12-13T06:00:00.000Z",
+  "projects": [
+    {
+      "gid": "1001",
+      "name": "Eluvo",
+      "notes": "Coaching app with Kiran.\nInvite code only until the privacy notice is signed.",
+      "rag": "At risk",
+      "sections": [
+        { "gid": "s1", "name": "M1 · Coach sign-off & brand — 18 Dec" },
+        { "gid": "s2", "name": "M2 · Pilot — phase one" },
+        { "gid": "s3", "name": "Waiting on Kiran" },
+        { "gid": "s4", "name": "Waiting / Blocked" },
+        { "gid": "s5", "name": "Ideas" }
+      ],
+      "tasks": [
+        { "gid": "t1", "name": "Brand colours agreed", "notes": "Two options sent.", "dueOn": "2026-12-16", "sectionGid": "s1" },
+        { "gid": "t2", "name": "◆ CHECKPOINT sign-off meeting", "dueOn": "2026-12-19", "sectionGid": "s1" },
+        { "gid": "t3", "name": "Recruit five coaches", "sectionGid": "s2" },
+        { "gid": "t4", "name": "Signs off the wording", "dueOn": "2026-12-17", "sectionGid": "s3" },
+        { "gid": "t5", "name": "Hosting invoice", "assignee": "Sana", "sectionGid": "s4" },
+        { "gid": "t6", "name": "Reply from the printer", "sectionGid": "s4" },
+        { "gid": "t7", "name": "Podcast idea", "sectionGid": "s5" },
+        { "gid": "t8", "name": "Already finished", "completed": true, "sectionGid": "s1" },
+        { "gid": "t9", "name": "◆ CHECKPOINT with no home", "dueOn": "2026-12-30" },
+        { "gid": "shared", "name": "Agree the launch date", "dueOn": "2027-01-10" }
+      ]
+    },
+    {
+      "gid": "1002",
+      "name": "Taskflow",
+      "notes": "",
+      "sections": [{ "gid": "s6", "name": "M1 · Replace Asana — 2027-01-15" }],
+      "tasks": [
+        { "gid": "t10", "name": "Import from Asana", "sectionGid": "s6" },
+        { "gid": "shared", "name": "Agree the launch date", "dueOn": "2027-01-10" }
+      ]
+    },
+    {
+      "gid": "1003",
+      "name": "Commercial Portfolio",
+      "sections": [{ "gid": "s7", "name": "On track" }, { "gid": "s8", "name": "Needs attention" }],
+      "tasks": [
+        { "gid": "c1", "name": "Induction", "notes": "Field force induction programme.", "sectionGid": "s7" },
+        { "gid": "c2", "name": "Agreements", "notes": "Vendor agreements.", "rag": "red", "sectionGid": "s8" },
+        { "gid": "c3", "name": "Closed card", "completed": true }
+      ]
+    },
+    { "gid": "1004", "name": "Pharma Ops weekly", "tasks": [{ "gid": "t11", "name": "Monday stock check" }] },
+    { "gid": "1005", "name": "Reporting Cadence", "tasks": [] },
+    { "gid": "1006", "name": "AOP 2027", "tasks": [] },
+    {
+      "gid": "1007",
+      "name": "Personal",
+      "sections": [{ "gid": "s9", "name": "Someday" }, { "gid": "s10", "name": "This month" }],
+      "tasks": [
+        { "gid": "t12", "name": "Learn to sail", "sectionGid": "s9" },
+        { "gid": "t13", "name": "Renew the passport", "dueOn": "2026-12-28", "sectionGid": "s10" }
+      ]
+    },
+    { "gid": "1008", "name": "Garden shed", "tasks": [{ "gid": "t14", "name": "Buy timber" }] }
+  ]
+}

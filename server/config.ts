@@ -49,7 +49,19 @@ export function allowedHosts(env: Record<string, string | undefined>): string[] 
   return host ? [host] : undefined;
 }
 
-const DEFAULT_BACKUP_DIR = '/media/my_drive/backups/taskflow';
+/**
+ * The address Cloudflare Access reports for Ali. When it is set, a request that
+ * came through Access must carry exactly this address. It lives in the service's
+ * environment, never in the repository.
+ */
+export function ownerEmail(env: Record<string, string | undefined>): string | undefined {
+  const raw = env.TASKFLOW_OWNER_EMAIL?.trim().toLowerCase();
+  if (raw === undefined || raw === '') return undefined;
+  if (!/^[^\s@]+@[^\s@]+$/.test(raw)) throw new Error('TASKFLOW_OWNER_EMAIL must be an email address');
+  return raw;
+}
+
+const DEFAULT_BACKUP_DIR ='/media/my_drive/backups/taskflow';
 
 /** Where backups of the execution database go: a different drive from the data. */
 export function backupDir(env: Record<string, string | undefined>): string {

@@ -2,6 +2,7 @@ import type { Request } from 'express';
 import { randomUUID } from 'node:crypto';
 import { ApiError } from './http';
 import { REASON_MAX } from '../../src/shared/exec/eventSchemas';
+import { OWNER, callerOf } from './auth/caller';
 
 /** Who is making a write, why, and when. Every store write records it on the events it emits. */
 export type WriteContext = { actor: string; reason: string; now: string; writeId?: string };
@@ -17,18 +18,15 @@ export type Write = Required<WriteContext>;
  */
 export type Stamp = string | WriteContext;
 
-export const OWNER = 'ali';
+export { OWNER };
 
 export const writeContext = (stamp: Stamp): Write =>
   typeof stamp === 'string'
     ? { actor: OWNER, reason: '', now: stamp, writeId: randomUUID() }
     : { ...stamp, writeId: stamp.writeId ?? randomUUID() };
 
-/**
- * Who is calling. Until API keys arrive the API is reachable only from this
- * machine and through Cloudflare Access, so every caller is Ali.
- */
-export const actorOf = (_req: Request): string => OWNER;
+/** Who is calling: Ali, or the app whose key the request carried (see auth/caller.ts). */
+export const actorOf = (req: Request): string => callerOf(req).actor;
 
 const tooLong = () => new ApiError(400, 'VALIDATION', `reason is too long (${REASON_MAX} characters at most)`);
 
@@ -36,7 +34,7 @@ const tooLong = () => new ApiError(400, 'VALIDATION', `reason is too long (${REA
  * The optional "why" of a write: the `X-Reason` header, or `reason` in the body.
  * The body's `reason` is removed here so the strict body schemas never see it.
  */
-function takeReason(req: Request): string {
+export function takeReason(req: Request): string {
   const header = req.get('x-reason');
   const body: unknown = req.body;
   let fromBody: unknown;

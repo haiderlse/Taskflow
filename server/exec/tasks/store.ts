@@ -41,6 +41,18 @@ export function listTasks(db: Database.Database, query: TaskListQuery, weekStart
     clauses.push(`status IN (${placeholders(WAITING_STATUSES.length)}) AND follow_up_date IS NOT NULL AND follow_up_date <= ?`);
     params.push(...WAITING_STATUSES, query.followUpBy);
   }
+  if (query.projectId) {
+    clauses.push('project_id = ?');
+    params.push(query.projectId);
+  }
+  if (query.milestoneId) {
+    clauses.push('milestone_id = ?');
+    params.push(query.milestoneId);
+  }
+  if (query.overdueOn) {
+    clauses.push(`status IN (${placeholders(OPEN_STATUSES.length)}) AND due_date IS NOT NULL AND due_date < ?`);
+    params.push(...OPEN_STATUSES, query.overdueOn);
+  }
   const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
   return db.prepare(`SELECT * FROM tasks ${where} ORDER BY captured_at DESC, id`).all(...params).map(toTask);
 }

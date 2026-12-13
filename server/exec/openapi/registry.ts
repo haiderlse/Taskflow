@@ -1,0 +1,115 @@
+import { z } from 'zod';
+import * as s from '../../../src/shared/exec/schemas';
+import * as p from '../../../src/shared/exec/projectSchemas';
+import * as e from '../../../src/shared/exec/eventSchemas';
+import * as v from '../../../src/shared/exec/recordViews';
+import * as a from '../../../src/shared/exec/accessSchemas';
+import * as t from '../../../src/shared/exec/todaySchemas';
+import * as r from '../../../src/shared/exec/reviewSchemas';
+import * as d from '../../../src/shared/exec/deepWorkSchemas';
+
+export type RouteDoc = {
+  method: 'get' | 'post' | 'patch' | 'put' | 'delete';
+  /** As the router declares it, under /api/exec: `/tasks/:id`. */
+  path: string;
+  summary: string;
+  tag: string;
+  body?: z.ZodType;
+  query?: z.ZodType;
+  /** The `data` of a successful answer. */
+  response?: z.ZodType;
+  /** Set when a key with the `propose` scope gets a proposal (202) instead of the change: says when. */
+  proposes?: string;
+  /** Refused for every API key. */
+  ownerOnly?: boolean;
+  /** Answered without a key. */
+  open?: boolean;
+  /** The success status when it is not 200. */
+  status?: 201;
+  /** A second representation, e.g. the markdown brief. */
+  alsoAnswers?: string;
+};
+
+const id = z.object({ id: z.string() });
+const NOT_OWN = 'when the key did not create the item in the last 24 hours';
+
+/**
+ * Every route of /api/exec, described once. A test walks the router and fails
+ * when a route is missing here or described here without existing.
+ */
+export const ROUTES: RouteDoc[] = [
+  { method: 'get', path: '/health', tag: 'meta', summary: 'Whether the API is up, and its schema version', open: true },
+  { method: 'get', path: '/openapi.json', tag: 'meta', summary: 'This document', open: true },
+
+  // ---- The project record ----
+  { method: 'get', path: '/portfolio', tag: 'record', summary: 'Every project that is not archived, grouped by area, with its counts. Read this first to see everything', query: v.portfolioQuerySchema, response: v.portfolioSchema },
+  { method: 'get', path: '/projects', tag: 'record', summary: 'Every project with its open-task counts', response: z.array(s.projectSummarySchema) },
+  { method: 'post', path: '/projects', tag: 'record', summary: 'Create a project', body: s.projectCreateSchema, response: s.projectSchema, status: 201 },
+  { method: 'get', path: '/projects/:id', tag: 'record', summary: 'A project with its outcomes and tasks', response: s.projectDetailSchema },
+  { method: 'patch', path: '/projects/:id', tag: 'record', summary: 'Change a project. Send only the fields that change', body: s.projectPatchSchema, response: s.projectSchema, proposes: NOT_OWN },
+  { method: 'get', path: '/projects/:id/brief', tag: 'record', summary: 'The one document to read first about a project: goal, milestones with open tasks, what is owed, latest updates, context. `format=md` answers markdown', query: v.briefQuerySchema, response: v.briefSchema, alsoAnswers: 'text/markdown' },
+  { method: 'get', path: '/projects/:id/milestones', tag: 'record', summary: "A project's milestones in order", response: z.array(p.milestoneSchema) },
+  { method: 'post', path: '/projects/:id/milestones', tag: 'record', summary: 'Add a milestone at the end', body: p.milestoneCreateSchema, response: p.milestoneSchema, status: 201 },
+  { method: 'get', path: '/projects/:id/updates', tag: 'record', summary: "A project's update log, newest first", query: p.updateListQuerySchema, response: z.array(p.updateSchema) },
+  { method: 'post', path: '/projects/:id/updates', tag: 'record', summary: 'Add an update, decision, risk or meeting note to the log', body: p.updateCreateSchema, response: p.updateSchema, status: 201 },
+  { method: 'get', path: '/projects/:id/events', tag: 'history', summary: 'Everything that changed in a project, newest first', query: e.eventListQuerySchema.pick({ limit: true }), response: z.array(e.eventSchema) },
+  { method: 'get', path: '/projects/:id/history', tag: 'history', summary: 'The same changes with a title for every item they mention', query: e.eventListQuerySchema.pick({ limit: true }), response: v.historySchema },
+  { method: 'patch', path: '/milestones/:id', tag: 'record', summary: 'Change a milestone', body: p.milestonePatchSchema, response: p.milestoneSchema, proposes: NOT_OWN },
+  { method: 'post', path: '/milestones/:id/reorder', tag: 'record', summary: 'Move a milestone to a position (1 is first); answers the milestones in their new order', body: p.milestoneReorderSchema, response: z.array(p.milestoneSchema), proposes: NOT_OWN },
+  { method: 'delete', path: '/milestones/:id', tag: 'record', summary: 'Delete a milestone; its tasks stay in the project', response: id, proposes: 'always' },
+  { method: 'patch', path: '/updates/:id', tag: 'record', summary: 'Correct the text or kind of an update', body: p.updatePatchSchema, response: p.updateSchema, proposes: NOT_OWN },
+  { method: 'get', path: '/timeline', tag: 'record', summary: 'Milestone bars and due tasks between two dates, one row per project', query: v.timelineQuerySchema, response: v.timelineSchema },
+  { method: 'get', path: '/search', tag: 'record', summary: 'Full-text search over projects, milestones, tasks and updates', query: v.searchQuerySchema, response: z.array(v.searchResultSchema) },
+
+  // ---- Tasks ----
+  { method: 'get', path: '/tasks', tag: 'tasks', summary: 'Tasks, newest capture first. Filters combine: status (comma list), projectId, milestoneId, overdueOn, followUpBy, context, week', query: s.taskListQuerySchema, response: z.array(s.taskSchema) },
+  { method: 'post', path: '/tasks', tag: 'tasks', summary: 'Capture a task into the inbox: a title and a context. File it with PATCH afterwards (projectId, milestoneId, status, dueDate)', body: s.taskCreateSchema, response: s.taskSchema, status: 201 },
+  { method: 'patch', path: '/tasks/:id', tag: 'tasks', summary: 'Change or file a task. A delegated or waiting task needs ownerName', body: s.taskPatchSchema, response: s.taskSchema, proposes: `always when status becomes done or killed or when outcomeId, mustShipId or scheduledDate changes; otherwise ${NOT_OWN}` },
+  { method: 'post', path: '/tasks/:id/roll', tag: 'tasks', summary: 'Move a scheduled task to another day', body: s.taskRollSchema, response: s.taskSchema, proposes: 'always' },
+  { method: 'post', path: '/tasks/:id/chase', tag: 'tasks', summary: 'Record that a delegated or waiting task was chased, and when to chase again', body: p.taskChaseSchema, response: s.taskSchema, proposes: 'only when it also changes dueDate' },
+  { method: 'post', path: '/tasks/:id/receive', tag: 'tasks', summary: 'Record that what was owed arrived; closes the task', body: p.taskReceiveSchema, response: s.taskSchema, proposes: 'always' },
+  { method: 'get', path: '/tasks/:id/events', tag: 'history', summary: 'Everything that changed on a task, newest first', response: z.array(e.eventSchema) },
+  { method: 'delete', path: '/tasks/:id', tag: 'tasks', summary: 'Delete an inbox item (anything else is killed, not deleted)', response: id, proposes: 'always' },
+
+  // ---- History ----
+  { method: 'get', path: '/events', tag: 'history', summary: 'The change history, newest first', query: e.eventListQuerySchema, response: z.array(e.eventSchema) },
+  { method: 'post', path: '/events/:id/undo', tag: 'history', summary: 'Put one change back; refused (409) when a later change touched the same fields', response: e.eventSchema, status: 201, proposes: 'always' },
+
+  // ---- Proposals and keys ----
+  { method: 'get', path: '/proposals', tag: 'access', summary: 'Changes waiting for Ali (an app sees its own), each with what it would change', query: a.proposalListQuerySchema, response: z.array(a.proposalViewSchema) },
+  { method: 'get', path: '/proposals/count', tag: 'access', summary: 'How many proposals are waiting', response: a.proposalCountSchema },
+  { method: 'post', path: '/proposals/:id/approve', tag: 'access', summary: 'Run the proposed change as Ali', body: a.proposalDecisionSchema, response: a.proposalSchema, ownerOnly: true },
+  { method: 'post', path: '/proposals/:id/reject', tag: 'access', summary: 'Turn the proposal down, with a reason', body: a.proposalDecisionSchema, response: a.proposalSchema, ownerOnly: true },
+  { method: 'get', path: '/keys', tag: 'access', summary: 'The API keys that were handed out', response: z.array(a.apiKeySchema), ownerOnly: true },
+  { method: 'post', path: '/keys', tag: 'access', summary: 'Create a key; the answer shows it once', body: a.apiKeyCreateSchema, response: a.createdApiKeySchema, status: 201, ownerOnly: true },
+  { method: 'delete', path: '/keys/:id', tag: 'access', summary: 'Revoke a key', response: a.apiKeySchema, ownerOnly: true },
+
+  // ---- The weekly execution system (Ali's own commitments; a propose key cannot change these) ----
+  { method: 'get', path: '/settings', tag: 'execution', summary: 'The schedule and the time zone', response: s.settingsSchema },
+  { method: 'put', path: '/settings', tag: 'execution', summary: 'Change the schedule', body: t.settingsUpdateSchema, response: s.settingsSchema },
+  { method: 'get', path: '/weeks', tag: 'execution', summary: 'The planning week a date falls in, and the one before', query: s.weekQuerySchema, response: s.weekLookupSchema },
+  { method: 'get', path: '/weeks/history', tag: 'execution', summary: 'Earlier weeks', query: r.weekHistoryQuerySchema },
+  { method: 'post', path: '/weeks', tag: 'execution', summary: 'Open the planning week of a date', body: s.weekCreateSchema, response: s.weekViewSchema, status: 201 },
+  { method: 'get', path: '/weeks/:id', tag: 'execution', summary: 'A week with its outcomes', response: s.weekViewSchema },
+  { method: 'get', path: '/weeks/:id/scoreboard', tag: 'execution', summary: "A week's scoreboard", response: r.scoreboardSchema },
+  { method: 'post', path: '/weeks/:id/review', tag: 'execution', summary: 'Mark the weekly review done', body: r.weekReviewSchema, response: s.weekViewSchema },
+  { method: 'post', path: '/weeks/:id/outcomes', tag: 'execution', summary: 'Add one of the three outcomes of a week', body: s.outcomeCreateSchema, status: 201 },
+  { method: 'patch', path: '/outcomes/:id', tag: 'execution', summary: 'Change an outcome', body: s.outcomePatchSchema, response: s.outcomeSchema },
+  { method: 'post', path: '/outcomes/:id/roll', tag: 'execution', summary: 'Carry an outcome into another week', body: s.outcomeRollSchema, response: s.outcomeSchema, status: 201 },
+  { method: 'post', path: '/outcomes/:id/review', tag: 'execution', summary: 'Grade an outcome in the Friday review', body: r.outcomeReviewSchema },
+  { method: 'get', path: '/must-ships', tag: 'execution', summary: 'Must Ships by day or by status', query: t.mustShipQuerySchema, response: z.array(t.mustShipSchema) },
+  { method: 'post', path: '/must-ships', tag: 'execution', summary: 'Set the one Must Ship of a day', body: t.mustShipCreateSchema, response: t.mustShipSchema, status: 201 },
+  { method: 'patch', path: '/must-ships/:id', tag: 'execution', summary: 'Change or grade a Must Ship', body: t.mustShipPatchSchema, response: t.mustShipSchema },
+  { method: 'post', path: '/must-ships/:id/roll', tag: 'execution', summary: 'Move a Must Ship to another day; answers the copy made for that day', body: t.mustShipRollSchema, response: t.mustShipSchema, status: 201 },
+  { method: 'post', path: '/must-ships/:id/block', tag: 'execution', summary: 'Mark a Must Ship blocked and file the next action', body: d.blockerSchema, response: r.mustShipBlockResultSchema },
+  { method: 'get', path: '/days/:date', tag: 'execution', summary: 'One day: its Must Ship, secondaries, follow-ups and deep work', response: t.dayViewSchema },
+  { method: 'put', path: '/days/:date/slots', tag: 'execution', summary: 'Set the two secondary tasks of a day', body: t.daySlotsSchema, response: t.dayViewSchema },
+  { method: 'post', path: '/days/:date/shutdown', tag: 'execution', summary: 'Close the day', body: r.emptyBodySchema, response: t.dayViewSchema },
+  { method: 'get', path: '/deep-work', tag: 'execution', summary: 'Deep-work blocks', query: d.deepWorkQuerySchema, response: z.array(t.deepWorkBlockSchema) },
+  { method: 'post', path: '/deep-work', tag: 'execution', summary: 'Plan a deep-work block', body: d.deepWorkCreateSchema, response: t.deepWorkBlockSchema, status: 201 },
+  { method: 'patch', path: '/deep-work/:id', tag: 'execution', summary: 'Change a deep-work block', body: d.deepWorkPatchSchema, response: t.deepWorkBlockSchema },
+  { method: 'post', path: '/deep-work/:id/start', tag: 'execution', summary: 'Start a block', response: t.deepWorkBlockSchema },
+  { method: 'post', path: '/deep-work/:id/pause', tag: 'execution', summary: 'Pause a block', response: t.deepWorkBlockSchema },
+  { method: 'post', path: '/deep-work/:id/resume', tag: 'execution', summary: 'Resume a block', response: t.deepWorkBlockSchema },
+  { method: 'post', path: '/deep-work/:id/finish', tag: 'execution', summary: 'End a block with its result', body: d.deepWorkFinishSchema, response: d.finishResultSchema },
+];

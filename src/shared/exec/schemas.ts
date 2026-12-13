@@ -87,6 +87,10 @@ export const taskListQuerySchema = z.strictObject({
   context: contextSchema.optional(),
   week: calendarDateSchema.optional(),
   followUpBy: calendarDateSchema.optional(),
+  projectId: uuid.optional(),
+  milestoneId: uuid.optional(),
+  /** Open tasks whose due date is before this day. */
+  overdueOn: calendarDateSchema.optional(),
 });
 export type TaskListQuery = z.infer<typeof taskListQuerySchema>;
 

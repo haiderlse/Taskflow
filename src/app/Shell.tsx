@@ -2,6 +2,7 @@ import { Link, NavLink, Outlet } from 'react-router-dom';
 import { ApiStatus } from '../components/ApiStatus';
 import { CaptureShortcut } from '../components/CaptureShortcut';
 import { FocusShortcut } from '../components/FocusShortcut';
+import { ProposalBadge } from '../components/ProposalBadge';
 import { useDeepWorkNotice } from '../lib/useDeepWorkNotice';
 
 const NAV = [
@@ -32,7 +33,8 @@ export function Shell() {
         ))}
       </nav>
       <main className="min-w-0 flex-1 space-y-4 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))] md:px-10 md:pb-10 md:pt-6">
-        <div className="flex justify-end">
+        <div className="flex items-center justify-end gap-4">
+          <ProposalBadge />
           <Link to="/settings" className="text-sm text-ink-muted hover:text-ink dark:hover:text-paper">Settings</Link>
         </div>
         <ApiStatus />

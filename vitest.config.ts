@@ -30,6 +30,9 @@ export default defineConfig({
       include: ['server/**/*.ts', 'services/apiClient.ts', 'services/apiSync.ts', 'src/**/*.{ts,tsx}'],
       exclude: [
         'server/index.ts',
+        // Entry points: a few lines that hand over to tested code.
+        'server/mcp/index.ts',
+        'server/exec/tools/import-asana.ts',
         'src/**/*.test.*',
         'src/test/**',
         'src/app/Legacy.tsx',

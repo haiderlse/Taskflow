@@ -185,6 +185,75 @@ one change and is itself recorded; it is refused (409, naming the event in the
 way) when a later change touched the same fields, so nothing newer is lost by
 accident.
 
+## Other apps and AI agents
+
+Other apps reach the same API with a key of their own. Make one under
+Settings → API keys; it is shown once and only its hash is kept. The app sends
+it as `Authorization: Bearer tf_…` and appears in the history under its name
+(`app:hermes`). A key has a scope:
+
+| Scope | May |
+|---|---|
+| `read` | read everything |
+| `propose` (the default, meant for AI agents) | read; create projects, milestones and tasks; add updates; chase; change an item it created in the last 24 hours |
+| `write` | do what you can do, except hand out keys and decide proposals |
+
+With a `propose` key, a change that is yours to decide is not made. The API
+answers `202 { proposalId, summary }` and the change waits under **Proposals**
+(a count shows in the header). Any change to an item the app did not create in
+the last 24 hours waits: a due date, a milestone's dates or status, a project's
+RAG, goal or status, or anything else. These wait even on an item the app has
+just created: closing or killing a task, tying a task to a weekly outcome, a
+Must Ship or a day, deleting, marking received and undoing. Approve runs it as
+`ali (proposed by app:…)`; Reject records why. A `propose` key cannot change
+the weekly system at all.
+
+| Method and path | Does |
+|---|---|
+| GET/POST `/keys`, DELETE `/keys/:id` | list, create (shows the key once), revoke; you only |
+| GET `/proposals?status=`, GET `/proposals/count` | the queue with a before → after preview (an app sees its own) |
+| POST `/proposals/:id/approve`, `/proposals/:id/reject` `{ reason? }` | decide; you only |
+| GET `/tasks?projectId=&milestoneId=&status=&overdueOn=` | tasks by project, milestone, status, or overdue on a day |
+| GET `/openapi.json` | the whole API as OpenAPI 3.1, built from the same schemas the routes check with |
+
+Without a key, a request counts as you only when it was addressed to this
+machine (the web app's proxy does that) and either carries Cloudflare Access's
+sign-in or shows no sign of having come through the tunnel. Set
+`TASKFLOW_OWNER_EMAIL` in the API's service file to the address you sign in to
+Access with, and only that account is you. Each key is limited to 300 requests
+a minute.
+
+- **AI agents (MCP):** `npm run mcp` is a connector for Hermes and Claude Code.
+  How to register it, and its twelve tools: `server/mcp/README.md`.
+- **A public address for apps:** the steps for `api.taskflow.theclarus.org` are
+  in `docs/public-api-hostname.md`. They are not applied yet.
+
+## The one-time Asana import
+
+    npm run import:asana -- export.json --dry-run   # prints what would be created; writes nothing
+    npm run import:asana -- export.json --run       # creates it, as the key in TASKFLOW_API_KEY
+
+The export is a JSON file Hermes writes from Asana, in the shape of
+`server/exec/import/asanaSchema.ts`: `{ exportedAt, projects: [{ gid, name,
+notes, rag, sections: [{ gid, name }], tasks: [{ gid, name, notes, completed,
+dueOn, assignee, sectionGid, rag }] }] }`.
+
+- A project's area comes from its name; its Asana notes become its context.
+- A section named `M1 · Title — 18 Dec` becomes a milestone; a `◆ CHECKPOINT`
+  task in it sets the milestone's due date and is not imported as a task.
+- Tasks under `Waiting on <name>` or `Waiting / Blocked` become waiting tasks
+  with an owner.
+- Each card of the Commercial Portfolio becomes a `job` project.
+- Cadence templates and the Personal "Someday" list are left out and listed.
+- A task that sits in several Asana projects is imported once.
+
+Every item keeps its Asana id on the last line of its notes (`asana:<gid>`), so
+a second run changes nothing and a run that stopped halfway can be finished. A
+project that is already in Taskflow under the same name is used as it is, and
+tasks whose titles it already has are not added again. Read the dry run first:
+it ends with a list of things to check by hand. For the real run, make a key
+named `import:asana` with the `write` scope.
+
 ## Checks
 
     npm run lint            # TypeScript, strict config (src/, server/, e2e/, root configs)

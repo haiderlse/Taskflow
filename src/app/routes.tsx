@@ -9,6 +9,7 @@ import Portfolio from '../screens/Portfolio';
 import Timeline from '../screens/Timeline';
 import ProjectDetail from '../screens/ProjectDetail';
 import Review from '../screens/Review';
+import Proposals from '../screens/Proposals';
 import Focus from '../screens/Focus';
 import Shutdown from '../screens/Shutdown';
 import Plan from '../screens/Plan';
@@ -31,6 +32,7 @@ export const routes: RouteObject[] = [
       { path: 'projects/timeline', element: <Timeline /> },
       { path: 'projects/:id', element: <ProjectDetail /> },
       { path: 'review', element: <Review /> },
+      { path: 'proposals', element: <Proposals /> },
       { path: 'settings', element: <SettingsScreen /> },
       { path: '*', element: <NotFound /> },
     ],

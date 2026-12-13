@@ -11,6 +11,8 @@ export const ERROR_CODES = [
   'DELETE_NOT_ALLOWED',
   'CONFLICT',
   'FORBIDDEN',
+  'UNAUTHORIZED',
+  'RATE_LIMITED',
   'CONSTRAINT',
   'INTERNAL',
 ] as const;

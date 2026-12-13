@@ -2,6 +2,7 @@ import express, { Router, type RequestHandler } from 'express';
 import type Database from 'better-sqlite3';
 import { currentVersion } from './db/migrate';
 import { ok, ApiError, execErrorHandler } from './http';
+import { nowIso } from './clock';
 import type { Health } from '../../src/shared/exec/api';
 import { tasksRouter } from './routes/tasks';
 import { settingsRouter } from './routes/settings';
@@ -15,10 +16,14 @@ import { milestonesRouter } from './routes/milestones';
 import { updatesRouter } from './routes/updates';
 import { eventsRouter } from './routes/events';
 import { portfolioRouter, timelineRouter, searchRouter } from './routes/portfolio';
+import { keysRouter } from './routes/keys';
+import { proposalGate, proposalsRouter } from './routes/proposals';
+import { createRunner } from './proposals/run';
+import { authenticate, enforceScope, isRead, type AuthOptions } from './auth/caller';
+import { buildOpenApi } from './openapi/document';
+import { ROUTES } from './openapi/registry';
 
-export type ExecRouterOptions = { extend?: (router: Router) => void };
-
-const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+export type ExecRouterOptions = AuthOptions & { extend?: (router: Router) => void };
 
 /**
  * A browser says where a request came from in Sec-Fetch-Site. A write that
@@ -27,42 +32,64 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
  * same-origin; a client that is not a browser sends no such header.
  */
 const refuseCrossSiteWrites: RequestHandler = (req, _res, next) => {
-  if (!READ_METHODS.has(req.method) && req.get('Sec-Fetch-Site') === 'cross-site') {
+  if (!isRead(req.method) && req.get('Sec-Fetch-Site') === 'cross-site') {
     next(new ApiError(403, 'FORBIDDEN', 'this request came from another website'));
     return;
   }
   next();
 };
 
-/** Every /api/exec resource mounts here. Later phases add one file per resource. */
-export function createExecRouter(db: Database.Database, options?: ExecRouterOptions): Router {
+/** Every resource and where it is mounted. The OpenAPI test walks this list. */
+export function execMounts(db: Database.Database, router: Router, clock: () => string = nowIso): [string, Router][] {
+  return [
+    ['/tasks', tasksRouter(db, clock)],
+    ['/settings', settingsRouter(db, clock)],
+    ['/projects', projectsRouter(db, clock)],
+    ['/weeks', weeksRouter(db, clock)],
+    ['/outcomes', outcomesRouter(db, clock)],
+    ['/must-ships', mustShipsRouter(db, clock)],
+    ['/days', daysRouter(db, clock)],
+    ['/deep-work', deepWorkRouter(db, clock)],
+    ['/milestones', milestonesRouter(db, clock)],
+    ['/updates', updatesRouter(db, clock)],
+    ['/events', eventsRouter(db, clock)],
+    ['/portfolio', portfolioRouter(db, clock)],
+    ['/timeline', timelineRouter(db, clock)],
+    ['/search', searchRouter(db)],
+    ['/keys', keysRouter(db, clock)],
+    // An approved proposal is run back through this same router.
+    ['/proposals', proposalsRouter(db, createRunner(router), clock)],
+  ];
+}
+
+/** Routes answered without a key: they say nothing about the data. */
+export const OPEN_PATHS = ['/health', '/openapi.json'];
+
+/** Every /api/exec resource mounts here. */
+export function createExecRouter(db: Database.Database, options: ExecRouterOptions = {}): Router {
   const router = Router();
   router.use(refuseCrossSiteWrites);
-  // This router owns its own body parsing so a malformed or oversized body
-  // to any /api/exec/* path stays inside the envelope, even if it is mounted
-  // before the app-level parser.
-  router.use(express.json({ limit: '5mb' }));
   router.get('/health', (_req, res) => {
     const health: Health = { status: 'ok', schemaVersion: currentVersion(db) };
     ok(res, health);
   });
-  router.use('/tasks', tasksRouter(db));
-  router.use('/settings', settingsRouter(db));
-  router.use('/projects', projectsRouter(db));
-  router.use('/weeks', weeksRouter(db));
-  router.use('/outcomes', outcomesRouter(db));
-  router.use('/must-ships', mustShipsRouter(db));
-  router.use('/days', daysRouter(db));
-  router.use('/deep-work', deepWorkRouter(db));
-  router.use('/milestones', milestonesRouter(db));
-  router.use('/updates', updatesRouter(db));
-  router.use('/events', eventsRouter(db));
-  router.use('/portfolio', portfolioRouter(db));
-  router.use('/timeline', timelineRouter(db));
-  router.use('/search', searchRouter(db));
+  const openApi = buildOpenApi(ROUTES);
+  router.get('/openapi.json', (_req, res) => {
+    res.json(openApi);
+  });
+  // From here on every request has a caller: Ali, or the app whose key it carries.
+  router.use(authenticate(db, options));
+  // This router owns its own body parsing so a malformed or oversized body
+  // to any /api/exec/* path stays inside the envelope, even if it is mounted
+  // before the app-level parser. It comes after the caller is known, so
+  // nobody without a key can make the server read a large body.
+  router.use(express.json({ limit: '5mb' }));
+  router.use(enforceScope);
+  router.use(proposalGate(db, options.clock));
+  for (const [path, resource] of execMounts(db, router, options.clock)) router.use(path, resource);
   // Test-only hook: registers routes after the router's own, before the 404
   // catch-all and the error handler. Production never passes it.
-  options?.extend?.(router);
+  options.extend?.(router);
   router.use((_req, _res, next) => next(new ApiError(404, 'NOT_FOUND', 'no such endpoint')));
   // Error-handling middleware must be registered last, after every route.
   router.use(execErrorHandler);

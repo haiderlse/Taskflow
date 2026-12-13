@@ -392,6 +392,21 @@ Routes: GET `/portfolio?today=`, GET `/projects/:id/brief`, GET `/timeline?from=
 
 # Phase 4: Keys, actors, proposals, public hostname notes, OpenAPI, MCP
 
+**As built (13 Dec 2026).** Where the build differs from the task text below, this list wins:
+
+- Who is calling is settled in `server/exec/auth/caller.ts` (`resolveCaller`, `authenticate`, `enforceScope`); `server/exec/actor.ts` stays and reads the caller from it. One rule was added to the plan's order: without a key, the request must be addressed to this machine (`Host` is `127.0.0.1` or `localhost`, which is what the web app's proxy sends). A request that arrived under a public hostname must carry a key whatever its headers say, so a forged Access header on the API hostname gets nowhere. The old workspace routes (`/api/users`, `/api/projects`, `/api/tasks`) answer 404 under a public hostname for the same reason.
+- While `TASKFLOW_OWNER_EMAIL` is not set, anyone Cloudflare Access lets into the web app counts as Ali, as before this phase. Refusing them would have locked Ali out of the public address until the variable was set. Setting it is step 1 of `docs/public-api-hostname.md`.
+- A key named with a colon keeps its name as the actor (`import:asana`); any other name becomes `app:<name>`. Two live keys cannot share a name. `DELETE /keys/:id` revokes (the row stays). A key with several scopes has the widest of them.
+- `write` keys are refused on `/keys` and also on `/proposals/:id/approve|reject`: an app that could approve proposals would make them pointless.
+- The gate is `judge(request, lookup)` in `proposals/gate.ts` (pure; the lookup is passed in), with `preview(request, lookup)` for the queue. It differs from the task text in three ways. An item the key created in the last 24 hours is the key's own for filing it and for its dates (a new task is captured with a title only, so its first due date and project come in a second request); closing or killing a task, tying it to an outcome, a Must Ship or a day (PATCH or roll), deleting, marking received and undoing always wait, on the key's own items too. A write outside the project record (weeks, outcomes, Must Ships, days, deep work, settings) is refused (403) for a `propose` key, not queued. There is no bulk rule because there is no bulk route.
+- A gated request is checked before it is queued: a body the route would refuse is a 400 and a missing item a 404, so nothing invalid waits for Ali.
+- Approving runs the stored request through the same router in-process (`proposals/run.ts` builds the request object; no network). The caller is carried as a property of that object, which nothing arriving over the network can set.
+- `GET /proposals` shows Ali everything and an app only its own; `GET /proposals/count` feeds the header badge.
+- The route descriptions are one table, `openapi/registry.ts`, not a call beside each route. `openapi.test.ts` walks the routers and fails when a route is missing from the table or the table names a route that does not exist. `/openapi.json` and `/health` answer without a key.
+- `GET /tasks` gained `projectId`, `milestoneId` and `overdueOn` for the connector's `list_tasks`.
+- The MCP README is `server/mcp/README.md`. The server refuses to start without `TASKFLOW_API_KEY`: without one a call from this machine would count as Ali and skip the proposals.
+- The proposal journey is a second test in `e2e/portfolio.spec.ts`.
+
 ### Task 4.1: Who is calling
 
 **Files:** Create `server/exec/auth/actor.ts` (replaces the Phase 2 stub), `auth/keys.ts`, `auth/rateLimit.ts`, `routes/keys.ts`; Modify `server/config.ts` (`ownerEmail(env)` from `TASKFLOW_OWNER_EMAIL`; no address in the repo), `router.ts`; Tests `auth.test.ts`, `keys-routes.test.ts`.
@@ -434,6 +449,14 @@ Decisions:
 ---
 
 # Phase 5: One-time Asana import
+
+**As built (13 Dec 2026): the code only. No export has been read and nothing has been imported.**
+
+- The export's shape is `server/exec/import/asanaSchema.ts`; Hermes has to write that shape. The files are `import/asanaMap.ts` (`planImport(export)`, `resolve`, `describePlan`), `import/asanaRun.ts` (`readExisting`, `runImport`), `import/cli.ts` and the entry `tools/import-asana.ts`.
+- `planImport` takes only the export. What is already in Taskflow is read through the API (`readExisting`) and applied by `resolve`, so the dry-run report and the real run decide the same way.
+- The tool needs `--dry-run` or `--run`; with neither it prints its usage and does nothing. The dry run works without a key from this machine; the real run needs one.
+- Beyond the spec: a project already in Taskflow under the same name (the 7 live ones were made by hand) is used as it is and not duplicated, and a task whose title it already has is not added again. A task that an interrupted run captured but did not file is filed by the next run. A 429 is waited out.
+- Still to do, with Ali: get the export from Hermes, run `--dry-run` on it, show him the report, and run `--run` only on his go-ahead.
 
 ### Task 5.1: Mapping (pure)
 

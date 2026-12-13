@@ -93,3 +93,60 @@ test('a project from nothing to the portfolio, its page, the timeline and its br
   await page.getByRole('button', { name: 'Weeks' }).click();
   await expect(page.getByRole('img', { name: /^Eluvo launch: milestone Coach sign-off/ })).toBeVisible();
 });
+
+test('an app proposes closing a task; nothing moves until Ali approves it', async ({ page }) => {
+  // A project of Ali's with one dated task in an active milestone, made through the API as the pages do.
+  const api = async <T>(method: 'post' | 'patch', path: string, data: unknown, headers: Record<string, string> = {}) => {
+    const res = await page.request[method](`/api/exec${path}`, { data, headers });
+    return { status: res.status(), data: ((await res.json()) as { data: T }).data };
+  };
+  const { data: project } = await api<{ id: string }>('post', '/projects', { name: 'Distributor routes', context: 'work', area: 'partner' });
+  const { data: milestone } = await api<{ id: string }>('post', `/projects/${project.id}/milestones`, { title: 'Price list agreed', dueDate: dayFromToday(6), status: 'active' });
+  const { data: task } = await api<{ id: string }>('post', '/tasks', { title: 'Send the price list', context: 'work' });
+  await api('patch', `/tasks/${task.id}`, { projectId: project.id, milestoneId: milestone.id, status: 'later', dueDate: dayFromToday(2) });
+
+  // Ali hands an app a key in Settings; it is shown once.
+  await page.goto('/settings');
+  const keys = page.getByRole('region', { name: 'API keys' });
+  await keys.getByLabel('App name').fill('hermes');
+  await expect(keys.getByLabel('Scope')).toHaveValue('propose');
+  await keys.getByRole('button', { name: 'Create key' }).click();
+  const key = await keys.getByRole('textbox', { name: 'Key for hermes' }).inputValue();
+  expect(key).toMatch(/^tf_/);
+  await keys.getByRole('button', { name: 'I have copied it' }).click();
+  await expect(keys.getByRole('list', { name: 'Keys' })).toContainText('hermes · app:hermes · propose');
+
+  // The app adds an update at once, but closing the task is Ali's call: 202, and the task stays open.
+  const asApp = { Authorization: `Bearer ${key}` };
+  expect((await api('post', `/projects/${project.id}/updates`, { body: 'Price list sent to the distributor' }, asApp)).status).toBe(201);
+  const proposed = await api<{ summary: string }>('patch', `/tasks/${task.id}`, { status: 'done', reason: 'The distributor confirmed receipt' }, asApp);
+  expect(proposed.status).toBe(202);
+  expect(proposed.data.summary).toBe('Close task “Send the price list”');
+
+  await page.goto('/projects');
+  const card = page.getByRole('region', { name: 'Partner' }).getByRole('article', { name: 'Distributor routes' });
+  await expect(card.getByRole('progressbar', { name: 'Price list agreed progress' })).toHaveAttribute('aria-valuetext', '0 of 1 done');
+  await expect(card).toContainText('1 open task');
+
+  // The header says something is waiting; the queue shows who, why and what would change.
+  await page.getByRole('link', { name: '1 proposal waiting' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Proposals' })).toBeVisible();
+  const proposal = page.getByRole('article', { name: 'Close task “Send the price list”' });
+  await expect(proposal).toContainText('app:hermes');
+  await expect(proposal).toContainText('Why: The distributor confirmed receipt');
+  await expect(proposal).toContainText('status: later → done');
+  await proposal.getByRole('button', { name: 'Approve: Close task “Send the price list”' }).click();
+  await expect(page.getByText('Nothing is waiting for you.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Decided' })).toContainText('Approved: Close task “Send the price list”');
+  await expect(page.getByRole('link', { name: /proposals? waiting/ })).toHaveCount(0);
+
+  // Now the card and the timeline have moved, and the history says whose decision it was.
+  await page.goto('/projects');
+  await expect(card.getByRole('progressbar', { name: 'Price list agreed progress' })).toHaveAttribute('aria-valuetext', '1 of 1 done');
+  await expect(card).toContainText('0 open tasks');
+  await page.getByRole('link', { name: 'Timeline' }).click();
+  await expect(page.getByRole('img', { name: /^Distributor routes: task Send the price list, due .*, done$/ })).toBeVisible();
+  await page.goto(`/projects/${project.id}`);
+  await expect(page.getByRole('region', { name: 'History' })).toContainText('ali (proposed by app:hermes)');
+  await expect(page.getByRole('region', { name: 'Updates' })).toContainText('Price list sent to the distributor');
+});

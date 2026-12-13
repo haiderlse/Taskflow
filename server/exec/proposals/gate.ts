@@ -1,0 +1,319 @@
+import { taskPatchSchema, taskRollSchema, projectPatchSchema } from '../../../src/shared/exec/schemas';
+import { milestonePatchSchema, milestoneReorderSchema, taskChaseSchema, taskReceiveSchema, updatePatchSchema } from '../../../src/shared/exec/projectSchemas';
+import type { Project, Task } from '../../../src/shared/exec/schemas';
+import type { Milestone, Update } from '../../../src/shared/exec/projectSchemas';
+import type { EntityType, Event } from '../../../src/shared/exec/eventSchemas';
+import type { ProposalChange } from '../../../src/shared/exec/accessSchemas';
+
+/**
+ * What a key with the `propose` scope may do at once, and what waits for Ali.
+ *
+ * At once: create a project, milestone or task, add an update, chase, and change
+ * an item the same key created in the last 24 hours ("its own fresh items"),
+ * which is how it files a new task and gives it a first due date.
+ *
+ * Waits for Ali on an item the key did not just create: any change at all,
+ * named by its sensitive part (a due date, a milestone's dates or status, a
+ * project's RAG, goal or status).
+ *
+ * Waits for Ali always, the key's own items included: closing or killing a
+ * task, tying a task to a weekly outcome, a Must Ship or a day, deleting,
+ * marking received, undoing.
+ *
+ * Anything outside the project record (weeks, Must Ships, settings, deep work)
+ * is refused: those are Ali's own commitments.
+ */
+
+export type GateRequest = { method: string; path: string; body: unknown };
+
+/** How the gate reads the record. Passed in, so the rules are a pure function of what they are shown. */
+export type Lookup = {
+  task: (id: string) => Task | null;
+  project: (id: string) => Project | null;
+  milestone: (id: string) => Milestone | null;
+  update: (id: string) => Update | null;
+  event: (id: string) => Event | null;
+  /** True when the caller created this item less than 24 hours ago. */
+  ownFresh: (type: EntityType, id: string) => boolean;
+};
+
+export type Verdict =
+  | { kind: 'direct' }
+  | { kind: 'propose'; summary: string }
+  | { kind: 'forbidden'; message: string }
+  | { kind: 'missing'; what: EntityType | 'event' };
+
+/** What a stored request is about and what it would change, for Ali to read before deciding. */
+export type Preview = { target: string | null; changes: ProposalChange[] };
+
+const DIRECT: Verdict = { kind: 'direct' };
+const propose = (summary: string): Verdict => ({ kind: 'propose', summary });
+const quote = (text: string): string => `“${text}”`;
+const shown = (value: unknown): string => (value === null || value === undefined || value === '' ? 'none' : String(value));
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+type Row = Record<string, unknown>;
+
+/** The fields of `body` that differ from the row as it is now. */
+function changesOf(body: Row, row: Row): ProposalChange[] {
+  return Object.keys(body)
+    .filter((field) => !same(body[field], row[field]))
+    .map((field) => ({ field, before: row[field] ?? null, after: body[field] ?? null }));
+}
+
+const fromTo = (change: ProposalChange): string => `from ${shown(change.before)} to ${shown(change.after)}`;
+const list = (changes: ProposalChange[]): string => changes.map((change) => change.field).join(', ');
+
+type Subject = { type: EntityType; id: string; label: string; row: Row };
+
+function subjectOf(type: EntityType, id: string, lookup: Lookup): Subject | null {
+  if (type === 'task') {
+    const task = lookup.task(id);
+    return task && { type, id, label: `task ${quote(task.title)}`, row: task };
+  }
+  if (type === 'project') {
+    const project = lookup.project(id);
+    return project && { type, id, label: `project ${quote(project.name)}`, row: project };
+  }
+  if (type === 'milestone') {
+    const milestone = lookup.milestone(id);
+    return milestone && { type, id, label: `milestone ${quote(milestone.title)}`, row: milestone };
+  }
+  const update = lookup.update(id);
+  return update && { type, id, label: `an update of ${update.occurredAt.slice(0, 10)}`, row: update };
+}
+
+type Parsed = { changes: ProposalChange[]; summary: (subject: Subject, changes: ProposalChange[], own: boolean) => string | null };
+
+/** One gated route: which item it is about, how its body is read, and when it needs Ali. A null summary means "do it now". */
+type Rule = {
+  method: string;
+  pattern: RegExp;
+  type: EntityType;
+  read: (body: unknown, subject: Subject) => Parsed;
+};
+
+const always = (text: (subject: Subject, changes: ProposalChange[]) => string): Parsed['summary'] => (subject, changes) => text(subject, changes);
+
+type Wording = (change: ProposalChange) => string | null;
+
+const sentence = (parts: string[]): string | null => {
+  const text = parts.join('; ');
+  return text === '' ? null : text.charAt(0).toUpperCase() + text.slice(1);
+};
+
+/**
+ * The parts of a change that wait for Ali, in words. `firm` names what waits
+ * whoever made the item; `sensitive` and every other field wait only on an item
+ * that is not the caller's own.
+ */
+function summarise(subject: Subject, changes: ProposalChange[], own: boolean, sensitive: Wording, firm: Wording = () => null): string | null {
+  const parts = changes.map((change) => firm(change) ?? (own ? null : sensitive(change)));
+  const named = parts.filter((part): part is string => part !== null);
+  if (own) return sentence(named);
+  const rest = changes.filter((_change, index) => parts[index] === null);
+  return sentence([...named, ...(rest.length > 0 ? [`change ${list(rest)} of ${subject.label}`] : [])]);
+}
+
+/**
+ * Closing or killing a task is Ali's call, and a task's ties to the week (its
+ * outcome, its Must Ship, its day) are his commitments: these wait even on a
+ * task the key has just created.
+ */
+function firmTaskChange(s: Subject, change: ProposalChange): string | null {
+  const tie = (to: string) => (change.after === null ? `unlink ${s.label} from its ${to}` : `link ${s.label} to a ${to}`);
+  if (change.field === 'status' && change.after === 'done') return `close ${s.label}`;
+  if (change.field === 'status' && change.after === 'killed') return `kill ${s.label}`;
+  if (change.field === 'outcomeId') return tie('weekly outcome');
+  if (change.field === 'mustShipId') return tie('Must Ship');
+  if (change.field === 'scheduledDate') return `schedule ${s.label} ${fromTo(change)}`;
+  return null;
+}
+
+const RULES: Rule[] = [
+  {
+    method: 'PATCH',
+    pattern: /^\/tasks\/([^/]+)$/,
+    type: 'task',
+    read: (body, subject) => ({
+      changes: changesOf(taskPatchSchema.parse(body), subject.row),
+      summary: (s, changes, own) =>
+        summarise(
+          s,
+          changes,
+          own,
+          (change) => (change.field === 'dueDate' ? `move the due date of ${s.label} ${fromTo(change)}` : null),
+          (change) => firmTaskChange(s, change)
+        ),
+    }),
+  },
+  {
+    method: 'POST',
+    pattern: /^\/tasks\/([^/]+)\/chase$/,
+    type: 'task',
+    read: (body, subject) => {
+      const { note: _note, ...dates } = taskChaseSchema.parse(body);
+      return {
+        changes: changesOf(dates, subject.row),
+        // Chasing is the app's job; only a revised due date is Ali's call.
+        summary: (s, changes, own) => {
+          const due = changes.find((change) => change.field === 'dueDate');
+          return due && !own ? `Chase ${s.label} and move its due date ${fromTo(due)}` : null;
+        },
+      };
+    },
+  },
+  {
+    method: 'POST',
+    pattern: /^\/tasks\/([^/]+)\/receive$/,
+    type: 'task',
+    read: (body, subject) => {
+      taskReceiveSchema.parse(body ?? {});
+      return { changes: changesOf({ status: 'done' }, subject.row), summary: always((s) => `Mark ${s.label} as received, which closes it`) };
+    },
+  },
+  {
+    method: 'POST',
+    pattern: /^\/tasks\/([^/]+)\/roll$/,
+    type: 'task',
+    read: (body, subject) => {
+      const { date } = taskRollSchema.parse(body);
+      return {
+        changes: changesOf({ scheduledDate: date }, subject.row),
+        summary: always((s) => `Move ${s.label} to ${date}`),
+      };
+    },
+  },
+  {
+    method: 'DELETE',
+    pattern: /^\/tasks\/([^/]+)$/,
+    type: 'task',
+    read: () => ({ changes: [], summary: always((s) => `Delete ${s.label}`) }),
+  },
+  {
+    method: 'PATCH',
+    pattern: /^\/milestones\/([^/]+)$/,
+    type: 'milestone',
+    read: (body, subject) => ({
+      changes: changesOf(milestonePatchSchema.parse(body), subject.row),
+      summary: (s, changes, own) =>
+        summarise(s, changes, own, (change) => {
+          if (change.field === 'status') return `set ${s.label} to ${shown(change.after)}`;
+          if (change.field === 'startDate') return `move the start of ${s.label} ${fromTo(change)}`;
+          if (change.field === 'dueDate') return `move the due date of ${s.label} ${fromTo(change)}`;
+          return null;
+        }),
+    }),
+  },
+  {
+    method: 'POST',
+    pattern: /^\/milestones\/([^/]+)\/reorder$/,
+    type: 'milestone',
+    read: (body) => {
+      const { position } = milestoneReorderSchema.parse(body);
+      return { changes: [{ field: 'position', before: null, after: position }], summary: (s, _changes, own) => (own ? null : `Move ${s.label} to position ${position}`) };
+    },
+  },
+  {
+    method: 'DELETE',
+    pattern: /^\/milestones\/([^/]+)$/,
+    type: 'milestone',
+    read: () => ({ changes: [], summary: always((s) => `Delete ${s.label}; its tasks stay in the project`) }),
+  },
+  {
+    method: 'PATCH',
+    pattern: /^\/projects\/([^/]+)$/,
+    type: 'project',
+    read: (body, subject) => ({
+      changes: changesOf(projectPatchSchema.parse(body), subject.row),
+      summary: (s, changes, own) =>
+        summarise(s, changes, own, (change) => {
+          if (change.field === 'rag') return `change the RAG of ${s.label} ${fromTo(change)}`;
+          if (change.field === 'status') return `set ${s.label} to ${shown(change.after)}`;
+          if (change.field === 'goal') return `change the goal of ${s.label}`;
+          return null;
+        }),
+    }),
+  },
+  {
+    method: 'PATCH',
+    pattern: /^\/updates\/([^/]+)$/,
+    type: 'update',
+    read: (body, subject) => ({
+      changes: changesOf(updatePatchSchema.parse(body), subject.row),
+      summary: (s, changes, own) => summarise(s, changes, own, () => null),
+    }),
+  },
+];
+
+/** Creating is always the app's to do; the item it creates is then its own for a day. */
+const CREATES: { method: string; pattern: RegExp; under?: EntityType }[] = [
+  { method: 'POST', pattern: /^\/projects$/ },
+  { method: 'POST', pattern: /^\/tasks$/ },
+  { method: 'POST', pattern: /^\/projects\/([^/]+)\/milestones$/, under: 'project' },
+  { method: 'POST', pattern: /^\/projects\/([^/]+)\/updates$/, under: 'project' },
+];
+
+const UNDO = /^\/events\/([^/]+)\/undo$/;
+
+const clean = (path: string): string => (path.length > 1 ? path.replace(/\/+$/, '') : path);
+
+function findRule(request: GateRequest): { rule: Rule; id: string } | null {
+  const path = clean(request.path);
+  for (const rule of RULES) {
+    const match = rule.method === request.method ? rule.pattern.exec(path) : null;
+    if (match) return { rule, id: match[1] };
+  }
+  return null;
+}
+
+function undoSubject(request: GateRequest, lookup: Lookup): { event: Event; subject: Subject | null } | null {
+  const match = request.method === 'POST' ? UNDO.exec(clean(request.path)) : null;
+  const event = match ? lookup.event(match[1]) : null;
+  return event ? { event, subject: subjectOf(event.entityType, event.entityId, lookup) } : null;
+}
+
+const undoChanges = (event: Event): ProposalChange[] =>
+  Object.keys(event.before ?? {}).map((field) => ({ field, before: event.after?.[field] ?? null, after: event.before?.[field] ?? null }));
+
+/**
+ * The verdict on a write from a `propose` key. A body the route would refuse is
+ * refused here too (the schema throws), so nothing invalid is ever queued for Ali.
+ */
+export function judge(request: GateRequest, lookup: Lookup): Verdict {
+  const path = clean(request.path);
+  if (CREATES.some((create) => create.method === request.method && create.pattern.test(path))) return DIRECT;
+
+  if (request.method === 'POST' && UNDO.test(path)) {
+    const undo = undoSubject(request, lookup);
+    if (!undo) return { kind: 'missing', what: 'event' };
+    return propose(`Undo a change to ${undo.subject?.label ?? `a deleted ${undo.event.entityType}`} (${list(undoChanges(undo.event)) || undo.event.kind})`);
+  }
+
+  const found = findRule(request);
+  if (!found) {
+    return {
+      kind: 'forbidden',
+      message: 'a key with the propose scope can change only projects, milestones, tasks and updates; this needs Ali or a key with the write scope',
+    };
+  }
+  const subject = subjectOf(found.rule.type, found.id, lookup);
+  if (!subject) return { kind: 'missing', what: found.rule.type };
+  const parsed = found.rule.read(request.body, subject);
+  const summary = parsed.summary(subject, parsed.changes, lookup.ownFresh(subject.type, subject.id));
+  return summary === null ? DIRECT : propose(summary);
+}
+
+/** What a stored request is about and would change, against the record as it is now. Never throws: an old proposal may no longer parse. */
+export function preview(request: GateRequest, lookup: Lookup): Preview {
+  try {
+    const undo = undoSubject(request, lookup);
+    if (undo) return { target: undo.subject?.label ?? null, changes: undoChanges(undo.event) };
+    const found = findRule(request);
+    const subject = found ? subjectOf(found.rule.type, found.id, lookup) : null;
+    if (!found || !subject) return { target: null, changes: [] };
+    return { target: subject.label, changes: found.rule.read(request.body, subject).changes };
+  } catch {
+    return { target: null, changes: [] };
+  }
+}

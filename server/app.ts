@@ -8,7 +8,9 @@ import { tasksRouter } from './routes/tasks';
 import { BadRequestError } from './db/sql';
 import { prepareExecDb } from './exec/db/prepare';
 import { createExecRouter } from './exec/router';
-import { backupDir, backupSameDiskAllowed, execDbPath } from './config';
+import { backupDir, backupSameDiskAllowed, execDbPath, isLoopback, ownerEmail } from './config';
+import { hostName } from './exec/auth/caller';
+import type { ExecRouterOptions } from './exec/router';
 
 // Never a stack trace, never a file path, never a driver-internal message —
 // only a short, safe description of what was wrong with the request.
@@ -35,7 +37,7 @@ const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
 
 const underTestRunner = () => Boolean(process.env.VITEST || process.env.NODE_ENV === 'test');
 
-export function createApp(injected?: Database.Database, execInjected?: Database.Database) {
+export function createApp(injected?: Database.Database, execInjected?: Database.Database, execOptions?: ExecRouterOptions) {
   let db = injected;
   if (!db) {
     // A future test that forgets to inject a database must fail loudly
@@ -65,9 +67,17 @@ export function createApp(injected?: Database.Database, execInjected?: Database.
   const app = express();
   // Mounted before the app-level parser so the exec router's own express.json()
   // handles every /api/exec/* body; legacy routes still get the parser below.
-  app.use('/api/exec', createExecRouter(execDb));
-  app.use(express.json({ limit: '5mb' }));
+  // Under the test runner the owner address comes from the test, never from the machine's environment.
+  app.use('/api/exec', createExecRouter(execDb, execOptions ?? { ownerEmail: underTestRunner() ? undefined : ownerEmail(process.env) }));
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
+  // The old workspace's routes have no login of their own. They answer only a
+  // request addressed to this machine (the web app's proxy), never one that
+  // arrived under a public hostname.
+  app.use('/api', (req, res, next) => {
+    if (isLoopback(hostName(req.get('host')))) return next();
+    res.status(404).json({ error: 'not found' });
+  });
+  app.use(express.json({ limit: '5mb' }));
   app.use('/api/users', usersRouter(db));
   app.use('/api/projects', projectsRouter(db));
   app.use('/api/tasks', tasksRouter(db));

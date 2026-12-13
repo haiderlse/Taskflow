@@ -1,0 +1,265 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import request from 'supertest';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type { Express } from 'express';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { createApp } from '../../app';
+import { openDb, initSchema } from '../../db/connection';
+import { prepareExecDb } from '../../exec/db/prepare';
+import { apiOptionsFrom, createApi, DEFAULT_API_URL } from '../client';
+import { registerTools, TOOLS } from '../tools';
+import type { CreatedApiKey } from '../../../src/shared/exec/accessSchemas';
+import type { Task } from '../../../src/shared/exec/schemas';
+
+const API = '/api/exec';
+const NOW = '2026-12-13T05:00:00.000Z';
+let app: Express;
+let http: Server;
+let client: Client;
+let baseUrl: string;
+
+/** Connects an MCP client to a Taskflow connector that uses `key` against the test server. */
+async function connect(key: string): Promise<Client> {
+  const server = new McpServer({ name: 'taskflow', version: 'test' });
+  registerTools(server, createApi({ baseUrl, apiKey: key }), () => new Date(NOW));
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  await server.connect(serverSide);
+  const mcp = new Client({ name: 'test', version: '1' });
+  await mcp.connect(clientSide);
+  return mcp;
+}
+
+const newKey = async (name: string, scopes: string[]) => ((await request(app).post(`${API}/keys`).send({ name, scopes })).body.data as CreatedApiKey).key;
+
+beforeEach(async () => {
+  const legacy = openDb(':memory:');
+  initSchema(legacy);
+  app = createApp(legacy, prepareExecDb(':memory:'), { clock: () => NOW });
+  http = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => http.once('listening', resolve));
+  baseUrl = `http://127.0.0.1:${(http.address() as AddressInfo).port}${API}`;
+  client = await connect(await newKey('hermes', ['propose']));
+});
+
+afterEach(async () => {
+  await client.close();
+  await new Promise((resolve) => http.close(resolve));
+});
+
+type Answer = { text: string; isError: boolean };
+async function call(name: string, args: Record<string, unknown> = {}, mcp: Client = client): Promise<Answer> {
+  const result = (await mcp.callTool({ name, arguments: args })) as { content: { type: string; text: string }[]; isError?: boolean };
+  return { text: result.content.map((part) => part.text).join('\n'), isError: result.isError === true };
+}
+const idIn = (text: string): string => /id ([0-9a-f-]{36})/.exec(text)?.[1] ?? '';
+
+/** A project of Ali's (not the app's own), with a milestone and a waiting task. */
+async function eluvo() {
+  const projectId = (await request(app).post(`${API}/projects`).send({ name: 'Eluvo', context: 'work', area: 'partner', rag: 'amber', goal: 'open to the public' })).body.data.id as string;
+  const milestoneId = (await request(app).post(`${API}/projects/${projectId}/milestones`).send({ title: 'Coach sign-off', startDate: '2026-12-07', dueDate: '2026-12-18' })).body.data.id as string;
+  const taskId = (await request(app).post(`${API}/tasks`).send({ title: 'Sign off the wording', context: 'work' })).body.data.id as string;
+  await request(app).patch(`${API}/tasks/${taskId}`).send({ projectId, milestoneId, status: 'waiting', ownerName: 'Kiran', dueDate: '2026-12-10' });
+  return { projectId, milestoneId, taskId };
+}
+const taskOf = async (id: string) => ((await request(app).get(`${API}/tasks`)).body.data as Task[]).find((task) => task.id === id) as Task;
+
+describe('the tool list', () => {
+  it('offers the twelve tools of the design, each saying what it is for', async () => {
+    const { tools } = await client.listTools();
+    expect(tools.map((tool) => tool.name)).toEqual([
+      'get_portfolio', 'get_project_brief', 'search', 'list_tasks', 'create_project', 'create_milestone',
+      'create_task', 'update_task', 'add_update', 'chase', 'get_timeline', 'list_proposals',
+    ]);
+    for (const tool of tools) expect([tool.name, (tool.description ?? '').length > 60]).toEqual([tool.name, true]);
+    for (const name of ['update_task', 'chase']) expect(TOOLS.find((tool) => tool.name === name)?.description).toContain("Waiting for Ali's approval");
+    expect(tools.find((tool) => tool.name === 'update_task')?.inputSchema.required).toEqual(['taskId']);
+  });
+});
+
+describe('reading', () => {
+  it('get_portfolio answers the projects by area', async () => {
+    const { projectId } = await eluvo();
+    const { text, isError } = await call('get_portfolio');
+    expect(isError).toBe(false);
+    const portfolio = JSON.parse(text) as { areas: { area: string; cards: { project: { id: string }; overdue: number; owedToMe: number }[] }[] };
+    expect(portfolio.areas.map((group) => group.area)).toEqual(['partner']);
+    expect(portfolio.areas[0].cards[0]).toMatchObject({ project: { id: projectId }, overdue: 1, owedToMe: 1 });
+  });
+
+  it('get_project_brief answers markdown, or JSON with ids when asked', async () => {
+    const { projectId, milestoneId } = await eluvo();
+    const markdown = await call('get_project_brief', { projectId });
+    expect(markdown.text).toContain('# Eluvo  ·  partner  ·  AMBER');
+    expect(markdown.text).toContain('- Kiran: Sign off the wording');
+    const json = JSON.parse((await call('get_project_brief', { projectId, format: 'json' })).text) as { milestones: { milestone: { id: string } }[] };
+    expect(json.milestones[0].milestone.id).toBe(milestoneId);
+    const missing = await call('get_project_brief', { projectId: 'nope' });
+    expect(missing).toEqual({ text: 'Taskflow refused this (NOT_FOUND): no such project', isError: true });
+  });
+
+  it('search finds by the start of a word', async () => {
+    const { taskId } = await eluvo();
+    const results = JSON.parse((await call('search', { query: 'word' })).text) as { entityType: string; entityId: string }[];
+    expect(results).toEqual([expect.objectContaining({ entityType: 'task', entityId: taskId })]);
+  });
+
+  it('list_tasks filters by project, milestone, status, overdue and owed to me', async () => {
+    const { projectId, milestoneId, taskId } = await eluvo();
+    await request(app).post(`${API}/tasks`).send({ title: 'Loose end', context: 'work' });
+    const titles = async (args: Record<string, unknown>) => (JSON.parse((await call('list_tasks', args)).text) as Task[]).map((task) => task.title);
+    expect(await titles({})).toHaveLength(2);
+    expect(await titles({ projectId })).toEqual(['Sign off the wording']);
+    expect(await titles({ milestoneId })).toEqual(['Sign off the wording']);
+    expect(await titles({ status: ['inbox'] })).toEqual(['Loose end']);
+    expect(await titles({ owedToMe: true })).toEqual(['Sign off the wording']);
+    expect(await titles({ overdue: true })).toEqual(['Sign off the wording']);
+    await request(app).patch(`${API}/tasks/${taskId}`).send({ dueDate: '2026-12-13' });
+    // Due today (13 Dec in Karachi) is not overdue yet.
+    expect(await titles({ overdue: true })).toEqual([]);
+  });
+
+  it('get_timeline answers bars and dots, narrowed to projects when asked', async () => {
+    const { projectId } = await eluvo();
+    const timeline = JSON.parse((await call('get_timeline', { from: '2026-12-01', to: '2026-12-31', projectIds: [projectId] })).text) as { rows: { bars: unknown[]; dots: unknown[] }[] };
+    expect(timeline.rows).toHaveLength(1);
+    expect(timeline.rows[0].bars).toHaveLength(1);
+    expect(timeline.rows[0].dots).toHaveLength(1);
+    expect((await call('get_timeline', { from: '2026-12-31', to: '2026-12-01' })).isError).toBe(true);
+  });
+});
+
+describe('writing at once', () => {
+  it('create_project, create_milestone, create_task and add_update make their items as the app', async () => {
+    const project = await call('create_project', { name: 'Scout', area: 'build', goal: 'find leads', reason: 'Ali asked in chat' });
+    expect(project.text).toMatch(/^Created project “Scout” \(id [0-9a-f-]{36}\)\.$/);
+    const projectId = idIn(project.text);
+    const milestone = await call('create_milestone', { projectId, title: 'First ten leads', dueDate: '2026-12-31' });
+    expect(milestone.text).toContain('Created milestone “First ten leads”');
+    const milestoneId = idIn(milestone.text);
+
+    const task = await call('create_task', { title: 'Draft the outreach email', projectId, milestoneId, dueDate: '2026-12-20' });
+    expect(task.text).toMatch(/^Created task Draft the outreach email \(id [0-9a-f-]{36}, later, due 2026-12-20\)\.$/);
+    expect(await taskOf(idIn(task.text))).toMatchObject({ projectId, milestoneId, status: 'later', dueDate: '2026-12-20', context: 'build' });
+
+    const owed = await call('create_task', { title: 'Send the list', projectId, waitingOn: 'Sana', followUpDate: '2026-12-16' });
+    expect(await taskOf(idIn(owed.text))).toMatchObject({ status: 'waiting', ownerName: 'Sana', followUpDate: '2026-12-16' });
+
+    const loose = await call('create_task', { title: 'Think about pricing' });
+    expect(loose.text).toMatch(/^Captured “Think about pricing” into the inbox/);
+
+    expect(await call('add_update', { projectId, body: 'Agreed the target list', kind: 'decision' })).toEqual({ text: 'Added to the project log.', isError: false });
+    const events = (await request(app).get(`${API}/projects/${projectId}/events`)).body.data as { actor: string; reason: string; kind: string; entityType: string }[];
+    expect(new Set(events.map((event) => event.actor))).toEqual(new Set(['app:hermes']));
+    expect(events.find((event) => event.entityType === 'project' && event.kind === 'created')?.reason).toBe('Ali asked in chat');
+  });
+
+  it('create_task says the task is in the inbox when filing it fails, and does not hide the error', async () => {
+    const { projectId } = await eluvo();
+    const res = await call('create_task', { title: 'Wrong milestone', projectId, milestoneId: '00000000-0000-4000-8000-000000000000' });
+    expect(res.isError).toBe(true);
+    expect(res.text).toContain('was captured into the inbox');
+    expect(res.text).toContain('do not create it again');
+  });
+
+  it('treats an id as an id, never as a path to somewhere else', async () => {
+    const { taskId } = await eluvo();
+    const res = await call('chase', { taskId: `${taskId}/../${taskId}/receive?`, followUpDate: '2026-12-16' });
+    expect(res.isError).toBe(true);
+    expect((await taskOf(taskId)).status).not.toBe('done');
+  });
+
+  it('chase records the chase at once', async () => {
+    const { taskId } = await eluvo();
+    const res = await call('chase', { taskId, followUpDate: '2026-12-16', note: 'no answer yet' });
+    expect(res).toEqual({ text: expect.stringContaining('next chase 2026-12-16'), isError: false });
+    expect((await taskOf(taskId)).followUpDate).toBe('2026-12-16');
+  });
+
+  it('update_task changes a task the app created itself', async () => {
+    const created = await call('create_task', { title: 'Draft the email' });
+    const res = await call('update_task', { taskId: idIn(created.text), title: 'Draft the outreach email', dueDate: '2026-12-20' });
+    expect(res.text).toContain('Updated task Draft the outreach email');
+    // Closing it is still Ali's call, even though the app made it.
+    expect((await call('update_task', { taskId: idIn(created.text), status: 'done' })).text).toContain("Waiting for Ali's approval: Close task");
+    expect((await call('update_task', { taskId: idIn(created.text) })).isError).toBe(true);
+  });
+});
+
+describe('waiting for Ali', () => {
+  it('reports a 202 as waiting for approval, changes nothing, and lists it under proposals', async () => {
+    const { taskId } = await eluvo();
+    const res = await call('update_task', { taskId, status: 'done', reason: 'Kiran signed on Friday' });
+    expect(res.isError).toBe(false);
+    expect(res.text).toMatch(/^Waiting for Ali's approval: Close task “Sign off the wording”\. Nothing has changed yet \(proposal [0-9a-f-]{36}\)\./);
+    expect((await taskOf(taskId)).status).toBe('waiting');
+
+    const chased = await call('chase', { taskId, followUpDate: '2026-12-16', dueDate: '2026-12-22' });
+    expect(chased.text).toContain("Waiting for Ali's approval: Chase task “Sign off the wording” and move its due date");
+
+    const proposals = JSON.parse((await call('list_proposals', { status: 'pending' })).text) as { summary: string; reason: string; status: string }[];
+    expect(proposals.map((proposal) => proposal.summary)).toEqual(['Close task “Sign off the wording”', expect.stringContaining('Chase task')]);
+    expect(proposals[0]).toMatchObject({ reason: 'Kiran signed on Friday', status: 'pending' });
+    expect(JSON.parse((await call('list_proposals', { status: 'approved' })).text)).toEqual([]);
+  });
+
+  it('says what the API said when a key may not write at all', async () => {
+    const reader = await connect(await newKey('phone', ['read']));
+    const res = await call('create_project', { name: 'Nope' }, reader);
+    expect(res).toEqual({ text: expect.stringContaining('Taskflow refused this (FORBIDDEN): this key can only read'), isError: true });
+    expect((await call('get_portfolio', {}, reader)).isError).toBe(false);
+    await reader.close();
+  });
+
+  it('refuses arguments that are not what the tool asks for', async () => {
+    const res = await call('create_task', { title: '', dueDate: 'tomorrow' });
+    expect(res.isError).toBe(true);
+  });
+});
+
+describe('the server as an agent starts it', () => {
+  const start = (env: Record<string, string>) =>
+    new StdioClientTransport({ command: process.execPath, args: ['node_modules/tsx/dist/cli.mjs', 'server/mcp/index.ts'], env: { PATH: process.env.PATH ?? '', ...env }, stderr: 'pipe' });
+
+  it('speaks MCP over stdio and reaches the API with its key', async () => {
+    await eluvo();
+    const key = await newKey('claude-code', ['read']);
+    const mcp = new Client({ name: 'test', version: '1' });
+    await mcp.connect(start({ TASKFLOW_API_KEY: key, TASKFLOW_API_URL: baseUrl }));
+    expect((await mcp.listTools()).tools).toHaveLength(12);
+    expect(mcp.getInstructions()).toContain('get_portfolio first');
+    const portfolio = await call('get_portfolio', {}, mcp);
+    expect(portfolio.isError).toBe(false);
+    expect(portfolio.text).toContain('"name": "Eluvo"');
+    await mcp.close();
+  }, 20_000);
+
+  it('refuses to start without a key, and says why on stderr only', async () => {
+    const transport = start({ TASKFLOW_API_URL: baseUrl });
+    const said: string[] = [];
+    const mcp = new Client({ name: 'test', version: '1' });
+    const connecting = mcp.connect(transport);
+    transport.stderr?.on('data', (chunk: Buffer) => said.push(chunk.toString()));
+    await expect(connecting).rejects.toThrow();
+    expect(said.join('')).toContain('taskflow-mcp: TASKFLOW_API_KEY is not set');
+  }, 20_000);
+});
+
+describe('the connector settings', () => {
+  it('needs a key, defaults to the local API, and refuses an address that is not http', () => {
+    expect(() => apiOptionsFrom({})).toThrow('TASKFLOW_API_KEY is not set');
+    expect(apiOptionsFrom({ TASKFLOW_API_KEY: ' tf_x ' })).toEqual({ baseUrl: DEFAULT_API_URL, apiKey: 'tf_x' });
+    expect(apiOptionsFrom({ TASKFLOW_API_KEY: 'tf_x', TASKFLOW_API_URL: 'https://api.example.org/api/exec/' }).baseUrl).toBe('https://api.example.org/api/exec');
+    expect(() => apiOptionsFrom({ TASKFLOW_API_KEY: 'tf_x', TASKFLOW_API_URL: 'ftp://x' })).toThrow('TASKFLOW_API_URL');
+  });
+
+  it('says so when Taskflow cannot be reached or answers nonsense, without the key in the message', async () => {
+    const down = createApi({ baseUrl: 'http://127.0.0.1:9', apiKey: 'tf_secret', fetch: () => Promise.reject(new Error('ECONNREFUSED')) });
+    expect(await down('GET', '/portfolio')).toEqual({ kind: 'error', status: 0, code: 'NETWORK', message: 'Taskflow is not reachable at http://127.0.0.1:9' });
+    const odd = createApi({ baseUrl: 'http://x', apiKey: 'tf_secret', fetch: () => Promise.resolve(new Response('<html>', { status: 502, headers: { 'content-type': 'application/json' } })) });
+    expect(await odd('GET', '/portfolio')).toMatchObject({ kind: 'error', status: 502, code: 'INTERNAL' });
+  });
+});

@@ -55,6 +55,14 @@ describe('/settings', () => {
     await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ workDays: [] }));
   });
 
+  it('has the API keys below the schedule', async () => {
+    const calls = api();
+    renderRoute('/settings');
+    const section = await screen.findByRole('region', { name: 'API keys' });
+    await waitFor(() => expect(section).toHaveTextContent('No keys yet.'));
+    expect(calls.some((call) => call.url === '/api/exec/keys')).toBe(true);
+  });
+
   it('is reachable from the shell without joining the five-entry navigation', async () => {
     api();
     renderRoute('/');

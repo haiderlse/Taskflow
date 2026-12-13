@@ -271,6 +271,24 @@ curl -s http://127.0.0.1:4100/api/exec/health
 
 # Phase 2: Migration 002, events and undo, milestones, updates, project fields, routes
 
+**As built (13 Dec 2026).** Where the build differs from the task text below, this list wins:
+
+- Store writes take `stamp: Stamp` (`string | WriteContext`) as their last argument, not a bare `WriteContext`. A plain timestamp means actor `ali` with no reason, so the execution system's own flows (shutdown, review, deep work) and their tests are unchanged. Routes build a `WriteContext` with `contextOf(req, now)` in `server/exec/actor.ts`.
+- The shared schemas are split as: project record fields (`AREAS`, `RAGS`, `personSchema`, `linkSchema`) in `schemas.ts` beside the project schema; milestones, updates and chase/receive bodies in `projectSchemas.ts`; events in `eventSchemas.ts`.
+- `events/store.ts` exports `recordEvent`, `groupChanges`, `recordChanges`, `listEvents`, `getEvent`, `eventsAfter`. Each store declares which kind a changed field belongs to (`TASK_EVENT_KINDS`, `PROJECT_EVENT_KINDS`, `MILESTONE_EVENT_KINDS`); timestamps that a status change stamps (`closedAt`, `processedAt`, `delegatedAt`) ride in the status event so undo restores them.
+- A `created` event's `after` holds only the name or title (an update's holds its kind); a `deleted` event's `before` holds the whole row, which is what lets undo bring it back.
+- Reorder is `POST /milestones/:id/reorder { position }` (1 is first; past the end means last) and answers the project's milestones in their new order.
+- A chase or receive note is stored as the `reason` of its event, not as a separate update row. Receive logs one `received` event (status and `closedAt`), not `received` plus `status_changed`. A chase that keeps the same follow-up day still logs `chased`.
+- A caller cannot write an update of kind `status`; those are written when a project's RAG changes (`RAG amber → red: <reason>`), and again when such a change is undone.
+- Moving a task to another project takes it out of its milestone in the same write. Naming a milestone of another project is a 400 that says to send `projectId` as well.
+- Link URLs must start with `http://`, `https://` or a single `/` (a folder on this machine). Project notes may be 20,000 characters (imported Asana notes run long).
+- After the Phase 2 code review, before 002 shipped: `events` has `seq INTEGER PRIMARY KEY AUTOINCREMENT` (the recording order; `id` is `TEXT NOT NULL UNIQUE`) and `write_id` (shared by every event one write produced, exposed as `writeId`); `updates.milestone_id`/`task_id` have no `ON DELETE` action, and the stores release those anchors with a `changed` event before deleting a milestone or task; triggers stop an update pointing outside its project and a milestone changing project while tasks or updates point at it; `proposals` has `decision_reason`.
+- Undo runs its checks and its restore in one immediate transaction and holds itself to the write paths' rules: it refuses (409) a result that would leave a delegated or waiting task without an owner (`details.relatedEventIds` names the other events of that write), or would point a task or update at a milestone, task or project that is gone or in another project.
+- A project's timeline (`GET /projects/:id/events`) includes a task's move out of the project as well as its move in.
+- Known and left for a later migration: the search triggers delete by scanning the index (fine at this size; the index is rebuildable), and search has no stemming (`agreement` does not find `Agreements`; Phase 3's search route uses prefix matching).
+- Task creation is still capture only (title, context, notes); creating a task straight into a project or milestone arrives with the project page in Phase 3.
+- The 7 live projects are all `work` context, so migration 002 leaves them in area `business` (the spec's default); moving the DVAGO ones to `job` is a one-line edit each on the portfolio in Phase 3, or the Asana import's job.
+
 ### Task 2.1: Migration 002
 
 **Files:** Create `server/exec/migrations/002_projects_milestones_ai.sql`; Test `server/exec/__tests__/migration-002.test.ts`; Modify `server/exec/rows.ts` (`ExecTable` gains `milestones`, `updates`, `events`, `api_keys`, `proposals`), `server/exec/__tests__/health.test.ts` (version 2).

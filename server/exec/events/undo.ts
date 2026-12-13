@@ -1,0 +1,140 @@
+import type Database from 'better-sqlite3';
+import { ApiError } from '../http';
+import { insertRow, toEntity, updateRow, type ExecTable } from '../rows';
+import { writeContext, type Stamp } from '../actor';
+import { eventsAfter, getEvent, recordEvent } from './store';
+import { insertUpdate } from '../updates/store';
+import { ragLine } from '../projects/store';
+import { requiresOwner } from '../tasks/transitions';
+import type { EntityType, Event } from '../../../src/shared/exec/eventSchemas';
+import type { TaskStatus } from '../../../src/shared/exec/schemas';
+
+type Fields = Record<string, unknown>;
+
+/** A literal map, so a table name never comes from a request or a stored event. */
+const TABLES: Record<EntityType, ExecTable> = { project: 'projects', milestone: 'milestones', task: 'tasks', update: 'updates' };
+
+const conflict = (message: string, details?: unknown) => new ApiError(409, 'CONFLICT', message, details);
+
+const keysOf = (event: Event): string[] => Object.keys({ ...(event.before ?? {}), ...(event.after ?? {}) });
+
+/** The first later event on the same entity that touched any of the same fields. */
+function laterTouching(db: Database.Database, event: Event): Event | undefined {
+  const mine = new Set(keysOf(event));
+  return eventsAfter(db, event).find((later) => later.kind === 'deleted' || keysOf(later).some((key) => mine.has(key)));
+}
+
+const rowOf = (db: Database.Database, table: ExecTable, id: string): Fields | null => {
+  const row = db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(id);
+  return row ? toEntity<Fields>(row, table) : null;
+};
+
+const exists = (db: Database.Database, table: ExecTable, id: unknown): boolean =>
+  typeof id === 'string' && db.prepare(`SELECT 1 FROM ${table} WHERE id = ?`).get(id) !== undefined;
+
+const projectOfMilestone = (db: Database.Database, id: string): string | undefined =>
+  db.prepare('SELECT project_id FROM milestones WHERE id = ?').pluck().get(id) as string | undefined;
+
+/** The other events of the same write on the same entity: what to undo first when one half cannot stand alone. */
+const siblingsOf = (db: Database.Database, event: Event): string[] =>
+  (
+    db
+      .prepare('SELECT id FROM events WHERE write_id = ? AND entity_type = ? AND entity_id = ? AND id <> ? ORDER BY seq')
+      .pluck()
+      .all(event.writeId, event.entityType, event.entityId, event.id) as string[]
+  );
+
+/**
+ * An undo writes old values straight back, so it must hold itself to the rules
+ * the ordinary write paths enforce. Each refusal says what is in the way.
+ */
+function assertRestorable(db: Database.Database, event: Event, result: Fields): void {
+  const related = () => ({ relatedEventIds: siblingsOf(db, event) });
+  if (event.entityType === 'task') {
+    if (requiresOwner(result.status as TaskStatus) && !result.ownerName) {
+      throw conflict(
+        'undoing this alone would leave a delegated or waiting task with no owner; undo the status change made with it first',
+        related()
+      );
+    }
+    if (result.projectId !== null && !exists(db, 'projects', result.projectId)) {
+      throw conflict('the project this would put the task back in no longer exists');
+    }
+    if (typeof result.milestoneId === 'string') {
+      const owner = projectOfMilestone(db, result.milestoneId);
+      if (owner === undefined) throw conflict('the milestone this would put the task back in no longer exists; undo its deletion first');
+      if (owner !== result.projectId) {
+        throw conflict('the milestone this would put the task back in belongs to another project now; move the task back first', related());
+      }
+    }
+  }
+  if (event.entityType === 'milestone' && !exists(db, 'projects', result.projectId)) {
+    throw conflict('the project of this milestone no longer exists');
+  }
+  if (event.entityType === 'update') {
+    if (typeof result.milestoneId === 'string' && projectOfMilestone(db, result.milestoneId) !== result.projectId) {
+      throw conflict('the milestone this update pointed at is gone or in another project; undo its deletion first');
+    }
+    if (typeof result.taskId === 'string') {
+      const task = rowOf(db, 'tasks', result.taskId);
+      if (!task || task.projectId !== result.projectId) {
+        throw conflict('the task this update pointed at is gone or in another project; undo its deletion first');
+      }
+    }
+  }
+}
+
+/**
+ * Reverses one change by putting its `before` values back. Refuses (409, naming
+ * the event in the way) when a later change touched the same fields: undoing
+ * underneath it would silently discard that later change. The undo is itself an
+ * event, `undone`, pointing back at what it reversed. Null when there is no such event.
+ */
+export function undoEvent(db: Database.Database, eventId: string, stamp: Stamp): Event | null {
+  const ctx = writeContext(stamp);
+  // IMMEDIATE: the checks and the restore see one state, even with a second writer.
+  return db
+    .transaction((): Event | null => {
+      const event = getEvent(db, eventId);
+      if (!event) return null;
+      if (event.kind === 'created') {
+        throw conflict('a creation cannot be undone; delete the item, or close it as killed or dropped, instead');
+      }
+      const before = event.before;
+      if (!before) throw conflict('this event recorded no earlier values, so there is nothing to put back');
+
+      const later = laterTouching(db, event);
+      if (later) {
+        throw conflict(
+          later.undoes === event.id
+            ? 'this change has already been undone'
+            : `a later change (${later.kind.replace('_', ' ')} by ${later.actor}) touched the same fields; undo that one first`,
+          { laterEventId: later.id }
+        );
+      }
+
+      const table = TABLES[event.entityType];
+      const row = rowOf(db, table, event.entityId);
+      const deletion = event.kind === 'deleted';
+      if (deletion && row) throw conflict('the item exists again, so its deletion cannot be undone');
+      if (!deletion && !row) throw conflict('the item no longer exists, so this change cannot be undone');
+
+      assertRestorable(db, event, { ...(row ?? {}), ...before });
+      if (deletion) insertRow(db, table, { ...before, updatedAt: ctx.now });
+      else updateRow(db, table, event.entityId, { ...before, updatedAt: ctx.now });
+
+      const restored = rowOf(db, table, event.entityId);
+      const projectId = event.entityType === 'project' ? event.entityId : ((restored?.projectId as string | null | undefined) ?? null);
+      const undone = recordEvent(
+        db,
+        { entityType: event.entityType, entityId: event.entityId, projectId, kind: 'undone', before: event.after, after: before, undoes: event.id },
+        ctx
+      );
+      const rag = event.entityType === 'project' ? { from: event.after?.rag, to: before.rag } : undefined;
+      if (rag && typeof rag.from === 'string' && typeof rag.to === 'string' && rag.from !== rag.to) {
+        insertUpdate(db, { projectId: event.entityId, kind: 'status', body: `${ragLine(rag.from, rag.to)} (undone)` }, ctx);
+      }
+      return undone;
+    })
+    .immediate();
+}

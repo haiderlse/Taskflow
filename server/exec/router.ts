@@ -11,6 +11,9 @@ import { outcomesRouter } from './routes/outcomes';
 import { mustShipsRouter } from './routes/mustShips';
 import { daysRouter } from './routes/days';
 import { deepWorkRouter } from './routes/deepWork';
+import { milestonesRouter } from './routes/milestones';
+import { updatesRouter } from './routes/updates';
+import { eventsRouter } from './routes/events';
 
 export type ExecRouterOptions = { extend?: (router: Router) => void };
 
@@ -33,6 +36,9 @@ export function createExecRouter(db: Database.Database, options?: ExecRouterOpti
   router.use('/must-ships', mustShipsRouter(db));
   router.use('/days', daysRouter(db));
   router.use('/deep-work', deepWorkRouter(db));
+  router.use('/milestones', milestonesRouter(db));
+  router.use('/updates', updatesRouter(db));
+  router.use('/events', eventsRouter(db));
   // Test-only hook: registers routes after the router's own, before the 404
   // catch-all and the error handler. Production never passes it.
   options?.extend?.(router);

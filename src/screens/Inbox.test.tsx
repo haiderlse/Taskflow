@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderRoute } from '../test/render';
 import { stubFetch, json, failure } from '../test/fetch';
-import { SETTINGS, makeTask } from '../test/fixtures';
+import { PROJECT_RECORD_DEFAULTS, SETTINGS, makeTask } from '../test/fixtures';
 import type { Project, Task } from '../shared/exec/schemas';
 
 /** A fake /api/exec that keeps a task list in memory so processed rows really leave the list. */
@@ -185,6 +185,7 @@ describe('/inbox', () => {
       context: 'work',
       status: 'active',
       notes: '',
+      ...PROJECT_RECORD_DEFAULTS,
       createdAt: '2026-09-20T00:00:00.000Z',
       updatedAt: '2026-09-20T00:00:00.000Z',
     };

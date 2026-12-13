@@ -1,12 +1,16 @@
 import type Database from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
 import { toEntity, insertRow, updateRow, placeholders } from '../rows';
+import { writeContext, type Stamp } from '../actor';
+import { recordChanges, recordEvent } from '../events/store';
+import { insertUpdate } from '../updates/store';
 import { OPEN_STATUSES } from '../../../src/shared/exec/schemas';
 import type { Outcome, Project, ProjectCreate, ProjectDetail, ProjectPatch, ProjectSummary, Task } from '../../../src/shared/exec/schemas';
+import type { EventKind } from '../../../src/shared/exec/eventSchemas';
 
 export function getProject(db: Database.Database, id: string): Project | null {
   const row = db.prepare('SELECT * FROM projects WHERE id = ?').get(id);
-  return row ? toEntity<Project>(row) : null;
+  return row ? toEntity<Project>(row, 'projects') : null;
 }
 
 /** Active projects first, then done, then archived; each with its active outcomes, open tasks and Must Ship candidates. */
@@ -21,7 +25,7 @@ export function listProjectSummaries(db: Database.Database): ProjectSummary[] {
        ORDER BY CASE p.status WHEN 'active' THEN 0 WHEN 'done' THEN 1 ELSE 2 END, p.name COLLATE NOCASE, p.id`
     )
     .all(...OPEN_STATUSES)
-    .map((row) => toEntity<ProjectSummary>(row));
+    .map((row) => toEntity<ProjectSummary>(row, 'projects'));
 }
 
 /** A project page: outcomes newest week first with the week's start date, and its open tasks. */
@@ -42,14 +46,44 @@ export function getProjectDetail(db: Database.Database, id: string): ProjectDeta
   return { project, outcomes, tasks };
 }
 
-export function createProject(db: Database.Database, input: ProjectCreate, now: string): Project {
+/** Which kind of event a changed project field belongs to; any other field is a plain `changed`. */
+export const PROJECT_EVENT_KINDS: Readonly<Record<string, EventKind>> = {
+  status: 'status_changed',
+  rag: 'status_changed',
+  area: 'moved',
+  sortOrder: 'moved',
+};
+
+/** The log line a RAG change writes, so the project's updates tell the story without the history tab. */
+export const ragLine = (from: string, to: string): string => `RAG ${from} → ${to}`;
+
+/** Name, context and notes; any record field left out takes the column's default. */
+export type NewProject = Pick<ProjectCreate, 'name' | 'context' | 'notes'> & Partial<ProjectCreate>;
+
+export function createProject(db: Database.Database, input: NewProject, stamp: Stamp): Project {
+  const ctx = writeContext(stamp);
   const id = randomUUID();
-  insertRow(db, 'projects', { ...input, id, createdAt: now, updatedAt: now });
-  return getProject(db, id) as Project;
+  const area = input.area ?? (input.context === 'build' ? 'build' : 'business');
+  return db.transaction(() => {
+    insertRow(db, 'projects', { ...input, area, id, createdAt: ctx.now, updatedAt: ctx.now });
+    const project = getProject(db, id) as Project;
+    recordEvent(db, { entityType: 'project', entityId: id, projectId: id, kind: 'created', after: { name: project.name } }, ctx);
+    return project;
+  })();
 }
 
-export function patchProject(db: Database.Database, id: string, patch: ProjectPatch, now: string): Project | null {
-  if (!getProject(db, id)) return null;
-  updateRow(db, 'projects', id, { ...patch, updatedAt: now });
-  return getProject(db, id);
+export function patchProject(db: Database.Database, id: string, patch: ProjectPatch, stamp: Stamp): Project | null {
+  const ctx = writeContext(stamp);
+  const current = getProject(db, id);
+  if (!current) return null;
+  return db.transaction(() => {
+    updateRow(db, 'projects', id, { ...patch, updatedAt: ctx.now });
+    const project = getProject(db, id) as Project;
+    recordChanges(db, { entityType: 'project', entityId: id, projectId: id }, current, project, PROJECT_EVENT_KINDS, ctx);
+    if (project.rag !== current.rag) {
+      const body = ctx.reason ? `${ragLine(current.rag, project.rag)}: ${ctx.reason}` : ragLine(current.rag, project.rag);
+      insertUpdate(db, { projectId: id, kind: 'status', body }, ctx);
+    }
+    return project;
+  })();
 }

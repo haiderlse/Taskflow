@@ -8,9 +8,24 @@ export const PLAIN: FieldSpec = { json: [], dates: [], bools: [] };
 export type Bindable = string | number | null;
 
 /** Every table a store may write. A literal union, so the name is never request-derived. */
-export type ExecTable = 'tasks' | 'projects' | 'weeks' | 'outcomes' | 'must_ships' | 'deep_work_blocks';
+export type ExecTable =
+  | 'tasks'
+  | 'projects'
+  | 'weeks'
+  | 'outcomes'
+  | 'must_ships'
+  | 'deep_work_blocks'
+  | 'milestones'
+  | 'updates';
 
-export const toEntity = <T>(row: unknown): T => rowToEntity<T>(row as Record<string, unknown>, PLAIN);
+/** Tables with a column that holds JSON. Reading or writing one of them must name the table. */
+const SPECS: Partial<Record<ExecTable, FieldSpec>> = {
+  projects: { json: ['people', 'links'], dates: [], bools: [] },
+};
+
+const specOf = (table?: ExecTable): FieldSpec => (table && SPECS[table]) || PLAIN;
+
+export const toEntity = <T>(row: unknown, table?: ExecTable): T => rowToEntity<T>(row as Record<string, unknown>, specOf(table));
 
 export const placeholders = (count: number): string => Array.from({ length: count }, () => '?').join(', ');
 
@@ -26,7 +41,7 @@ function columnsOf(db: Database.Database, table: ExecTable): Set<string> {
 
 /** Keys are camelCase; each must be a real column before any SQL text is built. */
 function toColumns(db: Database.Database, table: ExecTable, fields: Record<string, unknown>) {
-  const row = entityToRow(fields, PLAIN);
+  const row = entityToRow(fields, specOf(table));
   assertValidColumns(row, columnsOf(db, table));
   return { columns: Object.keys(row), values: Object.values(row) as Bindable[] };
 }

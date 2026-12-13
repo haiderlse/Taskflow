@@ -2,9 +2,13 @@ import { Router } from 'express';
 import type Database from 'better-sqlite3';
 import { ok, ApiError } from '../http';
 import { nowIso } from '../clock';
+import { contextOf } from '../actor';
 import { taskCreateSchema, taskPatchSchema, taskRollSchema, taskListQuerySchema } from '../../../src/shared/exec/schemas';
+import { taskChaseSchema, taskReceiveSchema } from '../../../src/shared/exec/projectSchemas';
 import { getSettings } from '../settings/store';
-import { listTasks, createTask, patchTask, rollTask, deleteTask } from '../tasks/store';
+import { listTasks, createTask, patchTask, rollTask, deleteTask, getTask } from '../tasks/store';
+import { chaseTask, receiveTask } from '../tasks/chase';
+import { listEvents } from '../events/store';
 
 /** Parses, calls the store, answers in the envelope. Every thrown error reaches execErrorHandler. */
 export function tasksRouter(db: Database.Database, clock: () => string = nowIso): Router {
@@ -16,23 +20,47 @@ export function tasksRouter(db: Database.Database, clock: () => string = nowIso)
   });
 
   router.post('/', (req, res) => {
-    ok(res, createTask(db, taskCreateSchema.parse(req.body), clock()), 201);
+    const ctx = contextOf(req, clock());
+    ok(res, createTask(db, taskCreateSchema.parse(req.body), ctx), 201);
   });
 
   router.patch('/:id', (req, res) => {
-    const task = patchTask(db, req.params.id, taskPatchSchema.parse(req.body), clock());
+    const ctx = contextOf(req, clock());
+    const task = patchTask(db, req.params.id, taskPatchSchema.parse(req.body), ctx);
     if (!task) throw notFound();
     ok(res, task);
   });
 
   router.post('/:id/roll', (req, res) => {
-    const task = rollTask(db, req.params.id, taskRollSchema.parse(req.body).date, clock());
+    const ctx = contextOf(req, clock());
+    const task = rollTask(db, req.params.id, taskRollSchema.parse(req.body).date, ctx);
     if (!task) throw notFound();
     ok(res, task);
   });
 
+  router.post('/:id/chase', (req, res) => {
+    const ctx = contextOf(req, clock());
+    const task = chaseTask(db, req.params.id, taskChaseSchema.parse(req.body), ctx);
+    if (!task) throw notFound();
+    ok(res, task);
+  });
+
+  router.post('/:id/receive', (req, res) => {
+    const ctx = contextOf(req, clock());
+    const task = receiveTask(db, req.params.id, taskReceiveSchema.parse(req.body ?? {}), ctx);
+    if (!task) throw notFound();
+    ok(res, task);
+  });
+
+  /** The task's timeline, newest first. A deleted task has no row, but its history remains. */
+  router.get('/:id/events', (req, res) => {
+    const events = listEvents(db, { entityType: 'task', entityId: req.params.id });
+    if (events.length === 0 && !getTask(db, req.params.id)) throw notFound();
+    ok(res, events);
+  });
+
   router.delete('/:id', (req, res) => {
-    const result = deleteTask(db, req.params.id);
+    const result = deleteTask(db, req.params.id, contextOf(req, clock()));
     if (result === 'missing') throw notFound();
     if (result === 'not_allowed') {
       throw new ApiError(409, 'DELETE_NOT_ALLOWED', 'only an inbox item can be deleted; kill it instead');

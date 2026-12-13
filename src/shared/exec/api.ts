@@ -9,6 +9,7 @@ export const ERROR_CODES = [
   'SHUTDOWN_NOT_READY',
   'REVIEW_NOT_READY',
   'DELETE_NOT_ALLOWED',
+  'CONFLICT',
   'CONSTRAINT',
   'INTERNAL',
 ] as const;

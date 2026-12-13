@@ -29,6 +29,7 @@ export const taskSchema = z.object({
   projectId: uuid.nullable(),
   outcomeId: uuid.nullable(),
   mustShipId: uuid.nullable(),
+  milestoneId: uuid.nullable(),
   scheduledDate: calendarDateSchema.nullable(),
   dueDate: calendarDateSchema.nullable(),
   ownerName: z.string().nullable(),
@@ -63,6 +64,7 @@ export const taskPatchSchema = z
     projectId: uuid.nullable().optional(),
     outcomeId: uuid.nullable().optional(),
     mustShipId: uuid.nullable().optional(),
+    milestoneId: uuid.nullable().optional(),
     scheduledDate: calendarDateSchema.nullable().optional(),
     dueDate: calendarDateSchema.nullable().optional(),
     ownerName: z.string().trim().min(1, 'owner is required').max(120).nullable().optional(),
@@ -107,12 +109,54 @@ export const PROJECT_STATUSES = ['active', 'done', 'archived'] as const;
 export const projectStatusSchema = z.enum(PROJECT_STATUSES);
 export type ProjectStatus = z.infer<typeof projectStatusSchema>;
 
+/** Where a project sits on the portfolio. `context` (work/build) stays for the execution system. */
+export const AREAS = ['job', 'business', 'partner', 'future', 'build', 'personal'] as const;
+export const areaSchema = z.enum(AREAS);
+export type Area = z.infer<typeof areaSchema>;
+
+export const RAGS = ['green', 'amber', 'red', 'none'] as const;
+export const ragSchema = z.enum(RAGS);
+export type Rag = z.infer<typeof ragSchema>;
+
+export const personSchema = z.strictObject({
+  name: z.string().trim().min(1, 'name is required').max(120, 'name is too long'),
+  role: z.string().trim().max(120, 'role is too long').default(''),
+});
+export type Person = z.infer<typeof personSchema>;
+
+export const linkSchema = z.strictObject({
+  label: z.string().trim().min(1, 'label is required').max(120, 'label is too long'),
+  /** A web address or a folder on this machine. Nothing else, so a link can never carry a script. */
+  url: z
+    .string()
+    .trim()
+    .min(1, 'url is required')
+    .max(2000, 'url is too long')
+    .regex(/^(https?:\/\/|\/(?!\/))\S*$/i,'url must start with http://, https:// or / and contain no spaces'),
+});
+export type Link = z.infer<typeof linkSchema>;
+
+const oneLine = z.string().trim().max(500, 'text is too long');
+/** A project's notes are its whole context (imported Asana notes run long), so they get more room than a task's. */
+const projectNotes = z.string().max(20000, 'notes are too long');
+const people = z.array(personSchema).max(50, 'too many people');
+const links = z.array(linkSchema).max(50, 'too many links');
+
 export const projectSchema = z.object({
   id: uuid,
   name: z.string(),
   context: contextSchema,
   status: projectStatusSchema,
+  /** The long context, in markdown: people, numbers, constraints. */
   notes: z.string(),
+  area: areaSchema,
+  goal: z.string(),
+  why: z.string(),
+  rag: ragSchema,
+  nextMove: z.string(),
+  people: z.array(personSchema),
+  links: z.array(linkSchema),
+  sortOrder: z.number().int().nullable(),
   createdAt: timestamp,
   updatedAt: timestamp,
 });
@@ -232,7 +276,16 @@ export const outcomeRollSchema = z.strictObject({ weekId: uuid });
 export const projectCreateSchema = z.strictObject({
   name: z.string().trim().min(1, 'name is required').max(120, 'name is too long'),
   context: contextSchema,
-  notes: longText.default(''),
+  notes: projectNotes.default(''),
+  /** Defaults to `build` for a build project and `business` otherwise. */
+  area: areaSchema.optional(),
+  goal: oneLine.default(''),
+  why: longText.default(''),
+  rag: ragSchema.default('none'),
+  nextMove: oneLine.default(''),
+  people: people.default([]),
+  links: links.default([]),
+  sortOrder: z.number().int().nullable().default(null),
 });
 export type ProjectCreate = z.infer<typeof projectCreateSchema>;
 export type ProjectInput = z.input<typeof projectCreateSchema>;
@@ -242,7 +295,15 @@ export const projectPatchSchema = z
     name: z.string().trim().min(1, 'name is required').max(120, 'name is too long').optional(),
     context: contextSchema.optional(),
     status: projectStatusSchema.optional(),
-    notes: longText.optional(),
+    notes: projectNotes.optional(),
+    area: areaSchema.optional(),
+    goal: oneLine.optional(),
+    why: longText.optional(),
+    rag: ragSchema.optional(),
+    nextMove: oneLine.optional(),
+    people: people.optional(),
+    links: links.optional(),
+    sortOrder: z.number().int().nullable().optional(),
   })
   .refine((patch) => Object.keys(patch).length > 0, 'nothing to change');
 export type ProjectPatch = z.infer<typeof projectPatchSchema>;

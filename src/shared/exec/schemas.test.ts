@@ -76,6 +76,7 @@ describe('settingsSchema and taskSchema', () => {
       context: 'work',
       status: 'inbox',
       projectId: null,
+      milestoneId: null,
       outcomeId: null,
       mustShipId: null,
       scheduledDate: null,
@@ -165,9 +166,61 @@ describe('outcome schemas', () => {
 
 describe('project schemas', () => {
   it('creates with a trimmed name and patches the status', () => {
-    expect(projectCreateSchema.parse({ name: ' Supply plan ', context: 'work' })).toEqual({ name: 'Supply plan', context: 'work', notes: '' });
+    expect(projectCreateSchema.parse({ name: ' Supply plan ', context: 'work' })).toEqual({
+      name: 'Supply plan',
+      context: 'work',
+      notes: '',
+      goal: '',
+      why: '',
+      rag: 'none',
+      nextMove: '',
+      people: [],
+      links: [],
+      sortOrder: null,
+    });
     expect(projectPatchSchema.parse({ status: 'archived' })).toEqual({ status: 'archived' });
     expect(issuePaths(projectPatchSchema.safeParse({ status: 'paused' }))).toEqual(['status']);
     expect(projectPatchSchema.safeParse({}).success).toBe(false);
+  });
+
+  it('takes the record fields: area, goal, why, RAG, next move, people and links', () => {
+    const parsed = projectCreateSchema.parse({
+      name: 'Eluvo',
+      context: 'build',
+      area: 'partner',
+      goal: ' open to the public ',
+      rag: 'amber',
+      nextMove: 'Kiran signs off the wording',
+      people: [{ name: ' Kiran ', role: 'partner, coach' }, { name: 'Kim' }],
+      links: [
+        { label: 'live', url: 'https://eluvo.theclarus.org' },
+        { label: 'repo', url: '/mnt/clarus_nvme/Eluvo' },
+      ],
+    });
+    expect(parsed).toMatchObject({
+      area: 'partner',
+      goal: 'open to the public',
+      rag: 'amber',
+      people: [
+        { name: 'Kiran', role: 'partner, coach' },
+        { name: 'Kim', role: '' },
+      ],
+    });
+    expect(parsed.links).toHaveLength(2);
+    expect(issuePaths(projectPatchSchema.safeParse({ area: 'hobby' }))).toEqual(['area']);
+    expect(issuePaths(projectPatchSchema.safeParse({ rag: 'purple' }))).toEqual(['rag']);
+    expect(issuePaths(projectPatchSchema.safeParse({ people: [{ role: 'x' }] }))).toEqual(['people.0.name']);
+  });
+
+  it.each(['javascript:alert(1)', 'data:text/html,x', '//evil.example/x', 'ftp://host/x', 'relative/path', 'https://a b'])(
+    'refuses the link %j, so a stored link can never run a script or leave by a side door',
+    (url) => {
+      expect(issuePaths(projectPatchSchema.safeParse({ links: [{ label: 'x', url }] }))).toEqual(['links.0.url']);
+    }
+  );
+
+  it('gives project notes room for a long context but not without limit', () => {
+    expect(projectPatchSchema.safeParse({ notes: 'x'.repeat(20000) }).success).toBe(true);
+    expect(projectPatchSchema.safeParse({ notes: 'x'.repeat(20001) }).success).toBe(false);
   });
 });

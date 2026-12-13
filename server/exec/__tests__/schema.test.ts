@@ -40,9 +40,14 @@ beforeEach(() => {
 });
 
 describe('001_init', () => {
-  it('reaches schema version 1 with the nine tables and the ledger', () => {
-    expect(currentVersion(db)).toBe(1);
-    const names = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").pluck().all();
+  it('creates the nine tables and the ledger, and later migrations keep them', () => {
+    expect(currentVersion(db)).toBe(2);
+    const later = ['api_keys', 'events', 'milestones', 'proposals', 'updates'];
+    const names = db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'search_index%' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+      .pluck()
+      .all()
+      .filter((name) => !later.includes(name as string));
     expect(names).toEqual([
       'day_slots',
       'days',

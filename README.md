@@ -136,6 +136,32 @@ reason and a decision: roll it into next week, reschedule it to a later week,
 delegate it, or kill it. "Review done" stamps the week, and Sunday's plan then
 offers only the outcomes you rolled forward.
 
+## The project record (API)
+
+Each project carries what it is for: an area (`job`, `business`, `partner`,
+`future`, `build`, `personal`), a goal, a why, a RAG colour, the next move,
+people and links. Under it sit milestones (ordered, with dates and a status), a
+dated log of updates (`update`, `decision`, `risk`, `meeting`; a `status` entry
+is written by itself when the RAG changes) and the tasks, each of which may
+belong to one milestone of its own project. The screens for these arrive next;
+the API under `/api/exec` is live:
+
+| Method and path | Does |
+|---|---|
+| GET/POST `/projects/:id/milestones` | list in order, add at the end |
+| PATCH/DELETE `/milestones/:id`, POST `/milestones/:id/reorder` `{ position }` | change, remove (its tasks stay in the project), move |
+| GET/POST `/projects/:id/updates`, PATCH `/updates/:id` | the update log |
+| POST `/tasks/:id/chase` `{ followUpDate, note?, dueDate? }`, POST `/tasks/:id/receive` `{ note? }` | for a delegated or waiting task |
+| GET `/events`, `/projects/:id/events`, `/tasks/:id/events` | the change history, newest first |
+| POST `/events/:id/undo` | put one change back |
+
+Every change to a project, milestone, task or update is recorded with who made
+it and, optionally, why: send an `X-Reason` header or a `reason` field in the
+body. History is never edited or deleted. Undo puts back the earlier values of
+one change and is itself recorded; it is refused (409, naming the event in the
+way) when a later change touched the same fields, so nothing newer is lost by
+accident.
+
 ## Checks
 
     npm run lint            # TypeScript, strict config (src/, server/, e2e/, root configs)

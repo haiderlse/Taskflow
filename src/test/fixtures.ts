@@ -33,6 +33,7 @@ export function makeTask(overrides: Partial<Task> = {}): Task {
     projectId: null,
     outcomeId: null,
     mustShipId: null,
+    milestoneId: null,
     scheduledDate: null,
     dueDate: null,
     ownerName: null,
@@ -89,6 +90,18 @@ export function makeWeekView(outcomes: Outcome[] = [], weekOverrides: Partial<We
 
 export const makeLookup = (overrides: Partial<WeekLookup> = {}): WeekLookup => ({ current: null, previous: null, hasHistory: false, ...overrides });
 
+/** The record fields of a project as the server returns them when none has been filled in. */
+export const PROJECT_RECORD_DEFAULTS = {
+  area: 'business',
+  goal: '',
+  why: '',
+  rag: 'none',
+  nextMove: '',
+  people: [],
+  links: [],
+  sortOrder: null,
+} satisfies Partial<ProjectSummary>;
+
 export function makeProjectSummary(overrides: Partial<ProjectSummary> = {}): ProjectSummary {
   counter += 1;
   return {
@@ -97,6 +110,7 @@ export function makeProjectSummary(overrides: Partial<ProjectSummary> = {}): Pro
     context: 'work',
     status: 'active',
     notes: '',
+    ...PROJECT_RECORD_DEFAULTS,
     createdAt: STAMP,
     updatedAt: STAMP,
     activeOutcomes: 0,

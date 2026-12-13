@@ -48,3 +48,28 @@ export function allowedHosts(env: Record<string, string | undefined>): string[] 
   const host = env.TASKFLOW_ALLOWED_HOST;
   return host ? [host] : undefined;
 }
+
+const DEFAULT_BACKUP_DIR = '/media/my_drive/backups/taskflow';
+
+/** Where backups of the execution database go: a different drive from the data. */
+export function backupDir(env: Record<string, string | undefined>): string {
+  return env.TASKFLOW_BACKUP_DIR || DEFAULT_BACKUP_DIR;
+}
+
+/** A copy on the data's own disk is refused unless this is set; it exists for tests and rehearsals. */
+export function backupSameDiskAllowed(env: Record<string, string | undefined>): boolean {
+  return env.TASKFLOW_BACKUP_SAME_DISK === '1';
+}
+
+/**
+ * The healthchecks ping URL the nightly backup reports to, if one is set. The
+ * value is never put in an error: a ping URL is a capability, and errors are logged.
+ */
+export function backupPingUrl(env: Record<string, string | undefined>): string | undefined {
+  const raw = env.TASKFLOW_BACKUP_PING_URL;
+  if (raw === undefined || raw === '') return undefined;
+  if (!/^https?:\/\/\S+$/.test(raw) || !URL.canParse(raw)) {
+    throw new Error('TASKFLOW_BACKUP_PING_URL must be an http or https URL');
+  }
+  return raw;
+}

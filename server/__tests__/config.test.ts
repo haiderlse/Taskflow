@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { API_HOST, apiPort, bindHost, allowedHosts, isLoopback, execDbPath } from '../config';
+import { API_HOST, apiPort, bindHost, allowedHosts, isLoopback, execDbPath, backupDir, backupPingUrl, backupSameDiskAllowed } from '../config';
 
 describe('apiPort', () => {
   it('defaults to 4100', () => {
@@ -78,5 +78,40 @@ describe('execDbPath', () => {
 
   it('treats an empty value as unset', () => {
     expect(execDbPath({ EXEC_DB_PATH: '' })).toBe('data/execution.db');
+  });
+});
+
+describe('backupDir', () => {
+  it('defaults to the folder on the other drive', () => {
+    expect(backupDir({})).toBe('/media/my_drive/backups/taskflow');
+  });
+
+  it('reads TASKFLOW_BACKUP_DIR, treating an empty value as unset', () => {
+    expect(backupDir({ TASKFLOW_BACKUP_DIR: '/tmp/backups' })).toBe('/tmp/backups');
+    expect(backupDir({ TASKFLOW_BACKUP_DIR: '' })).toBe('/media/my_drive/backups/taskflow');
+  });
+});
+
+describe('backupSameDiskAllowed', () => {
+  it('is off unless set to exactly 1', () => {
+    expect(backupSameDiskAllowed({})).toBe(false);
+    expect(backupSameDiskAllowed({ TASKFLOW_BACKUP_SAME_DISK: 'true' })).toBe(false);
+    expect(backupSameDiskAllowed({ TASKFLOW_BACKUP_SAME_DISK: '1' })).toBe(true);
+  });
+});
+
+describe('backupPingUrl', () => {
+  it('is undefined when unset or empty', () => {
+    expect(backupPingUrl({})).toBeUndefined();
+    expect(backupPingUrl({ TASKFLOW_BACKUP_PING_URL: '' })).toBeUndefined();
+  });
+
+  it('passes an http or https URL through', () => {
+    expect(backupPingUrl({ TASKFLOW_BACKUP_PING_URL: 'http://127.0.0.1:8765/ping/abc' })).toBe('http://127.0.0.1:8765/ping/abc');
+    expect(backupPingUrl({ TASKFLOW_BACKUP_PING_URL: 'https://hc.example/ping/abc' })).toBe('https://hc.example/ping/abc');
+  });
+
+  it.each(['127.0.0.1:8765/ping/abc', 'file:///etc/passwd', 'not a url'])('rejects %j without repeating it', (value) => {
+    expect(() => backupPingUrl({ TASKFLOW_BACKUP_PING_URL: value })).toThrow(/^TASKFLOW_BACKUP_PING_URL must be an http or https URL$/);
   });
 });

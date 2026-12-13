@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "lint": "tsc --noEmit -p tsconfig.app.json",
     "server": "tsx watch server/index.ts",
+    "backup": "tsx server/exec/tools/backup.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",

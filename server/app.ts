@@ -8,7 +8,7 @@ import { tasksRouter } from './routes/tasks';
 import { BadRequestError } from './db/sql';
 import { prepareExecDb } from './exec/db/prepare';
 import { createExecRouter } from './exec/router';
-import { execDbPath } from './config';
+import { backupDir, backupSameDiskAllowed, execDbPath } from './config';
 
 // Never a stack trace, never a file path, never a driver-internal message —
 // only a short, safe description of what was wrong with the request.
@@ -52,7 +52,15 @@ export function createApp(injected?: Database.Database, execInjected?: Database.
   }
   // The execution database is created by migrations, so an in-memory one is
   // always safe under the test runner; only a real run touches the file.
-  const execDb = execInjected ?? prepareExecDb(underTestRunner() ? ':memory:' : execDbPath(process.env));
+  // A real run copies an existing database to the backup folder before migrating it.
+  const execDb =
+    execInjected ??
+    (underTestRunner()
+      ? prepareExecDb(':memory:')
+      : prepareExecDb(execDbPath(process.env), {
+          backupDir: backupDir(process.env),
+          allowSameDisk: backupSameDiskAllowed(process.env),
+        }));
 
   const app = express();
   // Mounted before the app-level parser so the exec router's own express.json()

@@ -86,6 +86,64 @@ describe('migrate', () => {
   });
 });
 
+describe('migrate beforeApply hook', () => {
+  it('runs once, before anything is applied, with the pending migrations and the version they start from', () => {
+    write('001_first.sql', 'CREATE TABLE a (x INTEGER);');
+    const db = openExecDb(':memory:');
+    migrate(db, dir);
+    write('002_second.sql', 'CREATE TABLE b (x INTEGER);');
+    write('003_third.sql', 'CREATE TABLE c (x INTEGER);');
+    const seen: { versions: number[]; from: number; tables: unknown[] }[] = [];
+    migrate(db, dir, {
+      beforeApply: (pending, fromVersion) => seen.push({ versions: pending.map((m) => m.version), from: fromVersion, tables: tables(db) }),
+    });
+    expect(seen).toEqual([{ versions: [2, 3], from: 1, tables: ['a', 'schema_migrations'] }]);
+    expect(currentVersion(db)).toBe(3);
+  });
+
+  it('can run a statement that is not allowed inside a transaction', () => {
+    write('001_first.sql', 'CREATE TABLE a (x INTEGER);');
+    const db = openExecDb(':memory:');
+    migrate(db, dir);
+    write('002_second.sql', 'CREATE TABLE b (x INTEGER);');
+    expect(() => migrate(db, dir, { beforeApply: () => db.exec('VACUUM') })).not.toThrow();
+  });
+
+  it('is not called on a new database, which holds nothing to protect', () => {
+    write('001_first.sql', 'CREATE TABLE a (x INTEGER);');
+    const db = openExecDb(':memory:');
+    let calls = 0;
+    migrate(db, dir, { beforeApply: () => (calls += 1) });
+    expect(calls).toBe(0);
+    expect(currentVersion(db)).toBe(1);
+  });
+
+  it('is not called when nothing is pending', () => {
+    write('001_first.sql', 'CREATE TABLE a (x INTEGER);');
+    const db = openExecDb(':memory:');
+    migrate(db, dir);
+    let calls = 0;
+    migrate(db, dir, { beforeApply: () => (calls += 1) });
+    expect(calls).toBe(0);
+  });
+
+  it('applies nothing when the hook throws', () => {
+    write('001_first.sql', 'CREATE TABLE a (x INTEGER);');
+    const db = openExecDb(':memory:');
+    migrate(db, dir);
+    write('002_second.sql', 'CREATE TABLE b (x INTEGER);');
+    expect(() =>
+      migrate(db, dir, {
+        beforeApply: () => {
+          throw new Error('no backup');
+        },
+      })
+    ).toThrow(/no backup/);
+    expect(currentVersion(db)).toBe(1);
+    expect(tables(db)).toEqual(['a', 'schema_migrations']);
+  });
+});
+
 describe('schema_migrations ledger', () => {
   const ledger = (db: Database.Database) =>
     db.prepare('SELECT version, name, checksum FROM schema_migrations ORDER BY version').all() as {

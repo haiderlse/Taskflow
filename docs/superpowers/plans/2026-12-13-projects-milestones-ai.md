@@ -102,12 +102,12 @@ it('appends a label', () => {
 it('refuses a label that could escape the file name', () => {
   expect(() => backupFileName(new Date(), '../x')).toThrow(/label/);
 });
-it('keeps 30 dailies and the month-end copies of 12 months', () => {
+it('keeps 30 dailies and the last copy of each of 12 months', () => {
   // one copy a day at 02:30 for 500 days ending 2026-12-13
   const pruned = new Set(filesToPrune(names));
   const kept = names.filter((n) => !pruned.has(n));
-  expect(kept).toHaveLength(30 + 11);            // December's monthly is also a daily
-  expect(kept).toContain('execution-2026-11-30-0230.db');
+  expect(kept).toHaveLength(30 + 10);            // December's and November's monthlies are also dailies
+  expect(kept).toContain('execution-2026-10-31-0230.db');
   expect(kept).toContain('execution-2026-01-31-0230.db');
   expect(kept).not.toContain('execution-2025-12-31-0230.db');
   expect(kept).not.toContain('execution-2026-11-13-0230.db');
@@ -134,9 +134,11 @@ it('never returns labelled copies or files it does not own', () => {
 - Consumes: `backupFileName`, `filesToPrune`.
 - Produces:
   - `type BackupResult = { file: string; bytes: number; pruned: string[] }` (`file` is the absolute path)
-  - `runBackup(options: { dbPath: string; destDir: string; now: Date; keepDaily?: number; keepMonthly?: number }): Promise<BackupResult>`: online backup through `db.backup()` on a read-only connection opened with `fileMustExist: true`.
+  - `runBackup(options: { dbPath: string; destDir: string; now: Date; keepDaily?: number; keepMonthly?: number; verify?: (path: string) => void }): Promise<BackupResult>` (`verify` defaults to `verifyCopy`; tests replace it to prove a failed copy is discarded): online backup through `db.backup()` on a read-only connection opened with `fileMustExist: true`.
   - `snapshotSync(db: Database.Database, destDir: string, now: Date, label: string): string`: `VACUUM INTO` (the migration runner is synchronous and `db.backup()` is not); returns the path; never prunes.
   - `verifyCopy(path: string): void`: opens the copy, sets `journal_mode = DELETE` (so the backup is one file with no `-wal`/`-shm` beside it), runs `PRAGMA integrity_check`, throws `backup failed its integrity check` unless the answer is `ok`.
+
+Added after the Phase 1 code review: both writers refuse a destination on the same device as the database (`st_dev` equal) unless `allowSameDisk` is passed (`TASKFLOW_BACKUP_SAME_DISK=1`; tests and rehearsals only); the partial file name is unique per run (`<name>.<pid>.<uuid>.partial`); the copy and then its folder are `fsync`ed before the copy counts as taken; `verifyCopy` fails if the copy does not leave WAL mode; and a malformed ping URL no longer stops the copy (the copy is taken, then the tool exits 1).
 
 Both writers follow the same sequence: make sure the destination exists (create only the last path component; if its parent is missing throw `backup destination is not available: <parent> does not exist (is the drive mounted?)`), write to `<name>.partial`, `verifyCopy`, rename to `<name>`, and on any error delete the partial and rethrow. `runBackup` prunes only after the rename succeeded.
 
@@ -186,7 +188,7 @@ it('snapshotSync writes a labelled, verified copy synchronously', () => {
   - `backupDir(env): string`: `TASKFLOW_BACKUP_DIR` or `/media/my_drive/backups/taskflow`.
   - `backupPingUrl(env): string | undefined`: `TASKFLOW_BACKUP_PING_URL`; must start with `http://` or `https://`, otherwise throws. The value is a healthchecks ping URL (`http://127.0.0.1:8765/ping/<uuid>`).
   - `ping(url: string | undefined, signal: 'start' | 'success' | 'fail', fetchFn = fetch): Promise<void>`: GET `<url>/start`, `<url>` or `<url>/fail` with a 5-second timeout; resolves whatever happens.
-  - `main(env, deps: { now: () => Date; fetchFn: typeof fetch; log: (line: string) => void }): Promise<number>`: ping start → `runBackup` → log `backup ok <file> (<bytes> bytes, <n> pruned)` → ping success → `0`; on any error log `backup FAILED: <message>` → ping fail → `1`. The file runs `main` and exits with its code only when executed directly.
+  - `main(env, deps: { now: () => Date; fetchFn: typeof fetch; log: (line: string) => void }): Promise<number>`: ping start → `runBackup` → log `backup ok <file> (<bytes> bytes, <n> pruned)` → ping success → `0`; on any error log `backup FAILED: <message>` → ping fail → `1`. The file runs `main` and exits with its code only when executed directly: `isEntryPoint(scriptPath, moduleUrl)` compares the two after resolving symlinks, because the app is started through `/mnt/clarus_nvme/Taskflow`, a symlink, and an unresolved comparison would make the nightly run do nothing and exit 0.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -226,12 +228,12 @@ it('calls beforeApply once with the pending migrations before applying them', ()
 it('does not call beforeApply on a new database or when nothing is pending', () => {});
 it('applies nothing when beforeApply throws', () => { /* currentVersion stays 1, tables unchanged */ });
 // prepare.test.ts, using a file database migrated to v1 from a temp migrations copy is not possible through prepareExecDb's fixed dir,
-// so: build a v1 file with migrate(db, dirWith001), then call the exported helper preMigrationHook(db, backupDir, now)
+// so: build a v1 file with migrate(db, dirWith001), then call migrate(db, dir, preMigrationBackup(db, backupDir, now))
 it('writes execution-<stamp>-pre-v2.db holding the version-1 data before version 2 is applied', () => {});
 it('refuses to migrate when the backup folder is unavailable', () => { /* migrate throws /is the drive mounted/, version stays 1 */ });
 ```
 
-`prepare.ts` exports `preMigrationHook(db, backupDir, now)` (returns the `beforeApply` function) so it can be tested with a temp migrations directory.
+`prepare.ts` exports `preMigrationBackup(db, backupDir, now): MigrateHooks` so it can be tested with a temp migrations directory.
 
 - [ ] **Step 2: Run.** Expected: FAIL. **Step 3: Implement.** **Step 4: Run** the whole suite: `npm test`. Expected: PASS.
 
@@ -244,6 +246,7 @@ README content, in plain words: what `npm run backup` does and where copies go; 
 
 ```
 systemctl --user stop taskflow-api
+cp data/execution.db data/execution.db.before-restore
 cp /media/my_drive/backups/taskflow/execution-YYYY-MM-DD-HHmm.db data/execution.db
 rm -f data/execution.db-wal data/execution.db-shm
 systemctl --user start taskflow-api

@@ -11,7 +11,9 @@ export const MIGRATIONS_DIR = join(here, '..', 'migrations');
 
 export type Migration = { version: number; name: string; sql: string; checksum: string };
 
-type LedgerRow = { version: number; name: string; checksum: string };
+export type MigrateHooks = { beforeApply?: (pending: Migration[], fromVersion: number) => void };
+
+type LedgerRow ={ version: number; name: string; checksum: string };
 
 const FILE_PATTERN = /^(\d{3})_([a-z0-9_]+)\.sql$/;
 
@@ -90,12 +92,20 @@ function verifyApplied(db: Database.Database, migrations: Migration[]): void {
  * racing on a fresh file cannot both apply the same migration. A failing file
  * leaves the database exactly as it was. Migration files must not contain
  * BEGIN/COMMIT of their own.
+ *
+ * `beforeApply` runs once, outside any transaction, when an existing database
+ * (version above 0) has migrations pending; the app uses it to take a backup.
+ * If it throws, nothing is applied.
  */
-export function migrate(db: Database.Database, dir: string = MIGRATIONS_DIR): Migration[] {
+export function migrate(db: Database.Database, dir: string = MIGRATIONS_DIR, hooks: MigrateHooks = {}): Migration[] {
   ensureLedger(db);
   const migrations = listMigrations(dir);
   backfillLedger(db, migrations);
   verifyApplied(db, migrations);
+
+  const fromVersion = currentVersion(db);
+  const pending = migrations.filter((migration) => migration.version > fromVersion);
+  if (fromVersion > 0 && pending.length > 0) hooks.beforeApply?.(pending, fromVersion);
 
   const applyIfPending = db.transaction((migration: Migration): boolean => {
     if (migration.version <= currentVersion(db)) return false;

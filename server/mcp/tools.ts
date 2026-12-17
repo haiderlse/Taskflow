@@ -3,6 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { AREAS, TASK_STATUSES, type Project, type Settings, type Task } from '../../src/shared/exec/schemas';
 import { MILESTONE_STATUSES } from '../../src/shared/exec/projectSchemas';
 import { PROPOSAL_STATUSES } from '../../src/shared/exec/accessSchemas';
+import { SOURCE_KINDS, type CaptureResult, type Source, type TaskDetail } from '../../src/shared/exec/captureSchemas';
 import { localClock } from '../../src/shared/exec/time';
 import type { Api, ApiResult } from './client';
 
@@ -52,7 +53,72 @@ const pick = (args: Record<string, unknown>, names: string[]): Record<string, un
 const taskLine = (task: Task): string =>
   `${task.title} (id ${task.id}, ${task.status}${task.dueDate ? `, due ${task.dueDate}` : ''}${task.ownerName ? `, with ${task.ownerName}` : ''})`;
 
+const sourceLine = (source: Source): string =>
+  `${source.kind}${source.fromName ? ` from ${source.fromName}` : ''}${source.title ? `: ${source.title}` : ''}${source.url ? ` ${source.url}` : ''}`;
+
+const source = z
+  .object({
+    kind: z.enum(SOURCE_KINDS),
+    externalId: z.string().min(1).max(200).describe("The id the source's own system gives it and that stays the same on every run: the Gmail THREAD id (not a message id), the Asana task gid. It is how the same ask is never filed twice"),
+    url: z.string().max(2000).optional().describe('A link back that opens it: https://mail.google.com/mail/u/0/#all/<thread id>'),
+    title: z.string().max(300).optional().describe('The subject line'),
+    snippet: z.string().max(500).optional().describe('One line of what was asked. Not the mail body'),
+    fromName: z.string().min(1).max(120).optional(),
+    receivedAt: z.string().optional().describe('An ISO timestamp with its offset or Z'),
+  })
+  .describe('Where the ask came from');
+
+function captured(data: unknown): string {
+  const { task, duplicate, sources } = data as CaptureResult;
+  if (task === null) return `Not filed: this source was captured before (${sources.map((item) => `${item.kind}:${item.externalId}`).join(', ')}) and Ali deleted the task. Do not capture it again under another id.`;
+  if (duplicate) return `Already captured, nothing new was filed: ${taskLine(task)}.${task.lastUpdate ? ` Latest update: ${task.lastUpdate}` : ''}`;
+  return `Captured “${task.title}” into the inbox (id ${task.id}).`;
+}
+
+function detail(data: unknown): string {
+  const { task, sources } = data as TaskDetail;
+  const lines = [
+    `${task.title} (id ${task.id})`,
+    `Status: ${task.status}${task.dueDate ? ` · due ${task.dueDate}` : ''}${task.askedBy ? ` · asked by ${task.askedBy}` : ''}${task.ownerName ? ` · with ${task.ownerName}` : ''}${task.followUpDate ? ` · chase on ${task.followUpDate}` : ''}`,
+    ...(task.lastUpdate ? [`Latest update (${task.lastUpdateAt?.slice(0, 10) ?? ''}): ${task.lastUpdate}`] : []),
+    ...(task.projectId ? [`Project id: ${task.projectId}`] : []),
+    ...(task.notes ? [`Notes: ${task.notes}`] : []),
+    sources.length > 0 ? `Sources:\n${sources.map((item) => `- ${sourceLine(item)}`).join('\n')}` : 'Sources: none',
+  ];
+  return lines.join('\n');
+}
+
 export const TOOLS: Tool[] = [
+  {
+    name: 'capture',
+    description:
+      "The one door in for anything Ali has been asked to do or wants tracked: a mail that asks him for something, a message, an action from a meeting. It lands in his inbox and commits nothing; he decides what happens to it. Done at once. Always send `source` when there is one: the same source is never filed twice, so running the same sweep again is harmless, and a repeat answers with the task it already made. On a repeat, `update` (one line of what is new) is recorded as the task's latest news. File real asks addressed to Ali, not FYIs, newsletters or receipts. Write the title as the action, in his words.",
+    input: {
+      title: z.string().min(1).max(200).describe('The action, e.g. "Confirm the Q1 rebate slab for Sara"'),
+      notes: z.string().max(4000).optional().describe('What he needs to know to do it without reopening the source'),
+      askedBy: z.string().min(1).max(120).optional().describe('Who asked'),
+      dueDate: date.optional().describe('Only when the source states one'),
+      context: z.enum(['work', 'build']).default('work').describe('build is for his own software projects; everything else is work'),
+      update: z.string().min(1).max(500).optional().describe('The latest news in one line'),
+      source: source.optional(),
+      reason,
+    },
+    run: async (args, api) => answer(await api('POST', '/capture', pick(args, ['title', 'notes', 'askedBy', 'dueDate', 'context', 'update', 'source', 'reason'])), captured),
+  },
+  {
+    name: 'get_task',
+    description: 'One task in full: status, due date, who asked, the latest update, notes, and the sources it came from with their links. Use an id from capture, search or list_tasks.',
+    input: { taskId: id },
+    run: async (args, api) => answer(await api('GET', `/tasks/${segment(args.taskId)}`), detail),
+  },
+  {
+    name: 'add_task_update',
+    description:
+      "Record the latest news on a task in one line (\"Sara confirmed the slab\", \"No reply after the second chase\"). Done at once, on any task, and it changes nothing else: not the status, not the due date. Add `source` when the news came from a new mail thread or message, so the task links to it too. For a project's log use add_update instead.",
+    input: { taskId: id, text: z.string().min(1).max(500), source: source.optional(), reason },
+    run: async (args, api) =>
+      answer(await api('POST', `/tasks/${segment(args.taskId)}/updates`, pick(args, ['text', 'source', 'reason'])), (data) => `Recorded on ${taskLine((data as TaskDetail).task)}.`),
+  },
   {
     name: 'get_portfolio',
     description:

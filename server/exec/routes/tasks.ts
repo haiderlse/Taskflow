@@ -9,6 +9,8 @@ import { getSettings } from '../settings/store';
 import { listTasks, createTask, patchTask, rollTask, deleteTask, getTask } from '../tasks/store';
 import { chaseTask, receiveTask } from '../tasks/chase';
 import { listEvents } from '../events/store';
+import { taskNewsSchema } from '../../../src/shared/exec/captureSchemas';
+import { addTaskNews, getTaskDetail } from '../sources/store';
 
 /** Parses, calls the store, answers in the envelope. Every thrown error reaches execErrorHandler. */
 export function tasksRouter(db: Database.Database, clock: () => string = nowIso): Router {
@@ -22,6 +24,21 @@ export function tasksRouter(db: Database.Database, clock: () => string = nowIso)
   router.post('/', (req, res) => {
     const ctx = contextOf(req, clock());
     ok(res, createTask(db, taskCreateSchema.parse(req.body), ctx), 201);
+  });
+
+  /** The task with the mail threads, messages and notes it came from. */
+  router.get('/:id', (req, res) => {
+    const detail = getTaskDetail(db, req.params.id);
+    if (!detail) throw notFound();
+    ok(res, detail);
+  });
+
+  /** The latest news on a task, in one line; an app may add it to any task. */
+  router.post('/:id/updates', (req, res) => {
+    const ctx = contextOf(req, clock());
+    const detail = addTaskNews(db, req.params.id, taskNewsSchema.parse(req.body), ctx);
+    if (!detail) throw notFound();
+    ok(res, detail);
   });
 
   router.patch('/:id', (req, res) => {

@@ -36,7 +36,11 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-const upgrade = () => migrate(db, MIGRATIONS_DIR);
+/** Applies 002 alone: later migrations have their own tests. */
+const upgrade = () => {
+  copyFileSync(join(MIGRATIONS_DIR, '002_projects_milestones_ai.sql'), join(dir, '002_projects_milestones_ai.sql'));
+  return migrate(db, dir);
+};
 
 describe('002_projects_milestones_ai', () => {
   it('takes a version-1 database to version 2', () => {

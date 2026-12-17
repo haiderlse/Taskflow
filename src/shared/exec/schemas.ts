@@ -35,6 +35,11 @@ export const taskSchema = z.object({
   ownerName: z.string().nullable(),
   expectedOutput: z.string().nullable(),
   followUpDate: calendarDateSchema.nullable(),
+  /** Who asked for it, when someone did. */
+  askedBy: z.string().nullable(),
+  /** The latest news in one line; empty until there is some. */
+  lastUpdate: z.string(),
+  lastUpdateAt: timestamp.nullable(),
   rollCount: z.number().int().nonnegative(),
   rolledAt: timestamp.nullable(),
   capturedAt: timestamp,
@@ -70,6 +75,7 @@ export const taskPatchSchema = z
     ownerName: z.string().trim().min(1, 'owner is required').max(120).nullable().optional(),
     expectedOutput: z.string().max(2000).nullable().optional(),
     followUpDate: calendarDateSchema.nullable().optional(),
+    askedBy: z.string().trim().min(1, 'name is required').max(120).nullable().optional(),
   })
   .refine((patch) => Object.keys(patch).length > 0, 'nothing to change');
 export type TaskPatch = z.infer<typeof taskPatchSchema>;

@@ -14,7 +14,7 @@ In Taskflow open **Settings → API keys**, give the app a name (`hermes`,
 | Scope | What the agent can do |
 |---|---|
 | `read` | Read everything; change nothing |
-| `propose` (the one to use for an agent) | Read; create projects, milestones and tasks; add updates; chase. Closing or killing a task, moving a due date, changing a milestone's dates or status, changing a project's RAG, goal or status, deleting and undoing all become proposals that wait for Ali |
+| `propose` (the one to use for an agent) | Read; capture into the inbox; create projects, milestones and tasks; add updates; chase. Closing or killing a task, moving a due date, changing a milestone's dates or status, changing a project's RAG, goal or status, deleting and undoing all become proposals that wait for Ali |
 | `write` | Everything Ali can do, except hand out keys and decide proposals |
 
 The key is shown once. One key per app: the name is how the app appears in the
@@ -82,7 +82,7 @@ mcp_servers:
       TASKFLOW_API_KEY: tf_your_key_here
 ```
 
-Restart Hermes and its tool list should show the twelve tools below, prefixed
+Restart Hermes and its tool list should show the fifteen tools below, prefixed
 with the server name. If your Hermes version names the section differently,
 the three values are what matter.
 
@@ -96,6 +96,9 @@ the three values are what matter.
 | `list_tasks` | Tasks by project, milestone, status, overdue, owed to Ali | no |
 | `get_timeline` | Dated milestones and due tasks between two dates | no |
 | `list_proposals` | What this key proposed and what Ali decided | no |
+| `capture` | Files an ask (a mail, a message, a meeting action) into the inbox with its source and link. The same source is never filed twice | no |
+| `get_task` | One task in full, with the sources it came from | no |
+| `add_task_update` | The latest news on any task, in one line; changes nothing else | no |
 | `create_project` | A new project | no |
 | `create_milestone` | A milestone at the end of a project | no |
 | `create_task` | A task, optionally into a project and milestone, with a due date or someone it is waiting on | no |

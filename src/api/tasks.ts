@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Context, Task, TaskPatch, TaskStatus } from '../shared/exec/schemas';
+import type { TaskDetail } from '../shared/exec/captureSchemas';
 import { api, ApiError } from './client';
 import { toQueryString } from './query';
 import { daysKey, tasksKey } from './keys';
@@ -14,6 +15,11 @@ export const taskListPath = (filters: TaskFilters): string =>
 
 export function useTasks(filters: TaskFilters = {}) {
   return useQuery<Task[], ApiError>({ queryKey: [...tasksKey, filters], queryFn: () => api.get<Task[]>(taskListPath(filters)) });
+}
+
+/** One task with the sources it came from. Under the tasks key, so any task write refreshes it. */
+export function useTaskDetail(id: string) {
+  return useQuery<TaskDetail, ApiError>({ queryKey: [...tasksKey, 'detail', id], queryFn: () => api.get<TaskDetail>(`/tasks/${id}`) });
 }
 
 /** Every write invalidates every tasks query and the day, so lists and Today refresh without bookkeeping. */

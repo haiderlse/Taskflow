@@ -13,7 +13,8 @@ async function main(): Promise<void> {
     { name: 'taskflow', version: '1.0.0' },
     {
       instructions:
-        "Taskflow is Ali's record of every project he is working on. Read get_portfolio first, then get_project_brief for the project in question. " +
+        "Taskflow is Ali's record of every project he is working on, and his one list of things to do. Read get_portfolio first, then get_project_brief for the project in question. " +
+        'An ask from mail, a message or a meeting goes in through capture, with its source: it lands in his inbox and he decides the rest. ' +
         'Creating items and adding updates happens at once; closing tasks, moving dates and other decisions wait for his approval and answer "Waiting for Ali\'s approval".',
     }
   );

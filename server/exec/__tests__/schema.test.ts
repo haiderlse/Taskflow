@@ -41,8 +41,8 @@ beforeEach(() => {
 
 describe('001_init', () => {
   it('creates the nine tables and the ledger, and later migrations keep them', () => {
-    expect(currentVersion(db)).toBe(2);
-    const later = ['api_keys', 'events', 'milestones', 'proposals', 'updates'];
+    expect(currentVersion(db)).toBe(3);
+    const later = ['api_keys', 'events', 'milestones', 'proposals', 'sources', 'updates'];
     const names = db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'search_index%' AND name NOT LIKE 'sqlite_%' ORDER BY name")
       .pluck()

@@ -68,9 +68,10 @@ async function eluvo() {
 const taskOf = async (id: string) => ((await request(app).get(`${API}/tasks`)).body.data as Task[]).find((task) => task.id === id) as Task;
 
 describe('the tool list', () => {
-  it('offers the twelve tools of the design, each saying what it is for', async () => {
+  it('offers the fifteen tools, each saying what it is for', async () => {
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name)).toEqual([
+      'capture', 'get_task', 'add_task_update',
       'get_portfolio', 'get_project_brief', 'search', 'list_tasks', 'create_project', 'create_milestone',
       'create_task', 'update_task', 'add_update', 'chase', 'get_timeline', 'list_proposals',
     ]);
@@ -189,6 +190,62 @@ describe('writing at once', () => {
   });
 });
 
+describe('capturing', () => {
+  const MAIL = { kind: 'gmail', externalId: 'thread-19b2', url: 'https://mail.google.com/mail/u/0/#all/thread-19b2', title: 'Re: Q1 rebate', fromName: 'Sara Khan', receivedAt: '2026-12-12T09:12:00+05:00' };
+  const ASK = { title: 'Confirm the Q1 rebate slab', notes: 'The slab only', askedBy: 'Sara Khan', dueDate: '2026-12-21', source: MAIL };
+
+  it('capture files an ask into the inbox as the app, with its source', async () => {
+    const res = await call('capture', ASK);
+    expect(res).toMatchObject({ isError: false });
+    expect(res.text).toMatch(/^Captured “Confirm the Q1 rebate slab” into the inbox \(id [0-9a-f-]{36}\)\.$/);
+    expect(await taskOf(idIn(res.text))).toMatchObject({ status: 'inbox', askedBy: 'Sara Khan', dueDate: '2026-12-21', projectId: null });
+    const events = (await request(app).get(`${API}/tasks/${idIn(res.text)}/events`)).body.data as { actor: string }[];
+    expect(events.map((event) => event.actor)).toEqual(['app:hermes']);
+  });
+
+  it('capture says so when the source is already filed, and files nothing', async () => {
+    const first = await call('capture', ASK);
+    const again = await call('capture', { ...ASK, title: 'Same mail, other words', update: 'Deadline moved to Wednesday' });
+    expect(again.isError).toBe(false);
+    expect(again.text).toContain('Already captured, nothing new was filed');
+    expect(again.text).toContain(idIn(first.text));
+    expect(again.text).toContain('Latest update: Deadline moved to Wednesday');
+    expect(((await request(app).get(`${API}/tasks`)).body.data as Task[]).length).toBe(1);
+  });
+
+  it('capture does not bring back what Ali deleted', async () => {
+    const first = await call('capture', ASK);
+    await request(app).delete(`${API}/tasks/${idIn(first.text)}`);
+    const again = await call('capture', ASK);
+    expect(again.text).toContain('Not filed');
+    expect(((await request(app).get(`${API}/tasks`)).body.data as Task[]).length).toBe(0);
+  });
+
+  it('capture refuses a link that is not a web address', async () => {
+    const res = await call('capture', { title: 'x', source: { ...MAIL, url: 'javascript:alert(1)' } });
+    expect(res.isError).toBe(true);
+    expect(res.text).toContain('VALIDATION');
+  });
+
+  it('get_task answers the task with its sources and links', async () => {
+    const first = await call('capture', ASK);
+    const res = await call('get_task', { taskId: idIn(first.text) });
+    expect(res.isError).toBe(false);
+    expect(res.text).toContain('Status: inbox · due 2026-12-21 · asked by Sara Khan');
+    expect(res.text).toContain('- gmail from Sara Khan: Re: Q1 rebate https://mail.google.com/mail/u/0/#all/thread-19b2');
+    expect((await call('get_task', { taskId: 'nope' })).text).toContain('NOT_FOUND');
+  });
+
+  it("add_task_update records news on a task of Ali's at once and changes nothing else", async () => {
+    const { taskId } = await eluvo();
+    const res = await call('add_task_update', { taskId, text: 'Kiran read it; one wording change to come', source: { kind: 'whatsapp', externalId: 'wa-771' } });
+    expect(res).toMatchObject({ isError: false });
+    expect(res.text).toContain('Recorded on Sign off the wording');
+    expect(await taskOf(taskId)).toMatchObject({ lastUpdate: 'Kiran read it; one wording change to come', status: 'waiting', dueDate: '2026-12-10' });
+    expect((await call('get_task', { taskId })).text).toContain('- whatsapp');
+  });
+});
+
 describe('waiting for Ali', () => {
   it('reports a 202 as waiting for approval, changes nothing, and lists it under proposals', async () => {
     const { taskId } = await eluvo();
@@ -229,7 +286,7 @@ describe('the server as an agent starts it', () => {
     const key = await newKey('claude-code', ['read']);
     const mcp = new Client({ name: 'test', version: '1' });
     await mcp.connect(start({ TASKFLOW_API_KEY: key, TASKFLOW_API_URL: baseUrl }));
-    expect((await mcp.listTools()).tools).toHaveLength(12);
+    expect((await mcp.listTools()).tools).toHaveLength(15);
     expect(mcp.getInstructions()).toContain('get_portfolio first');
     const portfolio = await call('get_portfolio', {}, mcp);
     expect(portfolio.isError).toBe(false);

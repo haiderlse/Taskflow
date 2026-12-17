@@ -5,15 +5,23 @@ import { renderRoute } from '../test/render';
 import { stubFetch, json, failure } from '../test/fetch';
 import { PROJECT_RECORD_DEFAULTS, SETTINGS, makeTask } from '../test/fixtures';
 import type { Project, Task } from '../shared/exec/schemas';
+import type { Source } from '../shared/exec/captureSchemas';
+
+/** GET /tasks/<id>: one task with its sources. */
+const DETAIL = /\/tasks\/[0-9a-f-]{36}$/;
 
 /** A fake /api/exec that keeps a task list in memory so processed rows really leave the list. */
-function fakeApi(initial: Task[], projects: Project[] = []) {
+function fakeApi(initial: Task[], projects: Project[] = [], sources: Source[] = []) {
   let store = [...initial];
   const calls = stubFetch((url, init) => {
     const method = init?.method ?? 'GET';
     const parsed = new URL(url, 'http://local');
     if (parsed.pathname.endsWith('/settings')) return json(SETTINGS);
     if (parsed.pathname.endsWith('/projects')) return json(projects);
+    if (method === 'GET' && DETAIL.test(parsed.pathname)) {
+      const id = parsed.pathname.split('/').at(-1) as string;
+      return json({ task: store.find((task) => task.id === id), sources: sources.filter((source) => source.taskId === id) });
+    }
     if (method === 'GET') {
       const statuses = (parsed.searchParams.get('status') ?? '').split(',');
       return json(store.filter((task) => statuses.includes(task.status)));
@@ -38,6 +46,7 @@ function fakeApiFailingPatch(initial: Task[]) {
       const parsed = new URL(url, 'http://local');
       if (parsed.pathname.endsWith('/settings')) return json(SETTINGS);
       if (parsed.pathname.endsWith('/projects')) return json([]);
+      if (method === 'GET' && DETAIL.test(parsed.pathname)) return json({ task: initial[0], sources: [] });
       if (method === 'GET') {
         const statuses = (parsed.searchParams.get('status') ?? '').split(',');
         return json(initial.filter((task) => statuses.includes(task.status)));
@@ -70,6 +79,21 @@ describe('/inbox', () => {
     expect(rows()[0]).toHaveAttribute('aria-selected', 'true');
     expect(rows()[0]).toHaveTextContent('10 min ago');
     expect(screen.getByText(/T this week/)).toBeInTheDocument();
+  });
+
+  it('shows who asked, when it is due, the latest update and a link back to the source', async () => {
+    const task = makeTask({ title: 'Confirm the rebate slab', askedBy: 'Sara Khan', dueDate: '2026-12-21', lastUpdate: 'Deadline moved to Wednesday' });
+    const mail: Source = { id: '11111111-1111-4111-8111-111111111111', taskId: task.id, kind: 'gmail', externalId: 'thread-19b2', url: 'https://mail.google.com/mail/u/0/#all/thread-19b2', title: 'Re: Q1 rebate', snippet: '', fromName: 'Sara Khan', receivedAt: null, actor: 'app:claude', createdAt: '2026-12-18T05:00:00.000Z' };
+    const unsafe: Source = { ...mail, id: '22222222-2222-4222-8222-222222222222', externalId: 'x', url: 'javascript:alert(1)', title: 'Odd one' };
+    fakeApi([task], [], [mail, unsafe]);
+    renderRoute('/inbox');
+    expect(await screen.findByText('asked by Sara Khan · due 2026-12-21')).toBeInTheDocument();
+    expect(screen.getByText('Deadline moved to Wednesday')).toBeInTheDocument();
+    const link = await screen.findByRole('link', { name: 'Mail · Sara Khan · Re: Q1 rebate' });
+    expect(link).toHaveAttribute('href', mail.url);
+    expect(link).toHaveAttribute('rel', 'noreferrer noopener');
+    expect(screen.getByText('Mail · Sara Khan · Odd one')).not.toHaveAttribute('href');
+    expect(within(screen.getByRole('list', { name: 'Sources' })).getAllByRole('link')).toHaveLength(1);
   });
 
   it('T commits the selected row to this week and it leaves the inbox', async () => {

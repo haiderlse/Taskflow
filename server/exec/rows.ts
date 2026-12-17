@@ -16,7 +16,8 @@ export type ExecTable =
   | 'must_ships'
   | 'deep_work_blocks'
   | 'milestones'
-  | 'updates';
+  | 'updates'
+  | 'sources';
 
 /** Tables with a column that holds JSON. Reading or writing one of them must name the table. */
 const SPECS: Partial<Record<ExecTable, FieldSpec>> = {

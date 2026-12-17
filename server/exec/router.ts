@@ -5,6 +5,7 @@ import { ok, ApiError, execErrorHandler } from './http';
 import { nowIso } from './clock';
 import type { Health } from '../../src/shared/exec/api';
 import { tasksRouter } from './routes/tasks';
+import { captureRouter } from './routes/capture';
 import { settingsRouter } from './routes/settings';
 import { projectsRouter } from './routes/projects';
 import { weeksRouter } from './routes/weeks';
@@ -42,6 +43,7 @@ const refuseCrossSiteWrites: RequestHandler = (req, _res, next) => {
 /** Every resource and where it is mounted. The OpenAPI test walks this list. */
 export function execMounts(db: Database.Database, router: Router, clock: () => string = nowIso): [string, Router][] {
   return [
+    ['/capture', captureRouter(db, clock)],
     ['/tasks', tasksRouter(db, clock)],
     ['/settings', settingsRouter(db, clock)],
     ['/projects', projectsRouter(db, clock)],

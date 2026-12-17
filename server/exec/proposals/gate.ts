@@ -8,7 +8,8 @@ import type { ProposalChange } from '../../../src/shared/exec/accessSchemas';
 /**
  * What a key with the `propose` scope may do at once, and what waits for Ali.
  *
- * At once: create a project, milestone or task, add an update, chase, and change
+ * At once: capture an ask, create a project, milestone or task, add an update
+ * (to a project's log, or the one line of latest news on any task), chase, and change
  * an item the same key created in the last 24 hours ("its own fresh items"),
  * which is how it files a new task and gives it a first due date.
  *
@@ -250,6 +251,9 @@ const RULES: Rule[] = [
 const CREATES: { method: string; pattern: RegExp; under?: EntityType }[] = [
   { method: 'POST', pattern: /^\/projects$/ },
   { method: 'POST', pattern: /^\/tasks$/ },
+  // Capture only ever makes an inbox item, and news on a task is the app's to report.
+  { method: 'POST', pattern: /^\/capture$/ },
+  { method: 'POST', pattern: /^\/tasks\/([^/]+)\/updates$/, under: 'task' },
   { method: 'POST', pattern: /^\/projects\/([^/]+)\/milestones$/, under: 'project' },
   { method: 'POST', pattern: /^\/projects\/([^/]+)\/updates$/, under: 'project' },
 ];

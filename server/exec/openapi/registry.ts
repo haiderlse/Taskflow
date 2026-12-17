@@ -7,6 +7,7 @@ import * as a from '../../../src/shared/exec/accessSchemas';
 import * as t from '../../../src/shared/exec/todaySchemas';
 import * as r from '../../../src/shared/exec/reviewSchemas';
 import * as d from '../../../src/shared/exec/deepWorkSchemas';
+import * as c from '../../../src/shared/exec/captureSchemas';
 
 export type RouteDoc = {
   method: 'get' | 'post' | 'patch' | 'put' | 'delete';
@@ -62,6 +63,9 @@ export const ROUTES: RouteDoc[] = [
   { method: 'get', path: '/search', tag: 'record', summary: 'Full-text search over projects, milestones, tasks and updates', query: v.searchQuerySchema, response: z.array(v.searchResultSchema) },
 
   // ---- Tasks ----
+  { method: 'post', path: '/capture', tag: 'tasks', summary: 'The one door in: file an ask into the inbox with where it came from. A source (kind + externalId) is never filed twice: a repeat answers 200 with the task it already made, recording `update` as its latest news; `task` is null when Ali deleted it', body: c.captureSchema, response: c.captureResultSchema, status: 201 },
+  { method: 'get', path: '/tasks/:id', tag: 'tasks', summary: 'A task with the sources it came from (mail threads, messages, notes)', response: c.taskDetailSchema },
+  { method: 'post', path: '/tasks/:id/updates', tag: 'tasks', summary: 'Record the latest news on a task in one line, optionally with a further source. Changes nothing else', body: c.taskNewsSchema, response: c.taskDetailSchema },
   { method: 'get', path: '/tasks', tag: 'tasks', summary: 'Tasks, newest capture first. Filters combine: status (comma list), projectId, milestoneId, overdueOn, followUpBy, context, week', query: s.taskListQuerySchema, response: z.array(s.taskSchema) },
   { method: 'post', path: '/tasks', tag: 'tasks', summary: 'Capture a task into the inbox: a title and a context. File it with PATCH afterwards (projectId, milestoneId, status, dueDate)', body: s.taskCreateSchema, response: s.taskSchema, status: 201 },
   { method: 'patch', path: '/tasks/:id', tag: 'tasks', summary: 'Change or file a task. A delegated or waiting task needs ownerName', body: s.taskPatchSchema, response: s.taskSchema, proposes: `always when status becomes done or killed or when outcomeId, mustShipId or scheduledDate changes; otherwise ${NOT_OWN}` },

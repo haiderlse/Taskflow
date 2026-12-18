@@ -47,7 +47,8 @@ export function DueNow({ today }: { today: string }) {
         })}
       </ul>
       <p className="flex flex-wrap gap-3 text-sm">
-        {due.length > SHOWN && <Link to="/tasks?filter=overdue" className={QUIET}>{`See all ${overdue} overdue`}</Link>}
+        {due.length > SHOWN && overdue > 0 && <Link to="/tasks?filter=overdue" className={QUIET}>{`See all ${overdue} overdue`}</Link>}
+        {due.length > SHOWN && due.length > overdue && <Link to="/tasks?filter=today" className={QUIET}>{`See all ${due.length - overdue} due today`}</Link>}
         <Link to="/tasks" className={QUIET}>All tasks</Link>
       </p>
     </section>

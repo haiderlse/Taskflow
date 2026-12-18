@@ -71,6 +71,24 @@ describe('Today, what is due', () => {
     expect(within(due).getByRole('link', { name: 'See all 11 overdue' })).toHaveAttribute('href', '/tasks?filter=overdue');
   });
 
+  it('links to what is due today as well when the list is cut short, and never to an empty overdue list', async () => {
+    friday();
+    api(Array.from({ length: 9 }, (_, index) => makeTask({ title: `Today ${index + 1}`, status: 'later', dueDate: '2026-12-18' })));
+    const first = renderRoute('/');
+    const due = await screen.findByRole('region', { name: 'Due today and overdue' });
+    expect(within(due).getByRole('link', { name: 'See all 9 due today' })).toHaveAttribute('href', '/tasks?filter=today');
+    expect(within(due).queryByRole('link', { name: /overdue/ })).toBeNull();
+    first.unmount();
+    api([
+      ...Array.from({ length: 8 }, (_, index) => makeTask({ title: `Late ${index + 1}`, status: 'later', dueDate: `2026-12-0${index + 1}` })),
+      makeTask({ title: 'Due now', status: 'later', dueDate: '2026-12-18' }),
+    ]);
+    renderRoute('/');
+    const mixed = await screen.findByRole('region', { name: 'Due today and overdue' });
+    expect(within(mixed).getByRole('link', { name: 'See all 8 overdue' })).toHaveAttribute('href', '/tasks?filter=overdue');
+    expect(within(mixed).getByRole('link', { name: 'See all 1 due today' })).toHaveAttribute('href', '/tasks?filter=today');
+  });
+
   it('says so when nothing is due, and when the tasks cannot be read', async () => {
     friday();
     api([makeTask({ title: 'Undated', status: 'later' })]);

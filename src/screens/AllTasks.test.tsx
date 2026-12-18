@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderRoute } from '../test/render';
 import { stubFetch, json, failure } from '../test/fetch';
@@ -153,6 +153,45 @@ describe('All tasks', () => {
     expect(screen.getByText('No open task matches.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Show all tasks' }));
     expect(screen.getAllByTestId('task-title')).toHaveLength(7);
+  });
+
+  it('lets the search text be edited in the middle, and follows the address when it is cleared', async () => {
+    friday();
+    api();
+    renderRoute('/tasks?q=abcd');
+    const search = await screen.findByRole('searchbox', { name: 'Search tasks' });
+    expect(search).toHaveValue('abcd');
+    await userEvent.type(search, 'XY', { initialSelectionStart: 1, initialSelectionEnd: 1 });
+    expect(search).toHaveValue('aXYbcd');
+    await userEvent.click(await screen.findByRole('button', { name: 'Show all tasks' }));
+    expect(search).toHaveValue('');
+  });
+
+  it('leaves the archived block open once it has been opened by hand', async () => {
+    friday();
+    api();
+    renderRoute('/tasks');
+    await group('Supply Chain');
+    const fold = screen.getByText('Archived projects · 1 open task').closest('details') as HTMLDetailsElement;
+    fold.open = true;
+    fireEvent(fold, new Event('toggle'));
+    const search = screen.getByRole('searchbox', { name: 'Search tasks' });
+    await userEvent.type(search, 'chore');
+    await userEvent.clear(search);
+    await group('Supply Chain');
+    expect(screen.getByText('Archived projects · 1 open task').closest('details')).toHaveAttribute('open');
+  });
+
+  it('still lists the tasks when the settings cannot be read', async () => {
+    friday();
+    stubFetch((url) => {
+      const path = new URL(url, 'http://local').pathname;
+      if (path.endsWith('/settings')) return failure(500, 'INTERNAL', 'boom');
+      if (path.endsWith('/tasks')) return json(TASKS);
+      return json([]);
+    });
+    renderRoute('/tasks');
+    expect((await screen.findAllByTestId('task-title')).length).toBe(7);
   });
 
   it('opens a task in place: notes, latest news, sources and the way to its project', async () => {

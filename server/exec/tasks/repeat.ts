@@ -88,15 +88,18 @@ export function createNextOccurrence(db: Database.Database, was: Task, done: Tas
  * Called when a finished task is open again (an undo, or reopened by hand).
  * The next one that finishing it created is taken back, and the sources return
  * to the task they came from, so there are not two open copies. A next one
- * that has been worked on since (anything in its history beyond its creation)
- * is left alone, with the sources it holds.
+ * that has been worked on since (anything in its history beyond its creation,
+ * or an update or a day's plan that points at it) is left alone, with the
+ * sources it holds.
  */
 export function takeBackNext(db: Database.Database, reopened: Task, ctx: Write): void {
   const row = db.prepare('SELECT * FROM tasks WHERE repeated_from = ?').get(reopened.id);
   if (!row) return;
   const next = toEntity<Task>(row);
   const history = db.prepare("SELECT count(*) FROM events WHERE entity_type = 'task' AND entity_id = ?").pluck().get(next.id) as number;
-  if (history !== 1 || !OPEN_STATUSES.includes(next.status)) return;
+  // Anything that points at it counts as work on it: a project update about it, a place in a day's plan.
+  const pointedAt = db.prepare('SELECT (SELECT count(*) FROM updates WHERE task_id = ?) + (SELECT count(*) FROM day_slots WHERE task_id = ?)').pluck().get(next.id, next.id) as number;
+  if (history !== 1 || pointedAt > 0 || !OPEN_STATUSES.includes(next.status)) return;
   db.prepare('UPDATE sources SET task_id = ? WHERE task_id = ?').run(reopened.id, next.id);
   db.prepare('DELETE FROM tasks WHERE id = ?').run(next.id);
   recordEvent(

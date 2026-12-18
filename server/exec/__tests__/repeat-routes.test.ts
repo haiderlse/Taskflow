@@ -189,6 +189,27 @@ describe('finishing a repeating task', () => {
     expect((await get(nextId)).sources).toHaveLength(1);
   });
 
+  it('keeps a next one that a project update or a day slot points at', async () => {
+    const project = (await post('/projects', { name: 'Supply chain', context: 'work', area: 'job' })).body.data;
+    const first = await captured({ title: 'Weekly send', repeat: 'daily' });
+    await patch(first.id, { status: 'later', projectId: project.id });
+    await patch(first.id, { status: 'done' });
+    const nextId = nextOf(first.id) as string;
+    const noted = await post(`/projects/${project.id}/updates`, { kind: 'update', body: 'Half sent', taskId: nextId });
+    expect(noted.status).toBe(201);
+    const reopened = await patch(first.id, { status: 'later' });
+    expect(reopened.status).toBe(200);
+    expect(open().map((row) => row.id).sort()).toEqual([first.id, nextId].sort());
+
+    const second = await captured({ title: 'Slotted', repeat: 'daily' });
+    await patch(second.id, { status: 'done' });
+    const slotted = nextOf(second.id) as string;
+    db.prepare('INSERT INTO days (date, created_at, updated_at) VALUES (?, ?, ?)').run('2026-12-19', now, now);
+    db.prepare('INSERT INTO day_slots (date, slot, task_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').run('2026-12-19', 1, slotted, now, now);
+    expect((await patch(second.id, { status: 'inbox' })).status).toBe(200);
+    expect(db.prepare('SELECT count(*) FROM tasks WHERE id = ?').pluck().get(slotted)).toBe(1);
+  });
+
   it('says why a deleted next one cannot come back once another has taken its place', async () => {
     const first = await captured({ title: 'Daily', repeat: 'daily' });
     await patch(first.id, { status: 'done' });

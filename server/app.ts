@@ -85,6 +85,7 @@ export function createApp(injected?: Database.Database, execInjected?: Database.
   app.use(errorHandler);
 
   // The entry point calls this on SIGINT/SIGTERM so WAL files are checkpointed on exit.
+  app.locals.execDb = execDb;
   app.locals.closeDatabases = () => {
     execDb.close();
     db.close();

@@ -45,6 +45,8 @@ export function makeTask(overrides: Partial<Task> = {}): Task {
     askedBy: null,
     lastUpdate: '',
     lastUpdateAt: null,
+    repeat: null,
+    repeatedFrom: null,
     rollCount: 0,
     rolledAt: null,
     capturedAt: stamp,

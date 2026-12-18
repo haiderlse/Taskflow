@@ -1,3 +1,4 @@
+import { repeatSchema } from './repeat';
 import { z } from 'zod';
 import { calendarDateSchema, contextSchema, fields, taskSchema } from './schemas';
 
@@ -57,6 +58,8 @@ export const captureSchema = z.strictObject({
   context: contextSchema.default('work'),
   askedBy: person.optional(),
   dueDate: calendarDateSchema.optional(),
+  /** A task that comes round again. Without a due date, the first one is due the first day the rule names, today included. */
+  repeat: repeatSchema.optional(),
   /** The latest news in one line. On a repeat of a known source it is the only thing that changes. */
   update: oneLine.optional(),
   source: sourceInputSchema.optional(),

@@ -87,6 +87,8 @@ describe('settingsSchema and taskSchema', () => {
       askedBy: null,
       lastUpdate: '',
       lastUpdateAt: null,
+      repeat: null,
+      repeatedFrom: null,
       rollCount: 0,
       rolledAt: null,
       capturedAt: 'yesterday',

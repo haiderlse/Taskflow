@@ -3,6 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { AREAS, TASK_STATUSES, type Project, type Settings, type Task } from '../../src/shared/exec/schemas';
 import { MILESTONE_STATUSES } from '../../src/shared/exec/projectSchemas';
 import { PROPOSAL_STATUSES } from '../../src/shared/exec/accessSchemas';
+import { describeRepeat } from '../../src/shared/exec/repeat';
 import { SOURCE_KINDS, type CaptureResult, type Source, type TaskDetail } from '../../src/shared/exec/captureSchemas';
 import { localClock } from '../../src/shared/exec/time';
 import type { Api, ApiResult } from './client';
@@ -22,6 +23,10 @@ const PROPOSALS =
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'a date is YYYY-MM-DD');
 const id = z.string().min(1);
+const repeat = z
+  .string()
+  .max(40)
+  .describe('For a task that comes round again: daily, weekdays (Mon to Fri), weekly:mon,thu (chosen days), monthly:15 (day of the month; 31 is the last day), each with an optional time such as daily@12:00. When the task is done the next one is created with the next due date; an overdue one moves forward and does not pile up.');
 const reason = z.string().max(2000).optional().describe('Why you are making this change, in a sentence. It is recorded in the history and shown to Ali.');
 
 const show = (data: unknown): string => (typeof data === 'string' ? data : JSON.stringify(data, null, 2));
@@ -51,7 +56,7 @@ const pick = (args: Record<string, unknown>, names: string[]): Record<string, un
   Object.fromEntries(names.filter((name) => args[name] !== undefined).map((name) => [name, args[name]]));
 
 const taskLine = (task: Task): string =>
-  `${task.title} (id ${task.id}, ${task.status}${task.dueDate ? `, due ${task.dueDate}` : ''}${task.ownerName ? `, with ${task.ownerName}` : ''})`;
+  `${task.title} (id ${task.id}, ${task.status}${task.dueDate ? `, due ${task.dueDate}` : ''}${task.repeat ? `, repeats ${task.repeat}` : ''}${task.ownerName ? `, with ${task.ownerName}` : ''})`;
 
 const sourceLine = (source: Source): string =>
   `${source.kind}${source.fromName ? ` from ${source.fromName}` : ''}${source.title ? `: ${source.title}` : ''}${source.url ? ` ${source.url}` : ''}`;
@@ -80,6 +85,7 @@ function detail(data: unknown): string {
   const lines = [
     `${task.title} (id ${task.id})`,
     `Status: ${task.status}${task.dueDate ? ` · due ${task.dueDate}` : ''}${task.askedBy ? ` · asked by ${task.askedBy}` : ''}${task.ownerName ? ` · with ${task.ownerName}` : ''}${task.followUpDate ? ` · chase on ${task.followUpDate}` : ''}`,
+    ...(task.repeat ? [`Repeats: ${describeRepeat(task.repeat)} (${task.repeat})`] : []),
     ...(task.lastUpdate ? [`Latest update (${task.lastUpdateAt?.slice(0, 10) ?? ''}): ${task.lastUpdate}`] : []),
     ...(task.projectId ? [`Project id: ${task.projectId}`] : []),
     ...(task.notes ? [`Notes: ${task.notes}`] : []),
@@ -98,12 +104,13 @@ export const TOOLS: Tool[] = [
       notes: z.string().max(4000).optional().describe('What he needs to know to do it without reopening the source'),
       askedBy: z.string().min(1).max(120).optional().describe('Who asked'),
       dueDate: date.optional().describe('Only when the source states one'),
+      repeat: repeat.optional(),
       context: z.enum(['work', 'build']).default('work').describe('build is for his own software projects; everything else is work'),
       update: z.string().min(1).max(500).optional().describe('The latest news in one line'),
       source: source.optional(),
       reason,
     },
-    run: async (args, api) => answer(await api('POST', '/capture', pick(args, ['title', 'notes', 'askedBy', 'dueDate', 'context', 'update', 'source', 'reason'])), captured),
+    run: async (args, api) => answer(await api('POST', '/capture', pick(args, ['title', 'notes', 'askedBy', 'dueDate', 'repeat', 'context', 'update', 'source', 'reason'])), captured),
   },
   {
     name: 'get_task',
@@ -208,6 +215,7 @@ export const TOOLS: Tool[] = [
       dueDate: date.optional(),
       waitingOn: z.string().min(1).max(120).optional(),
       followUpDate: date.optional().describe('When to chase, for a task with waitingOn'),
+      repeat: repeat.optional(),
       notes: z.string().max(4000).optional(),
       reason,
     },
@@ -222,7 +230,7 @@ export const TOOLS: Tool[] = [
       if (captured.kind !== 'ok') return answer(captured);
       const task = captured.data as Task;
       const filing = {
-        ...pick(args, ['projectId', 'milestoneId', 'dueDate', 'followUpDate']),
+        ...pick(args, ['projectId', 'milestoneId', 'dueDate', 'followUpDate', 'repeat']),
         ...(args.waitingOn !== undefined ? { status: 'waiting', ownerName: args.waitingOn } : args.projectId !== undefined ? { status: 'later' } : {}),
       };
       if (Object.keys(filing).length === 0) return { text: `Captured “${task.title}” into the inbox (id ${task.id}).` };
@@ -235,7 +243,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: 'update_task',
-    description: `Change a task: title, notes, status, due date, project, milestone, owner. ${PROPOSALS} For a task: closing it (done) or killing it, always; and any change, a due date included, to a task this key did not create in the last 24 hours.`,
+    description: `Change a task: title, notes, status, due date, project, milestone, owner, repeat rule. ${PROPOSALS} For a task: closing it (done) or killing it, always; and any change, a due date included, to a task this key did not create in the last 24 hours.`,
     input: {
       taskId: id,
       title: z.string().min(1).max(200).optional(),
@@ -246,10 +254,11 @@ export const TOOLS: Tool[] = [
       milestoneId: id.nullable().optional(),
       ownerName: z.string().min(1).max(120).nullable().optional().describe('Required when status is delegated or waiting'),
       followUpDate: date.nullable().optional(),
+      repeat: repeat.nullable().optional().describe('A repeat rule (see capture), or null to end the series'),
       reason,
     },
     run: async (args, api) => {
-      const patch = pick(args, ['title', 'notes', 'status', 'dueDate', 'projectId', 'milestoneId', 'ownerName', 'followUpDate']);
+      const patch = pick(args, ['title', 'notes', 'status', 'dueDate', 'projectId', 'milestoneId', 'ownerName', 'followUpDate', 'repeat']);
       if (Object.keys(patch).length === 0) return { text: 'Nothing to change: send at least one field besides taskId.', isError: true };
       return answer(await api('PATCH', `/tasks/${segment(args.taskId)}`, { ...patch, ...pick(args, ['reason']) }), (data) => `Updated task ${taskLine(data as Task)}.`);
     },

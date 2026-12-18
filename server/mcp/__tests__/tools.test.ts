@@ -246,6 +246,43 @@ describe('capturing', () => {
   });
 });
 
+describe('repeating tasks', () => {
+  it('capture takes a repeat rule, and get_task says it in words', async () => {
+    const res = await call('capture', { title: 'Daily payment plan: payment slip', repeat: 'daily@12:00', source: { kind: 'gmail', externalId: 'thread-pay' } });
+    expect(res.isError).toBe(false);
+    const task = await taskOf(idIn(res.text));
+    expect(task).toMatchObject({ repeat: 'daily@12:00', dueDate: '2026-12-13', status: 'inbox' });
+    const shown = await call('get_task', { taskId: task.id });
+    expect(shown.text).toContain('Repeats: Every day at 12:00 (daily@12:00)');
+    expect((await call('list_tasks', {})).text).toContain('daily@12:00');
+  });
+
+  it('capture refuses a rule it cannot read, and says how one is written', async () => {
+    const res = await call('capture', { title: 'x', repeat: 'fortnightly' });
+    expect(res.isError).toBe(true);
+    expect(((await request(app).get(`${API}/tasks`)).body.data as Task[]).length).toBe(0);
+  });
+
+  it('create_task and update_task set a rule on the app\'s own task; null ends the series', async () => {
+    const created = await call('create_task', { title: 'Weekly OTIF send', repeat: 'weekly:mon@13:00' });
+    expect(created.isError).toBe(false);
+    const id = idIn(created.text);
+    expect(await taskOf(id)).toMatchObject({ repeat: 'weekly:mon@13:00', dueDate: '2026-12-14' });
+    const changed = await call('update_task', { taskId: id, repeat: 'weekdays' });
+    expect(changed.text).toContain('repeats weekdays');
+    expect(await taskOf(id)).toMatchObject({ repeat: 'weekdays', dueDate: '2026-12-14' });
+    await call('update_task', { taskId: id, repeat: null });
+    expect(await taskOf(id)).toMatchObject({ repeat: null });
+  });
+
+  it("a rule on a task of Ali's waits for him", async () => {
+    const { taskId } = await eluvo();
+    const res = await call('update_task', { taskId, repeat: 'daily' });
+    expect(res.text).toContain("Waiting for Ali's approval");
+    expect(await taskOf(taskId)).toMatchObject({ repeat: null });
+  });
+});
+
 describe('waiting for Ali', () => {
   it('reports a 202 as waiting for approval, changes nothing, and lists it under proposals', async () => {
     const { taskId } = await eluvo();

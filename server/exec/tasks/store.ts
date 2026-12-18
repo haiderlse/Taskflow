@@ -12,6 +12,7 @@ import { OPEN_STATUSES, WAITING_STATUSES } from '../../../src/shared/exec/schema
 import type { Task, TaskCreate, TaskPatch, TaskListQuery } from '../../../src/shared/exec/schemas';
 import type { EventKind } from '../../../src/shared/exec/eventSchemas';
 import { transitionStamps, requiresOwner } from './transitions';
+import { createNextOccurrence, firstDue } from './repeat';
 
 const toTask = (row: unknown): Task => toEntity<Task>(row);
 
@@ -75,12 +76,13 @@ export function createTask(db: Database.Database, input: TaskCreate, stamp: Stam
   const ctx = writeContext(stamp);
   const id = randomUUID();
   return db.transaction(() => {
+    const repeat = input.repeat ?? null;
     db.prepare(
-      `INSERT INTO tasks (id, title, notes, context, status, captured_at, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 'inbox', ?, ?, ?)`
-    ).run(id, input.title, input.notes, input.context, ctx.now, ctx.now, ctx.now);
+      `INSERT INTO tasks (id, title, notes, context, status, repeat, due_date, captured_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'inbox', ?, ?, ?, ?, ?)`
+    ).run(id, input.title, input.notes, input.context, repeat, repeat === null ? null : firstDue(db, repeat, ctx.now), ctx.now, ctx.now, ctx.now);
     const task = getTask(db, id) as Task;
-    recordEvent(db, { ...target(task), kind: 'created', after: { title: task.title } }, ctx);
+    recordEvent(db, { ...target(task), kind: 'created', after: { title: task.title, ...(repeat === null ? {} : { repeat, dueDate: task.dueDate }) } }, ctx);
     return task;
   })();
 }
@@ -124,6 +126,8 @@ export function applyTaskChange(
     updateRow(db, 'tasks', current.id, { ...fields, updatedAt: ctx.now });
     const task = getTask(db, current.id) as Task;
     groupChanges(current, task, kinds).forEach((group) => recordEvent(db, { ...target(task), ...group, reason }, ctx));
+    // Every way a task is finished comes through here: a tick, a "received", an approved proposal.
+    if (current.status !== 'done' && task.status === 'done') createNextOccurrence(db, current, task, ctx);
     return task;
   })();
 }
@@ -139,7 +143,10 @@ export function patchTask(db: Database.Database, id: string, patch: TaskPatch, s
     throw new ApiError(400, 'VALIDATION', 'ownerName is required when a task is delegated or waiting');
   }
   const stamps = patch.status ? transitionStamps(current.status, patch.status, current.processedAt, ctx.now) : {};
-  return applyTaskChange(db, current, { ...patch, milestoneId: milestoneAfter(db, current, patch), ...stamps }, ctx);
+  // A rule needs a day to start from: a task given one with no due date is due the first day the rule names.
+  const dueDate = patch.dueDate === undefined ? current.dueDate : patch.dueDate;
+  const firstDay = typeof patch.repeat === 'string' && dueDate === null ? { dueDate: firstDue(db, patch.repeat, ctx.now) } : {};
+  return applyTaskChange(db, current, { ...patch, ...firstDay, milestoneId: milestoneAfter(db, current, patch), ...stamps }, ctx);
 }
 
 /** Shutdown's "Tomorrow": move the scheduled date and count the roll. */

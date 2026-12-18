@@ -101,7 +101,7 @@ the three values are what matter.
 | `add_task_update` | The latest news on any task, in one line; changes nothing else | no |
 | `create_project` | A new project | no |
 | `create_milestone` | A milestone at the end of a project | no |
-| `create_task` | A task, optionally into a project and milestone, with a due date or someone it is waiting on | no |
+| `create_task` | A task, optionally into a project and milestone, with a due date, a repeat rule or someone it is waiting on | no |
 | `add_update` | An update, decision, risk or meeting note in a project's log | no |
 | `chase` | Records that an owed task was chased and when to chase next | only if it also moves the due date |
 | `update_task` | Changes a task | yes when it closes or kills the task or ties it to a weekly outcome, a Must Ship or a day; and for any change (a due date included) to a task this key did not create in the last 24 hours |
@@ -129,3 +129,24 @@ Give a `reason` on changes: it is stored with the change and shown to Ali.
 | `Taskflow refused this (UNAUTHORIZED)` | The key is mistyped or was revoked: make a new one |
 | `Taskflow is not reachable at …` | The API is not running: `systemctl --user status taskflow-api` |
 | `Taskflow refused this (FORBIDDEN): this key can only read` | The key has the `read` scope |
+
+## Repeating tasks
+
+`capture`, `create_task` and `update_task` take `repeat`, a rule written as one
+short string:
+
+| Rule | Meaning |
+|---|---|
+| `daily` | Every day |
+| `weekdays` | Monday to Friday |
+| `weekly:mon,thu` | The chosen days of every week |
+| `monthly:15` | That day of every month; `monthly:31` is the last day |
+
+Add `@HH:MM` for a time: `daily@12:00`. A task given a rule and no due date is
+due the first day the rule names, today included.
+
+When a repeating task is done, the next one is created with the next due date
+and the same title, notes, project and sources. An overdue one moves forward to
+the next day its rule names instead of piling up; the move is in the history
+under `system`. Killing the task, or setting `repeat` to null, ends the series.
+

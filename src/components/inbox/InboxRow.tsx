@@ -1,5 +1,6 @@
 import type { Task } from '../../shared/exec/schemas';
 import { relativeTime } from '../../lib/relativeTime';
+import { describeRepeat } from '../../shared/exec/repeat';
 import { RowActions } from './RowActions';
 import { SourceLinks } from './SourceLinks';
 import type { InboxAction } from './useInboxKeys';
@@ -7,7 +8,12 @@ import type { InboxAction } from './useInboxKeys';
 type Props = { task: Task; selected: boolean; parked: boolean; now: Date; onSelect: () => void; onAction: (action: InboxAction) => void };
 
 export function InboxRow({ task, selected, parked, now, onSelect, onAction }: Props) {
-  const facts = [task.askedBy ? `asked by ${task.askedBy}` : null, task.dueDate ? `due ${task.dueDate}` : null].filter((fact): fact is string => fact !== null);
+  const repeats = task.repeat ? describeRepeat(task.repeat) : null;
+  const facts = [
+    task.askedBy ? `asked by ${task.askedBy}` : null,
+    task.dueDate ? `due ${task.dueDate}` : null,
+    repeats ? `repeats ${repeats.charAt(0).toLowerCase()}${repeats.slice(1)}` : null,
+  ].filter((fact): fact is string => fact !== null);
   return (
     <li
       role="option"

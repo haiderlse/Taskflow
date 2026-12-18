@@ -5,6 +5,7 @@ import { ApiError } from '../http';
 import { writeContext, type Stamp, type Write } from '../actor';
 import { recordEvent } from '../events/store';
 import { applyTaskChange, getTask } from '../tasks/store';
+import { firstDue } from '../tasks/repeat';
 import type { Task } from '../../../src/shared/exec/schemas';
 import type { Capture, CaptureResult, Source, SourceInput, TaskDetail, TaskNews } from '../../../src/shared/exec/captureSchemas';
 
@@ -67,7 +68,8 @@ export function capture(db: Database.Database, input: Capture, stamp: Stamp): Ca
         context: input.context,
         status: 'inbox',
         askedBy: input.askedBy ?? null,
-        dueDate: input.dueDate ?? null,
+        dueDate: input.dueDate ?? (input.repeat === undefined ? null : firstDue(db, input.repeat, ctx.now)),
+        repeat: input.repeat ?? null,
         lastUpdate: input.update ?? '',
         lastUpdateAt: input.update === undefined ? null : ctx.now,
         capturedAt: ctx.now,

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isCalendarDate } from './dates';
+import { repeatSchema } from './repeat';
 
 /** Every body and query of /api/exec is parsed by one of these before anything else runs. */
 
@@ -40,6 +41,10 @@ export const taskSchema = z.object({
   /** The latest news in one line; empty until there is some. */
   lastUpdate: z.string(),
   lastUpdateAt: timestamp.nullable(),
+  /** How it repeats, as written by repeat.ts ("weekly:mon@13:00"); null for a task that happens once. */
+  repeat: z.string().nullable(),
+  /** The finished task this one follows, when it is the next one of a repeating task. */
+  repeatedFrom: z.string().nullable(),
   rollCount: z.number().int().nonnegative(),
   rolledAt: timestamp.nullable(),
   capturedAt: timestamp,
@@ -56,6 +61,7 @@ export const taskCreateSchema = z.strictObject({
   title,
   context: contextSchema,
   notes: notes.default(''),
+  repeat: repeatSchema.optional(),
 });
 export type TaskCreate = z.infer<typeof taskCreateSchema>;
 
@@ -76,6 +82,8 @@ export const taskPatchSchema = z
     expectedOutput: z.string().max(2000).nullable().optional(),
     followUpDate: calendarDateSchema.nullable().optional(),
     askedBy: z.string().trim().min(1, 'name is required').max(120).nullable().optional(),
+    /** null ends the series: the task stays, and finishing it creates no next one. */
+    repeat: repeatSchema.nullable().optional(),
   })
   .refine((patch) => Object.keys(patch).length > 0, 'nothing to change');
 export type TaskPatch = z.infer<typeof taskPatchSchema>;

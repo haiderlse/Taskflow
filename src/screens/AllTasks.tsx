@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ScreenShell } from '../components/ScreenShell';
 import { LoadError } from '../components/LoadError';
-import { TaskFilters } from '../components/tasks/TaskFilters';
+import { TaskFilters, type Facet } from '../components/tasks/TaskFilters';
 import { TaskGroupSection } from '../components/tasks/TaskGroupSection';
 import { QUIET, plural } from '../components/ui';
 import { useOpenTasks } from '../api/tasks';
@@ -12,7 +12,14 @@ import { useToday } from '../lib/useToday';
 import { useSourceMarks } from '../lib/useSourceMarks';
 import { addDays } from '../shared/exec/dates';
 import { weekStartOf } from '../shared/exec/time';
+import { AREAS, OPEN_STATUSES, type Task } from '../shared/exec/schemas';
+import { TASK_TYPES, TYPE_LABELS, areaOf } from '../shared/exec/categories';
+import { AREA_LABELS } from '../lib/labels';
 import { filterCounts, groupOpenTasks, isTaskFilter, matchesFilter, matchesSearch, type TaskFilter, type TaskGroup } from '../shared/exec/allTasks';
+
+/** `none` in the address means tasks with no area, or no type. */
+const NONE = 'none';
+const known = (value: string | null, allowed: readonly string[]): string => (value !== null && (value === NONE || allowed.includes(value)) ? value : '');
 
 const total = (groups: TaskGroup[]): number => groups.reduce((sum, group) => sum + group.tasks.length, 0);
 
@@ -33,9 +40,12 @@ export default function AllTasks() {
   // What is typed lives here and is copied to the address: reading the box back from the address moves the cursor.
   const [draft, setDraft] = useState(query);
   const [archivedOpen, setArchivedOpen] = useState(false);
-  const view = (next: { filter?: TaskFilter; q?: string }) => {
-    const merged = { filter, q: query, ...next };
-    setParams({ ...(merged.filter === 'all' ? {} : { filter: merged.filter }), ...(merged.q ? { q: merged.q } : {}) }, { replace: true });
+  const area = known(params.get('area'), AREAS);
+  const type = known(params.get('type'), TASK_TYPES);
+  const view = (next: { filter?: TaskFilter; q?: string; area?: string; type?: string }) => {
+    const merged = { filter, q: query, area, type, ...next };
+    const kept = { ...(merged.filter === 'all' ? {} : { filter: merged.filter }), ...(merged.q ? { q: merged.q } : {}), ...(merged.area ? { area: merged.area } : {}), ...(merged.type ? { type: merged.type } : {}) };
+    setParams(kept, { replace: true });
   };
 
   const week = useMemo(() => {
@@ -45,16 +55,33 @@ export default function AllTasks() {
   const all = useMemo(() => tasks.data ?? [], [tasks.data]);
   const refs = useMemo(() => projects.data ?? [], [projects.data]);
   const counts = useMemo(() => filterCounts(all, today, week), [all, today, week]);
+  const byId = useMemo(() => new Map(refs.map((project) => [project.id, project])), [refs]);
+  const areaKey = useMemo(() => (task: Task): string => areaOf(task, task.projectId ? byId.get(task.projectId) : null) ?? NONE, [byId]);
+  const facets = useMemo((): Facet[] => {
+    const open = all.filter((task) => OPEN_STATUSES.includes(task.status));
+    const count = (keyOf: (task: Task) => string, value: string) => open.filter((task) => keyOf(task) === value).length;
+    const typeKey = (task: Task) => task.type ?? NONE;
+    return [
+      { name: 'Area', any: 'Any area', value: area, options: [...AREAS.map((value) => ({ value, label: AREA_LABELS[value], count: count(areaKey, value) })), { value: NONE, label: 'No area', count: count(areaKey, NONE) }], onChange: (value) => view({ area: value }) },
+      { name: 'Type', any: 'Any type', value: type, options: [...TASK_TYPES.map((value) => ({ value, label: TYPE_LABELS[value], count: count(typeKey, value) })), { value: NONE, label: 'No type', count: count(typeKey, NONE) }], onChange: (value) => view({ type: value }) },
+    ];
+    // `view` reads the address, which the other dependencies already follow.
+  }, [all, area, type, areaKey, filter, query]);
   const groups = useMemo(() => {
-    const names = new Map(refs.map((project) => [project.id, project.name]));
-    const shown = all.filter((task) => matchesFilter(task, filter, today, week) && matchesSearch(task, task.projectId ? (names.get(task.projectId) ?? '') : '', query));
+    const shown = all.filter(
+      (task) =>
+        matchesFilter(task, filter, today, week) &&
+        matchesSearch(task, task.projectId ? (byId.get(task.projectId)?.name ?? '') : '', query) &&
+        (area === '' || areaKey(task) === area) &&
+        (type === '' || (task.type ?? NONE) === type)
+    );
     return groupOpenTasks(shown, refs, today);
-  }, [all, refs, filter, query, today, week]);
+  }, [all, refs, byId, areaKey, filter, query, area, type, today, week]);
 
   const live = groups.filter((group) => !group.archived);
   const archived = groups.filter((group) => group.archived);
   const toggle = (taskId: string) => setOpenId(openId === taskId ? null : taskId);
-  const narrowed = filter !== 'all' || query.trim() !== '';
+  const narrowed = filter !== 'all' || query.trim() !== '' || area !== '' || type !== '';
   const section = (group: TaskGroup) => <TaskGroupSection key={group.key} group={group} today={today} marksOf={marksOf} openId={openId} onToggle={toggle} />;
 
   return (
@@ -65,7 +92,7 @@ export default function AllTasks() {
       {tasks.data && (
         <>
           <p className="text-ink-muted">{[plural(counts.all, 'open task'), `${counts.overdue} overdue`, `${counts.today} due today`].join(' · ')}</p>
-          <TaskFilters filter={filter} counts={counts} query={draft} onFilter={(next) => view({ filter: next })} onQuery={(q) => { setDraft(q); view({ q }); }} />
+          <TaskFilters filter={filter} counts={counts} query={draft} facets={facets} onFilter={(next) => view({ filter: next })} onQuery={(q) => { setDraft(q); view({ q }); }} />
           {all.length === 0 && <p className="text-ink-muted">Nothing is open.</p>}
           {all.length > 0 && groups.length === 0 && (
             <p className="text-ink-muted">

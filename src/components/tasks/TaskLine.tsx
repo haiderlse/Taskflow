@@ -2,6 +2,7 @@ import type { Task } from '../../shared/exec/schemas';
 import type { Source } from '../../shared/exec/captureSchemas';
 import { statusLabel } from '../../shared/exec/allTasks';
 import { describeRepeat } from '../../shared/exec/repeat';
+import { TYPE_LABELS } from '../../shared/exec/categories';
 import { formatDay } from '../../shared/exec/dates';
 import { SourceMark } from './SourceMark';
 import { TaskPeek } from './TaskPeek';
@@ -45,6 +46,7 @@ export function TaskLine({ task, today, marks, project = null, showProject = fal
         <Due date={task.dueDate} today={today} />
         <span className="col-span-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted">
           <span className={CHIP}>{statusLabel(task)}</span>
+          {task.type && <span className={CHIP}>{TYPE_LABELS[task.type]}</span>}
           {showProject && project && <span>{project.name}</span>}
           {task.askedBy && (
             <span>
@@ -57,6 +59,9 @@ export function TaskLine({ task, today, marks, project = null, showProject = fal
               <span>{describeRepeat(task.repeat)}</span>
             </span>
           )}
+          {task.tags.map((tag) => (
+            <span key={tag}>{`#${tag}`}</span>
+          ))}
         </span>
       </button>
       {open && <TaskPeek task={task} project={project} />}

@@ -33,7 +33,7 @@ function loadWork(db: Database.Database, projects: Project[]): { milestones: Mil
   const marks = placeholders(ids.length);
   return {
     milestones: db.prepare(`SELECT * FROM milestones WHERE project_id IN (${marks})`).all(...ids).map((row) => toEntity<Milestone>(row)),
-    tasks: db.prepare(`SELECT * FROM tasks WHERE project_id IN (${marks})`).all(...ids).map((row) => toEntity<Task>(row)),
+    tasks: db.prepare(`SELECT * FROM tasks WHERE project_id IN (${marks})`).all(...ids).map((row) => toEntity<Task>(row, 'tasks')),
   };
 }
 
@@ -49,7 +49,7 @@ export function loadPortfolio(db: Database.Database, today: string): Portfolio {
 export function loadBrief(db: Database.Database, projectId: string, today: string): Brief | null {
   const project = getProject(db, projectId);
   if (!project) return null;
-  const tasks = db.prepare('SELECT * FROM tasks WHERE project_id = ?').all(projectId).map((row) => toEntity<Task>(row));
+  const tasks = db.prepare('SELECT * FROM tasks WHERE project_id = ?').all(projectId).map((row) => toEntity<Task>(row, 'tasks'));
   return buildBrief(
     {
       project,

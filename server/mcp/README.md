@@ -130,6 +130,13 @@ Give a `reason` on changes: it is stored with the change and shown to Ali.
 | `Taskflow is not reachable at …` | The API is not running: `systemctl --user status taskflow-api` |
 | `Taskflow refused this (FORBIDDEN): this key can only read` | The key has the `read` scope |
 
+## Categories
+
+A task can carry a `type` (decision, follow_up, deliverable, meeting, review, routine, admin, idea), free `tags`
+(a supplier, a theme; stored lower case with hyphens) and an `area` for a task with no project (a task in a
+project takes the project's area). `capture`, `create_task` and `update_task` accept all three; `list_tasks`
+filters by `type` and by one `tag`; `get_task` shows them.
+
 ## Repeating tasks
 
 `capture`, `create_task` and `update_task` take `repeat`, a rule written as one

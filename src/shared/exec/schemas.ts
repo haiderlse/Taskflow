@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isCalendarDate } from './dates';
+import { tagsSchema, taskTypeSchema } from './categories';
 import { repeatSchema } from './repeat';
 
 /** Every body and query of /api/exec is parsed by one of these before anything else runs. */
@@ -20,6 +21,10 @@ const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'expected HH:MM');
 const uuid = z.uuid();
 const title = z.string().trim().min(1, 'title is required').max(200, 'title is too long');
 const notes = z.string().max(4000, 'notes are too long');
+
+export const AREAS = ['job', 'business', 'partner', 'future', 'build', 'personal'] as const;
+export const areaSchema = z.enum(AREAS);
+export type Area = z.infer<typeof areaSchema>;
 
 export const taskSchema = z.object({
   id: uuid,
@@ -45,6 +50,11 @@ export const taskSchema = z.object({
   repeat: z.string().nullable(),
   /** The finished task this one follows, when it is the next one of a repeating task. */
   repeatedFrom: z.string().nullable(),
+  /** The kind of work: a decision, a follow-up, something to produce. */
+  type: taskTypeSchema.nullable(),
+  /** Where it belongs when it has no project; a task in a project takes the project's area. */
+  area: areaSchema.nullable(),
+  tags: z.array(z.string()),
   rollCount: z.number().int().nonnegative(),
   rolledAt: timestamp.nullable(),
   capturedAt: timestamp,
@@ -84,6 +94,9 @@ export const taskPatchSchema = z
     askedBy: z.string().trim().min(1, 'name is required').max(120).nullable().optional(),
     /** null ends the series: the task stays, and finishing it creates no next one. */
     repeat: repeatSchema.nullable().optional(),
+    type: taskTypeSchema.nullable().optional(),
+    area: areaSchema.nullable().optional(),
+    tags: tagsSchema.optional(),
   })
   .refine((patch) => Object.keys(patch).length > 0, 'nothing to change');
 export type TaskPatch = z.infer<typeof taskPatchSchema>;
@@ -105,6 +118,11 @@ export const taskListQuerySchema = z.strictObject({
   milestoneId: uuid.optional(),
   /** Open tasks whose due date is before this day. */
   overdueOn: calendarDateSchema.optional(),
+  type: taskTypeSchema.optional(),
+  /** The task's own area: tasks in a project are found through the project. */
+  area: areaSchema.optional(),
+  /** One tag, matched whole. */
+  tag: z.string().trim().toLowerCase().min(1).max(30).optional(),
 });
 export type TaskListQuery = z.infer<typeof taskListQuerySchema>;
 
@@ -128,9 +146,6 @@ export const projectStatusSchema = z.enum(PROJECT_STATUSES);
 export type ProjectStatus = z.infer<typeof projectStatusSchema>;
 
 /** Where a project sits on the portfolio. `context` (work/build) stays for the execution system. */
-export const AREAS = ['job', 'business', 'partner', 'future', 'build', 'personal'] as const;
-export const areaSchema = z.enum(AREAS);
-export type Area = z.infer<typeof areaSchema>;
 
 export const RAGS = ['green', 'amber', 'red', 'none'] as const;
 export const ragSchema = z.enum(RAGS);

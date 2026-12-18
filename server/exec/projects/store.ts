@@ -42,7 +42,7 @@ export function getProjectDetail(db: Database.Database, id: string): ProjectDeta
   const tasks = db
     .prepare(`SELECT * FROM tasks WHERE project_id = ? AND status IN (${placeholders(OPEN_STATUSES.length)}) ORDER BY captured_at DESC, id`)
     .all(id, ...OPEN_STATUSES)
-    .map((row) => toEntity<Task>(row));
+    .map((row) => toEntity<Task>(row, 'tasks'));
   return { project, outcomes, tasks };
 }
 

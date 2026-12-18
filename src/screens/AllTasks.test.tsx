@@ -194,6 +194,65 @@ describe('All tasks', () => {
     expect((await screen.findAllByTestId('task-title')).length).toBe(7);
   });
 
+  it('shows the type and tags on a row, finds them by search, and narrows by area and by type', async () => {
+    friday();
+    const job = makeProjectSummary({ name: 'Supplier Terms', area: 'job' });
+    const mine = makeProjectSummary({ name: 'Healify', area: 'business' });
+    const agp = makeTask({ title: 'Decide on the AGP discount', status: 'later', projectId: job.id, type: 'decision', tags: ['agp', 'credit-terms'] });
+    const pnl = makeTask({ title: 'Finalize the P&L', status: 'later', projectId: mine.id, type: 'deliverable' });
+    const cnic = makeTask({ title: 'Replace my CNIC', status: 'later', area: 'personal', type: 'admin' });
+    const plain = makeTask({ title: 'Unsorted thing', status: 'inbox' });
+    stubFetch((url) => {
+      const path = new URL(url, 'http://local').pathname;
+      if (path.endsWith('/settings')) return json(SETTINGS);
+      if (path.endsWith('/projects')) return json([job, mine]);
+      if (path.endsWith('/tasks')) return json([agp, pnl, cnic, plain]);
+      return json([]);
+    });
+    renderRoute('/tasks');
+    const row = await screen.findByRole('button', { name: /Decide on the AGP discount/ });
+    expect(within(row).getByText('Decision')).toBeInTheDocument();
+    expect(within(row).getByText('#agp')).toBeInTheDocument();
+    expect(within(row).getByText('#credit-terms')).toBeInTheDocument();
+    const shown = () => screen.getAllByTestId('task-title').map((title) => title.textContent);
+
+    const search = screen.getByRole('searchbox', { name: 'Search tasks' });
+    await userEvent.type(search, 'credit-terms');
+    expect(shown()).toEqual(['Decide on the AGP discount']);
+    await userEvent.clear(search);
+    await userEvent.type(search, 'deliverable');
+    expect(shown()).toEqual(['Finalize the P&L']);
+    await userEvent.clear(search);
+
+    const area = screen.getByRole('combobox', { name: 'Area' });
+    expect(within(area).getAllByRole('option').map((option) => option.textContent)).toEqual(['Any area', 'Job (1)', 'Business (1)', 'Partner (0)', 'Future (0)', 'Build (0)', 'Personal (1)', 'No area (1)']);
+    await userEvent.selectOptions(area, 'personal');
+    expect(shown()).toEqual(['Replace my CNIC']);
+    await userEvent.selectOptions(area, 'none');
+    expect(shown()).toEqual(['Unsorted thing']);
+    await userEvent.selectOptions(area, '');
+
+    const type = screen.getByRole('combobox', { name: 'Type' });
+    expect(within(type).getAllByRole('option').map((option) => option.textContent)).toEqual(['Any type', 'Decision (1)', 'Follow-up (0)', 'Deliverable (1)', 'Meeting (0)', 'Review (0)', 'Routine (0)', 'Admin (1)', 'Idea (0)', 'No type (1)']);
+    await userEvent.selectOptions(type, 'decision');
+    expect(shown()).toEqual(['Decide on the AGP discount']);
+    await userEvent.selectOptions(type, 'none');
+    expect(shown()).toEqual(['Unsorted thing']);
+  });
+
+  it('opens on the area and type named in the address', async () => {
+    friday();
+    const cnic = makeTask({ title: 'Replace my CNIC', status: 'later', area: 'personal', type: 'admin' });
+    stubFetch((url) => {
+      const path = new URL(url, 'http://local').pathname;
+      if (path.endsWith('/settings')) return json(SETTINGS);
+      if (path.endsWith('/tasks')) return json([cnic, makeTask({ title: 'Other', status: 'later', area: 'personal', type: 'idea' })]);
+      return json([]);
+    });
+    renderRoute('/tasks?area=personal&type=admin');
+    expect((await screen.findAllByTestId('task-title')).map((title) => title.textContent)).toEqual(['Replace my CNIC']);
+  });
+
   it('opens a task in place: notes, latest news, sources and the way to its project', async () => {
     friday();
     api();

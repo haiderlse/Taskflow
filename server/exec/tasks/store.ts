@@ -14,7 +14,7 @@ import type { EventKind } from '../../../src/shared/exec/eventSchemas';
 import { transitionStamps, requiresOwner } from './transitions';
 import { createNextOccurrence, firstDue, takeBackNext } from './repeat';
 
-const toTask = (row: unknown): Task => toEntity<Task>(row);
+const toTask = (row: unknown): Task => toEntity<Task>(row, 'tasks');
 
 export function getTask(db: Database.Database, id: string): Task | null {
   const row = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
@@ -53,6 +53,18 @@ export function listTasks(db: Database.Database, query: TaskListQuery, weekStart
   if (query.overdueOn) {
     clauses.push(`status IN (${placeholders(OPEN_STATUSES.length)}) AND due_date IS NOT NULL AND due_date < ?`);
     params.push(...OPEN_STATUSES, query.overdueOn);
+  }
+  if (query.type) {
+    clauses.push('type = ?');
+    params.push(query.type);
+  }
+  if (query.area) {
+    clauses.push('area = ?');
+    params.push(query.area);
+  }
+  if (query.tag) {
+    clauses.push('EXISTS (SELECT 1 FROM json_each(tasks.tags) WHERE json_each.value = ?)');
+    params.push(query.tag);
   }
   const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
   return db.prepare(`SELECT * FROM tasks ${where} ORDER BY captured_at DESC, id`).all(...params).map(toTask);

@@ -1,4 +1,5 @@
 import { OPEN_STATUSES, WAITING_STATUSES, type Task } from './schemas';
+import { TYPE_LABELS } from './categories';
 
 /** Everything the All tasks screen works out from the task list: its groups, its filters, its search. */
 
@@ -51,11 +52,11 @@ export function matchesFilter(task: Task, filter: TaskFilter, today: string, wee
   return true;
 }
 
-/** Every word of the query must be somewhere in the task: its title, notes, people, latest update or project. */
+/** Every word of the query must be somewhere in the task: its title, notes, people, latest update, project, type or tags. */
 export function matchesSearch(task: Task, projectName: string, query: string): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return true;
-  const text = [task.title, task.notes, task.askedBy, task.ownerName, task.lastUpdate, projectName].filter(Boolean).join(' ').toLowerCase();
+  const text = [task.title, task.notes, task.askedBy, task.ownerName, task.lastUpdate, projectName, task.type ? TYPE_LABELS[task.type] : null, ...task.tags].filter(Boolean).join(' ').toLowerCase();
   return words.every((word) => text.includes(word));
 }
 

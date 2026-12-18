@@ -18,7 +18,7 @@ function secondariesFor(db: Database.Database, date: string): Secondary[] {
     .prepare('SELECT ds.slot AS slot_number, t.* FROM day_slots ds JOIN tasks t ON t.id = ds.task_id WHERE ds.date = ? ORDER BY ds.slot')
     .all(date)
     .map((row) => {
-      const { slotNumber, ...task } = toEntity<Task & { slotNumber: number }>(row);
+      const { slotNumber, ...task } = toEntity<Task & { slotNumber: number }>(row, 'tasks');
       return { slot: slotNumber, task };
     });
 }

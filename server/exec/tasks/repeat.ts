@@ -57,6 +57,9 @@ export function createNextOccurrence(db: Database.Database, was: Task, done: Tas
     askedBy: done.askedBy,
     dueDate,
     repeat: done.repeat,
+    type: done.type,
+    area: done.area,
+    tags: done.tags,
     repeatedFrom: done.id,
     ownerName: handedOff ? done.ownerName : null,
     expectedOutput: handedOff ? done.expectedOutput : null,
@@ -68,7 +71,7 @@ export function createNextOccurrence(db: Database.Database, was: Task, done: Tas
     updatedAt: ctx.now,
   });
   db.prepare('UPDATE sources SET task_id = ? WHERE task_id = ?').run(id, done.id);
-  const next = toEntity<Task>(db.prepare('SELECT * FROM tasks WHERE id = ?').get(id));
+  const next = toEntity<Task>(db.prepare('SELECT * FROM tasks WHERE id = ?').get(id), 'tasks');
   recordEvent(
     db,
     {
@@ -95,7 +98,7 @@ export function createNextOccurrence(db: Database.Database, was: Task, done: Tas
 export function takeBackNext(db: Database.Database, reopened: Task, ctx: Write): void {
   const row = db.prepare('SELECT * FROM tasks WHERE repeated_from = ?').get(reopened.id);
   if (!row) return;
-  const next = toEntity<Task>(row);
+  const next = toEntity<Task>(row, 'tasks');
   const history = db.prepare("SELECT count(*) FROM events WHERE entity_type = 'task' AND entity_id = ?").pluck().get(next.id) as number;
   // Anything that points at it counts as work on it: a project update about it, a place in a day's plan.
   const pointedAt = db.prepare('SELECT (SELECT count(*) FROM updates WHERE task_id = ?) + (SELECT count(*) FROM day_slots WHERE task_id = ?)').pluck().get(next.id, next.id) as number;
@@ -133,13 +136,13 @@ export function rollOverdueRepeats(db: Database.Database, now: string): Task[] {
       const overdue = db
         .prepare(`SELECT * FROM tasks WHERE repeat IS NOT NULL AND due_date IS NOT NULL AND due_date < ? AND status IN (${placeholders(OPEN_STATUSES.length)}) ORDER BY due_date, id`)
         .all(today, ...OPEN_STATUSES)
-        .map((row) => toEntity<Task>(row));
+        .map((row) => toEntity<Task>(row, 'tasks'));
       return overdue.flatMap((task) => {
         const dueDate = onOrBefore(task.repeat as string, today);
         if (dueDate <= (task.dueDate as string) || rollWasUndone(db, task.id, dueDate)) return [];
         const ctx: Write = { actor: SYSTEM, reason: `Rolled forward: it repeats and was not done on ${task.dueDate}`, now, writeId: randomUUID() };
         updateRow(db, 'tasks', task.id, { dueDate, updatedAt: now });
-        const moved = toEntity<Task>(db.prepare('SELECT * FROM tasks WHERE id = ?').get(task.id));
+        const moved = toEntity<Task>(db.prepare('SELECT * FROM tasks WHERE id = ?').get(task.id), 'tasks');
         groupChanges(task, moved, { dueDate: 'due_set' }).forEach((group) =>
           recordEvent(db, { entityType: 'task', entityId: task.id, projectId: task.projectId, ...group }, ctx)
         );

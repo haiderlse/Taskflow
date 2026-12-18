@@ -1,6 +1,7 @@
 import { repeatSchema } from './repeat';
+import { tagsSchema, taskTypeSchema } from './categories';
 import { z } from 'zod';
-import { calendarDateSchema, contextSchema, fields, taskSchema } from './schemas';
+import { areaSchema, calendarDateSchema, contextSchema, fields, taskSchema } from './schemas';
 
 /** Where an ask came from. `other` is anything not listed; it still dedupes by its id. */
 export const SOURCE_KINDS = ['gmail', 'asana', 'calendar', 'meeting', 'whatsapp', 'chat', 'claude-duet', 'other'] as const;
@@ -60,6 +61,9 @@ export const captureSchema = z.strictObject({
   dueDate: calendarDateSchema.optional(),
   /** A task that comes round again. Without a due date, the first one is due the first day the rule names, today included. */
   repeat: repeatSchema.optional(),
+  type: taskTypeSchema.optional(),
+  area: areaSchema.optional(),
+  tags: tagsSchema.optional(),
   /** The latest news in one line. On a repeat of a known source it is the only thing that changes. */
   update: oneLine.optional(),
   source: sourceInputSchema.optional(),

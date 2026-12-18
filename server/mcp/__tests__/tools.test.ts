@@ -246,6 +246,34 @@ describe('capturing', () => {
   });
 });
 
+describe('categories', () => {
+  it('capture takes a type, an area and tags; get_task and list_tasks show and filter them', async () => {
+    const res = await call('capture', { title: 'Decide on the AGP discount', type: 'decision', area: 'job', tags: ['AGP', 'supplier terms'] });
+    expect(res.isError).toBe(false);
+    const task = await taskOf(idIn(res.text));
+    expect(task).toMatchObject({ type: 'decision', area: 'job', tags: ['agp', 'supplier-terms'] });
+    const shown = await call('get_task', { taskId: task.id });
+    expect(shown.text).toContain('Type: Decision · Area: job · Tags: agp, supplier-terms');
+    await call('capture', { title: 'Another thing', type: 'admin' });
+    const decisions = await call('list_tasks', { type: 'decision' });
+    expect(decisions.text).toContain('Decide on the AGP discount');
+    expect(decisions.text).not.toContain('Another thing');
+    expect((await call('list_tasks', { tag: 'agp' })).text).toContain('Decide on the AGP discount');
+  });
+
+  it('create_task and update_task set them on the app\'s own task; null and an empty list clear them', async () => {
+    const created = await call('create_task', { title: 'Send the OTIF report', type: 'deliverable', tags: ['otif'] });
+    const id = idIn(created.text);
+    expect(await taskOf(id)).toMatchObject({ type: 'deliverable', tags: ['otif'] });
+    await call('update_task', { taskId: id, type: null, tags: [], area: 'personal' });
+    expect(await taskOf(id)).toMatchObject({ type: null, tags: [], area: 'personal' });
+  });
+
+  it('refuses a type that does not exist', async () => {
+    expect((await call('capture', { title: 'x', type: 'chore' })).isError).toBe(true);
+  });
+});
+
 describe('repeating tasks', () => {
   it('capture takes a repeat rule, and get_task says it in words', async () => {
     const res = await call('capture', { title: 'Daily payment plan: payment slip', repeat: 'daily@12:00', source: { kind: 'gmail', externalId: 'thread-pay' } });

@@ -83,5 +83,9 @@ export const taskNewsSchema = z.strictObject({
 });
 export type TaskNews = z.infer<typeof taskNewsSchema>;
 
+/** Where an open task came from, short enough to send for every task at once: what a list needs to draw its source mark. */
+export const taskSourceSchema = z.object({ taskId: fields.uuid, kind: sourceKindSchema, url: z.string().nullable() });
+export type TaskSource = z.infer<typeof taskSourceSchema>;
+
 export const taskDetailSchema = z.object({ task: taskSchema, sources: z.array(sourceSchema) });
 export type TaskDetail = z.infer<typeof taskDetailSchema>;

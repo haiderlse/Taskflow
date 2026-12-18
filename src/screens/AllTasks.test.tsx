@@ -1,0 +1,202 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { renderRoute } from '../test/render';
+import { stubFetch, json, failure } from '../test/fetch';
+import { SETTINGS, makeProjectSummary, makeTask } from '../test/fixtures';
+import type { Task } from '../shared/exec/schemas';
+import type { Source, TaskSource } from '../shared/exec/captureSchemas';
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+/** Friday 18 December 2026, 10:00 in Karachi. The week runs Sunday 13 to Saturday 19. */
+const friday = () => vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date('2026-12-18T05:00:00Z') });
+
+const supply = makeProjectSummary({ name: 'Supply Chain' });
+const eluvo = makeProjectSummary({ name: 'Eluvo' });
+const old = makeProjectSummary({ name: 'Weekly Tasklist', status: 'archived' });
+
+const otif = makeTask({ title: 'Monday supplier OTIF send', status: 'later', projectId: supply.id, dueDate: '2026-12-14', repeat: 'weekly:mon@13:00', askedBy: 'Fahad Anwar' });
+const forecast = makeTask({ title: 'Send the forecast', status: 'this_week', projectId: supply.id, dueDate: '2026-12-18' });
+const sellOut = makeTask({ title: 'Sell-out data from M&P', status: 'waiting', ownerName: 'Umair', projectId: supply.id, notes: 'Needed for the January order.' });
+const logo = makeTask({ title: 'Approve the logo', status: 'later', projectId: eluvo.id, dueDate: '2026-12-25' });
+const capture = makeTask({ title: 'Reply to Ayaz on AGP', status: 'inbox', askedBy: 'Ayaz Qamar', lastUpdate: 'He asked again on Thursday' });
+const loose = makeTask({ title: 'Renew the car insurance', status: 'later', dueDate: '2027-01-10' });
+const chore = makeTask({ title: 'Old weekly chore', status: 'later', projectId: old.id });
+const TASKS = [otif, forecast, sellOut, logo, capture, loose, chore];
+
+const MARKS: TaskSource[] = [
+  { taskId: otif.id, kind: 'gmail', url: 'https://mail.google.com/mail/u/0/#inbox/thr-1' },
+  { taskId: capture.id, kind: 'claude-duet', url: null },
+];
+const MAIL: Source = { id: '99999999-9999-4999-8999-999999999999', taskId: otif.id, kind: 'gmail', externalId: 'thr-1', url: 'https://mail.google.com/mail/u/0/#inbox/thr-1', title: 'OTIF report', snippet: '', fromName: 'Fahad Anwar', receivedAt: null, actor: 'claude', createdAt: '2026-12-17T05:00:00.000Z' };
+
+function api(initial: Task[] = TASKS) {
+  let store = [...initial];
+  const calls = stubFetch((url, init) => {
+    const method = init?.method ?? 'GET';
+    const path = new URL(url, 'http://local').pathname;
+    if (path.endsWith('/settings')) return json(SETTINGS);
+    if (path.endsWith('/projects')) return json([supply, eluvo, old]);
+    if (path.endsWith('/tasks/sources')) return json(MARKS);
+    if (path.endsWith('/tasks') && method === 'GET') return json(store);
+    const id = path.split('/').at(-1) as string;
+    if (method === 'PATCH') {
+      const patch = JSON.parse(String(init?.body)) as Partial<Task>;
+      store = store.map((task) => (task.id === id ? { ...task, ...patch } : task)).filter((task) => task.status !== 'done');
+      return json({ ...initial.find((task) => task.id === id), ...patch });
+    }
+    if (path.includes('/tasks/')) return json({ task: store.find((task) => task.id === id), sources: id === otif.id ? [MAIL] : [] });
+    return json([]);
+  });
+  return calls;
+}
+
+const group = (name: string) => screen.findByRole('region', { name });
+const titles = (region: HTMLElement) => within(region).getAllByRole('button', { expanded: false }).map((row) => within(row).getByTestId('task-title').textContent);
+
+describe('All tasks', () => {
+  it('is in the menu and asks for every open task once', async () => {
+    friday();
+    const calls = api();
+    renderRoute('/tasks');
+    expect(await screen.findByRole('heading', { level: 1, name: 'All tasks' })).toBeInTheDocument();
+    expect(within(screen.getByRole('navigation', { name: 'Primary' })).getByRole('link', { name: 'All tasks' })).toHaveAttribute('href', '/tasks');
+    await group('Supply Chain');
+    expect(calls.filter((call) => call.url.includes('/tasks?')).map((call) => call.url)).toEqual(['/api/exec/tasks?status=inbox%2Cthis_week%2Clater%2Cdelegated%2Cwaiting']);
+  });
+
+  it('groups by project with the Inbox first, counts on each heading, and the overdue and due-today on top', async () => {
+    friday();
+    api();
+    renderRoute('/tasks');
+    const supplyGroup = await group('Supply Chain');
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
+    expect(headings.slice(0, 4)).toEqual(['Inbox1', 'No project1', 'Eluvo1', 'Supply Chain3 · 1 overdue · 1 today']);
+    expect(titles(supplyGroup)).toEqual(['Monday supplier OTIF send', 'Send the forecast', 'Sell-out data from M&P']);
+    expect(within(supplyGroup).getByRole('link', { name: 'Supply Chain' })).toHaveAttribute('href', `/projects/${supply.id}`);
+    expect(screen.getByText('7 open tasks · 1 overdue · 1 due today')).toBeInTheDocument();
+  });
+
+  it('shows on a row the due date (marked when overdue), status, who asked, the repeat rule and where it came from', async () => {
+    friday();
+    api();
+    renderRoute('/tasks');
+    const row = within(await group('Supply Chain')).getByRole('button', { name: /Monday supplier OTIF send/ });
+    const due = within(row).getByText('Mon 14 Dec');
+    expect(due).toHaveClass('text-red-700');
+    expect(within(row).getByText('overdue')).toBeInTheDocument();
+    expect(within(row).getByText('Later')).toBeInTheDocument();
+    expect(within(row).getByText('Fahad Anwar')).toBeInTheDocument();
+    expect(within(row).getByText('Every Mon at 13:00')).toBeInTheDocument();
+    expect(within(row).getByRole('img', { name: 'From Mail' })).toBeInTheDocument();
+    const waiting = within(await group('Supply Chain')).getByRole('button', { name: /Sell-out data/ });
+    expect(within(waiting).getByText('Waiting on Umair')).toBeInTheDocument();
+    expect(within(waiting).queryByRole('img')).not.toBeInTheDocument();
+    const today = within(await group('Supply Chain')).getByRole('button', { name: /Send the forecast/ });
+    expect(within(today).getByText('Today')).not.toHaveClass('text-red-700');
+  });
+
+  it('keeps the tasks of archived projects folded away at the bottom', async () => {
+    friday();
+    api();
+    renderRoute('/tasks');
+    await group('Supply Chain');
+    const fold = screen.getByText('Archived projects · 1 open task');
+    expect(fold.closest('details')).not.toHaveAttribute('open');
+    expect(fold.closest('details')).toContainElement(screen.getByText('Old weekly chore'));
+    expect(screen.getAllByRole('heading', { level: 2 }).at(-1)?.textContent).toBe('Weekly Tasklist1');
+  });
+
+  it('narrows the list with a quick filter, shows each count, and keeps the choice in the address', async () => {
+    friday();
+    api();
+    renderRoute('/tasks');
+    await group('Supply Chain');
+    const filters = screen.getByRole('group', { name: 'Quick filters' });
+    expect(within(filters).getAllByRole('button').map((button) => button.textContent)).toEqual(['All7', 'Overdue1', 'Today1', 'This week2', 'Waiting1', 'Recurring1', 'No project2']);
+    await userEvent.click(within(filters).getByRole('button', { name: /Waiting/ }));
+    expect(within(filters).getByRole('button', { name: /Waiting/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getAllByTestId('task-title').map((title) => title.textContent)).toEqual(['Sell-out data from M&P']);
+    expect(screen.getByRole('heading', { level: 2, name: /Supply Chain/ }).textContent).toBe('Supply Chain1');
+    await userEvent.click(within(filters).getByRole('button', { name: /No project/ }));
+    expect(screen.getAllByTestId('task-title').map((title) => title.textContent)).toEqual(['Reply to Ayaz on AGP', 'Renew the car insurance']);
+  });
+
+  it('opens on the filter named in the address', async () => {
+    friday();
+    api();
+    renderRoute('/tasks?filter=recurring');
+    await group('Supply Chain');
+    expect(screen.getAllByTestId('task-title').map((title) => title.textContent)).toEqual(['Monday supplier OTIF send']);
+  });
+
+  it('searches titles, notes, people and project names, and says when nothing matches', async () => {
+    friday();
+    api();
+    renderRoute('/tasks');
+    await group('Supply Chain');
+    const search = screen.getByRole('searchbox', { name: 'Search tasks' });
+    await userEvent.type(search, 'ayaz');
+    expect(screen.getAllByTestId('task-title').map((title) => title.textContent)).toEqual(['Reply to Ayaz on AGP']);
+    await userEvent.clear(search);
+    await userEvent.type(search, 'january');
+    expect(screen.getAllByTestId('task-title').map((title) => title.textContent)).toEqual(['Sell-out data from M&P']);
+    await userEvent.clear(search);
+    await userEvent.type(search, 'eluvo');
+    expect(screen.getAllByTestId('task-title').map((title) => title.textContent)).toEqual(['Approve the logo']);
+    await userEvent.clear(search);
+    await userEvent.type(search, 'zzz');
+    expect(screen.getByText('No open task matches.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Show all tasks' }));
+    expect(screen.getAllByTestId('task-title')).toHaveLength(7);
+  });
+
+  it('opens a task in place: notes, latest news, sources and the way to its project', async () => {
+    friday();
+    api();
+    renderRoute('/tasks');
+    const row = within(await group('Supply Chain')).getByRole('button', { name: /Sell-out data/ });
+    await userEvent.click(row);
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+    const detail = screen.getByRole('region', { name: 'Sell-out data from M&P' });
+    expect(within(detail).getByText('Needed for the January order.')).toBeInTheDocument();
+    expect(within(detail).getByRole('link', { name: 'Open Supply Chain' })).toHaveAttribute('href', `/projects/${supply.id}`);
+    await userEvent.click(row);
+    expect(screen.queryByRole('region', { name: 'Sell-out data from M&P' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /Monday supplier OTIF send/ }));
+    const otifDetail = screen.getByRole('region', { name: 'Monday supplier OTIF send' });
+    expect(await within(otifDetail).findByRole('link', { name: 'Mail · Fahad Anwar · OTIF report' })).toHaveAttribute('href', MAIL.url);
+    expect(within(otifDetail).getByText('No notes.')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /Reply to Ayaz/ }));
+    const inboxDetail = screen.getByRole('region', { name: 'Reply to Ayaz on AGP' });
+    expect(within(inboxDetail).getByText('He asked again on Thursday')).toBeInTheDocument();
+    expect(within(inboxDetail).getByRole('link', { name: 'Decide in the Inbox' })).toHaveAttribute('href', '/inbox');
+  });
+
+  it('marks a task done from its detail, and reports a failure', async () => {
+    friday();
+    const calls = api();
+    renderRoute('/tasks');
+    await userEvent.click(within(await group('Eluvo')).getByRole('button', { name: /Approve the logo/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mark "Approve the logo" done' }));
+    await waitFor(() => expect(calls.find((call) => call.method === 'PATCH')).toMatchObject({ url: `/api/exec/tasks/${logo.id}`, body: { status: 'done' } }));
+    await waitFor(() => expect(screen.queryByText('Approve the logo')).not.toBeInTheDocument());
+  });
+
+  it('says so when there is nothing open, and when the list cannot be read', async () => {
+    friday();
+    api([]);
+    const first = renderRoute('/tasks');
+    expect(await screen.findByText('Nothing is open.')).toBeInTheDocument();
+    first.unmount();
+    stubFetch((url) => (url.endsWith('/settings') ? json(SETTINGS) : failure(500, 'INTERNAL', 'boom')));
+    renderRoute('/tasks');
+    expect(await screen.findByText(/Could not load the tasks/)).toBeInTheDocument();
+  });
+});

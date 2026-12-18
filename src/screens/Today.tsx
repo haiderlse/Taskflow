@@ -6,6 +6,7 @@ import { Banners } from '../components/today/Banners';
 import { PrimaryCard } from '../components/today/PrimaryCard';
 import { Secondaries } from '../components/today/Secondaries';
 import { Waiting } from '../components/today/Waiting';
+import { DueNow } from '../components/today/DueNow';
 import { NoticePrompt } from '../components/today/NoticePrompt';
 import { useDay } from '../api/days';
 import { useSettings } from '../api/settings';
@@ -32,6 +33,7 @@ export default function Today() {
           <TodayHeader date={today} weekStartDay={loaded.settings.weekStartDay} week={loaded.view.week} />
           <Banners banners={mode.banners} firstWeek={!loaded.view.hasHistory} />
           <PrimaryCard mode={mode} view={loaded.view} settings={loaded.settings} tomorrow={tomorrow.isSuccess ? { date: next, mustShip: tomorrow.data.mustShip } : null} />
+          <DueNow today={loaded.view.date} />
           <Secondaries date={loaded.view.date} secondaries={loaded.view.secondaries} />
           <Waiting today={loaded.view.date} workDays={loaded.settings.workDays} waiting={loaded.view.waiting} />
           <NoticePrompt />

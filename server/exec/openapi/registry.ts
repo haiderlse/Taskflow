@@ -64,6 +64,7 @@ export const ROUTES: RouteDoc[] = [
 
   // ---- Tasks ----
   { method: 'post', path: '/capture', tag: 'tasks', summary: 'The one door in: file an ask into the inbox with where it came from. A source (kind + externalId) is never filed twice: a repeat answers 200 with the task it already made, recording `update` as its latest news; `task` is null when Ali deleted it', body: c.captureSchema, response: c.captureResultSchema, status: 201 },
+  { method: 'get', path: '/tasks/sources', tag: 'tasks', summary: 'Where every open task came from: one line per source with its kind and link', response: z.array(c.taskSourceSchema) },
   { method: 'get', path: '/tasks/:id', tag: 'tasks', summary: 'A task with the sources it came from (mail threads, messages, notes)', response: c.taskDetailSchema },
   { method: 'post', path: '/tasks/:id/updates', tag: 'tasks', summary: 'Record the latest news on a task in one line, optionally with a further source. Changes nothing else', body: c.taskNewsSchema, response: c.taskDetailSchema },
   { method: 'get', path: '/tasks', tag: 'tasks', summary: 'Tasks, newest capture first. Filters combine: status (comma list), projectId, milestoneId, overdueOn, followUpBy, context, week', query: s.taskListQuerySchema, response: z.array(s.taskSchema) },

@@ -7,7 +7,7 @@ import { recordEvent } from '../events/store';
 import { applyTaskChange, getTask } from '../tasks/store';
 import { firstDue } from '../tasks/repeat';
 import type { Task } from '../../../src/shared/exec/schemas';
-import type { Capture, CaptureResult, Source, SourceInput, TaskDetail, TaskNews } from '../../../src/shared/exec/captureSchemas';
+import type { Capture, CaptureResult, Source, SourceInput, TaskDetail, TaskNews, TaskSource } from '../../../src/shared/exec/captureSchemas';
 
 const toSource = (row: unknown): Source => toEntity<Source>(row);
 
@@ -17,6 +17,16 @@ const label = (source: Pick<Source, 'kind' | 'externalId'>): string => `${source
 /** A task's sources, in the order they were filed. */
 export function listSources(db: Database.Database, taskId: string): Source[] {
   return db.prepare('SELECT * FROM sources WHERE task_id = ? ORDER BY created_at, rowid').all(taskId).map(toSource);
+}
+
+/** The sources of every open task, in the order they were filed. */
+export function listOpenTaskSources(db: Database.Database): TaskSource[] {
+  return db
+    .prepare(
+      `SELECT s.task_id AS taskId, s.kind, s.url FROM sources s JOIN tasks t ON t.id = s.task_id
+       WHERE t.status NOT IN ('done', 'killed') ORDER BY s.created_at, s.rowid`
+    )
+    .all() as TaskSource[];
 }
 
 export function findSource(db: Database.Database, kind: string, externalId: string): Source | null {

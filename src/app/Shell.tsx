@@ -7,17 +7,18 @@ import { useDeepWorkNotice } from '../lib/useDeepWorkNotice';
 
 const NAV = [
   { to: '/', label: 'Today', end: true },
+  { to: '/tasks', label: 'All tasks', end: false },
   { to: '/week', label: 'Week', end: false },
   { to: '/inbox', label: 'Inbox', end: false },
-  // Portfolio took the place of the Projects list at the same address, so the menu stays at five.
+  // Portfolio took the place of the Projects list at the same address.
   { to: '/projects', label: 'Portfolio', end: false },
   { to: '/review', label: 'Review', end: false },
 ];
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `rounded-md px-3 py-2 text-sm ${isActive ? 'bg-ink text-paper dark:bg-paper dark:text-ink' : 'text-ink-muted hover:text-ink dark:hover:text-paper'}`;
+  `whitespace-nowrap rounded-md px-1.5 py-2 text-sm sm:px-3 ${isActive ? 'bg-ink text-paper dark:bg-paper dark:text-ink' : 'text-ink-muted hover:text-ink dark:hover:text-paper'}`;
 
-/** The five-entry navigation: a left rail on desktop, a bottom bar on phones. */
+/** The six-entry navigation: a left rail on desktop, a bottom bar on phones. */
 export function Shell() {
   useDeepWorkNotice();
   return (

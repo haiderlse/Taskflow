@@ -1,0 +1,81 @@
+import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { ScreenShell } from '../components/ScreenShell';
+import { LoadError } from '../components/LoadError';
+import { TaskFilters } from '../components/tasks/TaskFilters';
+import { TaskGroupSection } from '../components/tasks/TaskGroupSection';
+import { QUIET, plural } from '../components/ui';
+import { useOpenTasks } from '../api/tasks';
+import { useProjects } from '../api/projects';
+import { useToday } from '../lib/useToday';
+import { useSourceMarks } from '../lib/useSourceMarks';
+import { addDays } from '../shared/exec/dates';
+import { weekStartOf } from '../shared/exec/time';
+import { filterCounts, groupOpenTasks, isTaskFilter, matchesFilter, matchesSearch, type TaskFilter, type TaskGroup } from '../shared/exec/allTasks';
+
+const total = (groups: TaskGroup[]): number => groups.reduce((sum, group) => sum + group.tasks.length, 0);
+
+/** Every open task in one place, by project. The filter and the search live in the address, so a view can be linked to and survives a reload. */
+export default function AllTasks() {
+  const { today, weekStartDay, ready } = useToday();
+  const tasks = useOpenTasks({ enabled: ready });
+  const projects = useProjects();
+  const marksOf = useSourceMarks();
+  const [params, setParams] = useSearchParams();
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  const named = params.get('filter');
+  const filter: TaskFilter = isTaskFilter(named) ? named : 'all';
+  const query = params.get('q') ?? '';
+  const view = (next: { filter?: TaskFilter; q?: string }) => {
+    const merged = { filter, q: query, ...next };
+    setParams({ ...(merged.filter === 'all' ? {} : { filter: merged.filter }), ...(merged.q ? { q: merged.q } : {}) }, { replace: true });
+  };
+
+  const week = useMemo(() => {
+    const start = weekStartOf(today, weekStartDay);
+    return { start, end: addDays(start, 6) };
+  }, [today, weekStartDay]);
+  const all = useMemo(() => tasks.data ?? [], [tasks.data]);
+  const refs = useMemo(() => projects.data ?? [], [projects.data]);
+  const counts = useMemo(() => filterCounts(all, today, week), [all, today, week]);
+  const groups = useMemo(() => {
+    const names = new Map(refs.map((project) => [project.id, project.name]));
+    const shown = all.filter((task) => matchesFilter(task, filter, today, week) && matchesSearch(task, task.projectId ? (names.get(task.projectId) ?? '') : '', query));
+    return groupOpenTasks(shown, refs, today);
+  }, [all, refs, filter, query, today, week]);
+
+  const live = groups.filter((group) => !group.archived);
+  const archived = groups.filter((group) => group.archived);
+  const toggle = (taskId: string) => setOpenId(openId === taskId ? null : taskId);
+  const narrowed = filter !== 'all' || query.trim() !== '';
+  const section = (group: TaskGroup) => <TaskGroupSection key={group.key} group={group} today={today} marksOf={marksOf} openId={openId} onToggle={toggle} />;
+
+  return (
+    <ScreenShell title="All tasks" wide>
+      {tasks.isError && <LoadError what="the tasks" error={tasks.error} onRetry={() => void tasks.refetch()} />}
+      {projects.isError && <LoadError what="the projects" error={projects.error} onRetry={() => void projects.refetch()} />}
+      {!tasks.data && !tasks.isError && <p className="text-ink-muted">Loading the tasks…</p>}
+      {tasks.data && (
+        <>
+          <p className="text-ink-muted">{[plural(counts.all, 'open task'), `${counts.overdue} overdue`, `${counts.today} due today`].join(' · ')}</p>
+          <TaskFilters filter={filter} counts={counts} query={query} onFilter={(next) => view({ filter: next })} onQuery={(q) => view({ q })} />
+          {all.length === 0 && <p className="text-ink-muted">Nothing is open.</p>}
+          {all.length > 0 && groups.length === 0 && (
+            <p className="text-ink-muted">
+              No open task matches.{' '}
+              <button type="button" onClick={() => setParams({}, { replace: true })} className={QUIET}>Show all tasks</button>
+            </p>
+          )}
+          <div className="space-y-6">{live.map(section)}</div>
+          {archived.length > 0 && (
+            <details className="rounded-lg border border-line p-3 dark:border-ink-muted" open={narrowed && live.length === 0}>
+              <summary className="cursor-pointer text-sm text-ink-muted">{`Archived projects · ${plural(total(archived), 'open task')}`}</summary>
+              <div className="mt-4 space-y-6">{archived.map(section)}</div>
+            </details>
+          )}
+        </>
+      )}
+    </ScreenShell>
+  );
+}

@@ -10,7 +10,7 @@ import { listTasks, createTask, patchTask, rollTask, deleteTask, getTask } from 
 import { chaseTask, receiveTask } from '../tasks/chase';
 import { listEvents } from '../events/store';
 import { taskNewsSchema } from '../../../src/shared/exec/captureSchemas';
-import { addTaskNews, getTaskDetail } from '../sources/store';
+import { addTaskNews, getTaskDetail, listOpenTaskSources } from '../sources/store';
 
 /** Parses, calls the store, answers in the envelope. Every thrown error reaches execErrorHandler. */
 export function tasksRouter(db: Database.Database, clock: () => string = nowIso): Router {
@@ -25,6 +25,9 @@ export function tasksRouter(db: Database.Database, clock: () => string = nowIso)
     const ctx = contextOf(req, clock());
     ok(res, createTask(db, taskCreateSchema.parse(req.body), ctx), 201);
   });
+
+  /** Declared before `/:id`, which would otherwise read `sources` as an id. */
+  router.get('/sources', (_req, res) => ok(res, listOpenTaskSources(db)));
 
   /** The task with the mail threads, messages and notes it came from. */
   router.get('/:id', (req, res) => {

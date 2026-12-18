@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { calendarDateSchema, contextSchema, fields, taskSchema } from './schemas';
 
 /** Where an ask came from. `other` is anything not listed; it still dedupes by its id. */
-export const SOURCE_KINDS = ['gmail', 'asana', 'calendar', 'meeting', 'whatsapp', 'chat', 'other'] as const;
+export const SOURCE_KINDS = ['gmail', 'asana', 'calendar', 'meeting', 'whatsapp', 'chat', 'claude-duet', 'other'] as const;
 export const sourceKindSchema = z.enum(SOURCE_KINDS);
 export type SourceKind = z.infer<typeof sourceKindSchema>;
 

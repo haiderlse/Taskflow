@@ -10,6 +10,7 @@ const NAMES: Record<Source['kind'], string> = {
   meeting: 'Meeting',
   whatsapp: 'WhatsApp',
   chat: 'Chat',
+  'claude-duet': 'Claude Duet',
   other: 'Source',
 };
 

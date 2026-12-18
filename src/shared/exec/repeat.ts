@@ -68,6 +68,15 @@ export function onOrAfter(repeat: string, date: string): string {
   return day;
 }
 
+/** The last day on or before `date` that the rule names. */
+export function onOrBefore(repeat: string, date: string): string {
+  const rule = parseRepeat(repeat);
+  if (!rule) throw new Error(`not a repeat rule: ${repeat}`);
+  let day = date;
+  while (!names(rule, day)) day = addDays(day, -1);
+  return day;
+}
+
 /** The first day after `date` that the rule names. */
 export const nextOccurrence = (repeat: string, date: string): string => onOrAfter(repeat, addDays(date, 1));
 

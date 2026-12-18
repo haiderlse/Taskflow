@@ -179,11 +179,13 @@ describe('finishing a repeating task', () => {
 });
 
 describe('an overdue repeating task', () => {
-  it('rolls forward to the next day its rule names, once, with the day it missed in the history', async () => {
+  it('moves to the latest day its rule names once that day has come, with the day it missed in the history', async () => {
     const weekly = await captured({ title: 'Monday scan', repeat: 'weekly:mon', dueDate: '2026-12-07' });
     const daily = await captured({ title: 'Daily plan', repeat: 'daily@12:00', dueDate: '2026-12-15' });
     const dueToday = await captured({ title: 'Today', repeat: 'daily', dueDate: '2026-12-18' });
     const future = await captured({ title: 'Later', repeat: 'monthly:3', dueDate: '2027-01-03' });
+    const late = await captured({ title: 'Late, not missed', repeat: 'monthly:15', dueDate: '2026-12-15' });
+    const lateWeekly = await captured({ title: 'Late this week', repeat: 'weekly:mon', dueDate: '2026-12-14' });
     const plain = await captured({ title: 'No rule', dueDate: '2026-12-01' });
     const closed = await captured({ title: 'Closed', repeat: 'daily', dueDate: '2026-12-01' });
     await patch(closed.id, { status: 'killed' });
@@ -191,18 +193,20 @@ describe('an overdue repeating task', () => {
     const rolled = rollOverdueRepeats(db, now);
     expect(rolled.map((task) => [task.title, task.dueDate]).sort()).toEqual([
       ['Daily plan', '2026-12-18'],
-      ['Monday scan', '2026-12-21'],
+      ['Monday scan', '2026-12-14'],
     ]);
-    expect((await get(weekly.id)).task.dueDate).toBe('2026-12-21');
+    expect((await get(weekly.id)).task.dueDate).toBe('2026-12-14');
+    expect((await get(late.id)).task.dueDate).toBe('2026-12-15');
+    expect((await get(lateWeekly.id)).task.dueDate).toBe('2026-12-14');
     expect((await get(daily.id)).task.dueDate).toBe('2026-12-18');
     expect((await get(dueToday.id)).task.dueDate).toBe('2026-12-18');
     expect((await get(future.id)).task.dueDate).toBe('2027-01-03');
     expect((await get(plain.id)).task.dueDate).toBe('2026-12-01');
     expect((await get(closed.id)).task.dueDate).toBe('2026-12-01');
-    expect(db.prepare('SELECT count(*) FROM tasks').pluck().get()).toBe(6);
+    expect(db.prepare('SELECT count(*) FROM tasks').pluck().get()).toBe(8);
 
     const moved = (await events(weekly.id)).find((event) => event.kind === 'due_set');
-    expect(moved).toMatchObject({ actor: 'system', before: { dueDate: '2026-12-07' }, after: { dueDate: '2026-12-21' } });
+    expect(moved).toMatchObject({ actor: 'system', before: { dueDate: '2026-12-07' }, after: { dueDate: '2026-12-14' } });
     expect(moved?.reason).toContain('2026-12-07');
     expect(rollOverdueRepeats(db, now)).toEqual([]);
   });

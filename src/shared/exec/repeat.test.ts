@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { describeRepeat, nextOccurrence, onOrAfter, parseRepeat, repeatSchema } from './repeat';
+import { describeRepeat, nextOccurrence, onOrAfter, onOrBefore, parseRepeat, repeatSchema } from './repeat';
 
 const parsed = (text: string) => repeatSchema.safeParse(text);
 const value = (text: string) => repeatSchema.parse(text);
@@ -65,6 +65,18 @@ describe('onOrAfter: the day itself when the rule names it', () => {
     expect(onOrAfter('monthly:18', '2026-12-18')).toBe('2026-12-18');
     expect(onOrAfter('monthly:31', '2027-02-28')).toBe('2027-02-28');
     expect(onOrAfter('monthly:5', '2026-12-18')).toBe('2027-01-05');
+  });
+});
+
+describe('onOrBefore: the latest day the rule names, up to a date', () => {
+  it('keeps a matching day and goes back to the last one otherwise', () => {
+    expect(onOrBefore('daily', '2026-12-18')).toBe('2026-12-18');
+    expect(onOrBefore('weekdays', '2026-12-20')).toBe('2026-12-18');
+    expect(onOrBefore('weekly:mon', '2026-12-18')).toBe('2026-12-14');
+    expect(onOrBefore('weekly:mon,fri', '2026-12-18')).toBe('2026-12-18');
+    expect(onOrBefore('monthly:15', '2026-12-18')).toBe('2026-12-15');
+    expect(onOrBefore('monthly:20', '2026-12-18')).toBe('2026-11-20');
+    expect(onOrBefore('monthly:31', '2027-03-05')).toBe('2027-02-28');
   });
 });
 

@@ -26,7 +26,7 @@ const id = z.string().min(1);
 const repeat = z
   .string()
   .max(40)
-  .describe('For a task that comes round again: daily, weekdays (Mon to Fri), weekly:mon,thu (chosen days), monthly:15 (day of the month; 31 is the last day), each with an optional time such as daily@12:00. When the task is done the next one is created with the next due date; an overdue one moves forward and does not pile up.');
+  .describe('For a task that comes round again: daily, weekdays (Mon to Fri), weekly:mon,thu (chosen days), monthly:15 (day of the month; 31 is the last day), each with an optional time such as daily@12:00. When the task is done the next one is created with the next due date; one that was missed moves to its current day and does not pile up.');
 const reason = z.string().max(2000).optional().describe('Why you are making this change, in a sentence. It is recorded in the history and shown to Ali.');
 
 const show = (data: unknown): string => (typeof data === 'string' ? data : JSON.stringify(data, null, 2));

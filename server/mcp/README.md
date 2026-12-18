@@ -146,7 +146,8 @@ Add `@HH:MM` for a time: `daily@12:00`. A task given a rule and no due date is
 due the first day the rule names, today included.
 
 When a repeating task is done, the next one is created with the next due date
-and the same title, notes, project and sources. An overdue one moves forward to
-the next day its rule names instead of piling up; the move is in the history
-under `system`. Killing the task, or setting `repeat` to null, ends the series.
+and the same title, notes, project and sources. One that was not done before its next day came round
+moves to that day instead of piling up: there is always one task, due on its
+current day, and the move is in the history under `system`. A task that is
+only late stays overdue until it is done. Killing the task, or setting `repeat` to null, ends the series.
 

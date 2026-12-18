@@ -12,7 +12,7 @@ import { OPEN_STATUSES, WAITING_STATUSES } from '../../../src/shared/exec/schema
 import type { Task, TaskCreate, TaskPatch, TaskListQuery } from '../../../src/shared/exec/schemas';
 import type { EventKind } from '../../../src/shared/exec/eventSchemas';
 import { transitionStamps, requiresOwner } from './transitions';
-import { createNextOccurrence, firstDue } from './repeat';
+import { createNextOccurrence, firstDue, takeBackNext } from './repeat';
 
 const toTask = (row: unknown): Task => toEntity<Task>(row);
 
@@ -128,6 +128,7 @@ export function applyTaskChange(
     groupChanges(current, task, kinds).forEach((group) => recordEvent(db, { ...target(task), ...group, reason }, ctx));
     // Every way a task is finished comes through here: a tick, a "received", an approved proposal.
     if (current.status !== 'done' && task.status === 'done') createNextOccurrence(db, current, task, ctx);
+    if (current.status === 'done' && OPEN_STATUSES.includes(task.status)) takeBackNext(db, task, ctx);
     return task;
   })();
 }

@@ -1,3 +1,4 @@
+import { describeRepeat } from '../../../src/shared/exec/repeat';
 import { taskPatchSchema, taskRollSchema, projectPatchSchema } from '../../../src/shared/exec/schemas';
 import { milestonePatchSchema, milestoneReorderSchema, taskChaseSchema, taskReceiveSchema, updatePatchSchema } from '../../../src/shared/exec/projectSchemas';
 import type { Project, Task } from '../../../src/shared/exec/schemas';
@@ -131,6 +132,15 @@ function firmTaskChange(s: Subject, change: ProposalChange): string | null {
   return null;
 }
 
+/** A rule in words, and the due date the server will add when the task has none: Ali approves both. */
+function repeatChange(s: Subject, change: ProposalChange): string | null {
+  if (change.field !== 'repeat') return null;
+  if (typeof change.after !== 'string') return `stop ${s.label} repeating`;
+  const words = describeRepeat(change.after);
+  const firstDay = s.row.dueDate == null ? ', due from the first day that names' : '';
+  return `make ${s.label} repeat ${words.charAt(0).toLowerCase()}${words.slice(1)}${firstDay}`;
+}
+
 const RULES: Rule[] = [
   {
     method: 'PATCH',
@@ -143,7 +153,7 @@ const RULES: Rule[] = [
           s,
           changes,
           own,
-          (change) => (change.field === 'dueDate' ? `move the due date of ${s.label} ${fromTo(change)}` : null),
+          (change) => (change.field === 'dueDate' ? `move the due date of ${s.label} ${fromTo(change)}` : repeatChange(s, change)),
           (change) => firmTaskChange(s, change)
         ),
     }),

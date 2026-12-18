@@ -279,6 +279,7 @@ describe('repeating tasks', () => {
     const { taskId } = await eluvo();
     const res = await call('update_task', { taskId, repeat: 'daily' });
     expect(res.text).toContain("Waiting for Ali's approval");
+    expect(res.text).toContain('repeat every day');
     expect(await taskOf(taskId)).toMatchObject({ repeat: null });
   });
 });

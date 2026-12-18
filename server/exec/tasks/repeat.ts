@@ -24,7 +24,11 @@ const later = (a: string, b: string): string => (a > b ? a : b);
  * handed off stays with the same person; anything else waits in "later": a
  * place on this week's plan is a commitment Ali makes, never one that renews itself.
  */
-const statusAfter = (was: TaskStatus): TaskStatus => (was === 'inbox' || WAITING_STATUSES.includes(was) ? was : 'later');
+const statusAfter = (was: TaskStatus, ownerName: string | null): TaskStatus => {
+  if (was === 'inbox') return 'inbox';
+  // Handed off only when there is someone to hand it to: a waiting task always has an owner.
+  return WAITING_STATUSES.includes(was) && ownerName !== null ? was : 'later';
+};
 
 /**
  * Called when a task has just become done. If it repeats, the next one is
@@ -39,7 +43,7 @@ export function createNextOccurrence(db: Database.Database, was: Task, done: Tas
   if (db.prepare('SELECT 1 FROM tasks WHERE repeated_from = ?').get(done.id) !== undefined) return null;
   const today = localDate(db, ctx.now);
   const dueDate = nextOccurrence(done.repeat, later(done.dueDate ?? today, today));
-  const status = statusAfter(was.status);
+  const status = statusAfter(was.status, done.ownerName);
   const handedOff = WAITING_STATUSES.includes(status);
   const id = randomUUID();
   insertRow(db, 'tasks', {
@@ -81,12 +85,43 @@ export function createNextOccurrence(db: Database.Database, was: Task, done: Tas
 }
 
 /**
+ * Called when a finished task is open again (an undo, or reopened by hand).
+ * The next one that finishing it created is taken back, and the sources return
+ * to the task they came from, so there are not two open copies. A next one
+ * that has been worked on since (anything in its history beyond its creation)
+ * is left alone, with the sources it holds.
+ */
+export function takeBackNext(db: Database.Database, reopened: Task, ctx: Write): void {
+  const row = db.prepare('SELECT * FROM tasks WHERE repeated_from = ?').get(reopened.id);
+  if (!row) return;
+  const next = toEntity<Task>(row);
+  const history = db.prepare("SELECT count(*) FROM events WHERE entity_type = 'task' AND entity_id = ?").pluck().get(next.id) as number;
+  if (history !== 1 || !OPEN_STATUSES.includes(next.status)) return;
+  db.prepare('UPDATE sources SET task_id = ? WHERE task_id = ?').run(reopened.id, next.id);
+  db.prepare('DELETE FROM tasks WHERE id = ?').run(next.id);
+  recordEvent(
+    db,
+    { entityType: 'task', entityId: next.id, projectId: next.projectId, kind: 'deleted', before: next, reason: 'Taken back: the task it followed was reopened' },
+    ctx
+  );
+}
+
+/** True when this exact move was made before and undone: what Ali put back stays put until the next day comes round. */
+const rollWasUndone = (db: Database.Database, taskId: string, dueDate: string): boolean =>
+  db
+    .prepare(
+      `SELECT 1 FROM events u JOIN events r ON u.undoes = r.id
+       WHERE u.entity_type = 'task' AND u.entity_id = ? AND r.actor = ? AND json_extract(r."after", '$.dueDate') = ?`
+    )
+    .get(taskId, SYSTEM, dueDate) !== undefined;
+
+/**
  * An open repeating task that was not done before its next day came round
  * moves to that day: its due date becomes the latest day its rule names, up to
  * today. So there is always one task, due on its current day; missed days are
  * not kept as a pile of overdue copies, and a task that is merely late stays
  * where it is, overdue, until it is done. Each move is in the history, naming
- * the day that was missed, and can be undone. Answers the tasks it moved.
+ * the day that was missed, and can be undone: an undone move is not made again. Answers the tasks it moved.
  */
 export function rollOverdueRepeats(db: Database.Database, now: string): Task[] {
   return db
@@ -98,7 +133,7 @@ export function rollOverdueRepeats(db: Database.Database, now: string): Task[] {
         .map((row) => toEntity<Task>(row));
       return overdue.flatMap((task) => {
         const dueDate = onOrBefore(task.repeat as string, today);
-        if (dueDate <= (task.dueDate as string)) return [];
+        if (dueDate <= (task.dueDate as string) || rollWasUndone(db, task.id, dueDate)) return [];
         const ctx: Write = { actor: SYSTEM, reason: `Rolled forward: it repeats and was not done on ${task.dueDate}`, now, writeId: randomUUID() };
         updateRow(db, 'tasks', task.id, { dueDate, updatedAt: now });
         const moved = toEntity<Task>(db.prepare('SELECT * FROM tasks WHERE id = ?').get(task.id));

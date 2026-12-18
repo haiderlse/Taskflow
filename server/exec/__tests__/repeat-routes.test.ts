@@ -156,6 +156,61 @@ describe('finishing a repeating task', () => {
     expect(db.prepare('SELECT count(*) FROM tasks').pluck().get()).toBe(2);
   });
 
+  it('takes the next one back when the finish is undone, and gives the task its sources again', async () => {
+    const first = await captured({ title: 'Daily payment plan', repeat: 'daily', source: MAIL });
+    await patch(first.id, { status: 'done' });
+    const nextId = nextOf(first.id) as string;
+    const closing = (await events(first.id)).find((event) => event.kind === 'status_changed' && event.after?.status === 'done');
+    expect((await post(`/events/${closing?.id}/undo`)).status).toBe(201);
+    expect(open().map((row) => row.id)).toEqual([first.id]);
+    expect((await get(first.id)).sources).toMatchObject([{ kind: 'gmail', taskId: first.id }]);
+    const gone = (await request(app).get(`${API}/events?entityId=${nextId}`)).body.data as { kind: string }[];
+    expect(gone.map((event) => event.kind)).toContain('deleted');
+    const again = await post('/capture', { title: 'Daily payment plan', source: MAIL, update: 'Slip sent' });
+    expect(again.body.data).toMatchObject({ duplicate: true, task: { id: first.id, lastUpdate: 'Slip sent' } });
+  });
+
+  it('takes the next one back when the task is reopened by hand, too', async () => {
+    const first = await captured({ title: 'Daily', repeat: 'daily', source: MAIL });
+    await patch(first.id, { status: 'done' });
+    await patch(first.id, { status: 'inbox' });
+    expect(open().map((row) => row.id)).toEqual([first.id]);
+    expect((await get(first.id)).sources).toHaveLength(1);
+  });
+
+  it('keeps a next one that has been worked on when the earlier task is reopened', async () => {
+    const first = await captured({ title: 'Daily', repeat: 'daily', source: MAIL });
+    await patch(first.id, { status: 'done' });
+    const nextId = nextOf(first.id) as string;
+    await patch(nextId, { notes: 'Started on this one' });
+    const closing = (await events(first.id)).find((event) => event.kind === 'status_changed' && event.after?.status === 'done');
+    expect((await post(`/events/${closing?.id}/undo`)).status).toBe(201);
+    expect(open().map((row) => row.id).sort()).toEqual([first.id, nextId].sort());
+    expect((await get(nextId)).sources).toHaveLength(1);
+  });
+
+  it('says why a deleted next one cannot come back once another has taken its place', async () => {
+    const first = await captured({ title: 'Daily', repeat: 'daily' });
+    await patch(first.id, { status: 'done' });
+    const nextId = nextOf(first.id) as string;
+    await patch(nextId, { notes: 'touched, so reopening keeps it' });
+    expect((await request(app).delete(`${API}/tasks/${nextId}`)).status).toBe(200);
+    await patch(first.id, { status: 'inbox' });
+    await patch(first.id, { status: 'done' });
+    expect(nextOf(first.id)).not.toBe(nextId);
+    const deletion = ((await request(app).get(`${API}/events?entityId=${nextId}`)).body.data as { id: string; kind: string }[]).find((event) => event.kind === 'deleted');
+    const res = await post(`/events/${deletion?.id}/undo`);
+    expect(res.status).toBe(409);
+    expect(res.body.error).toContain('already has its next one');
+  });
+
+  it('never hands the next one to nobody', async () => {
+    const owed = await captured({ title: 'File from Umair', repeat: 'daily' });
+    await patch(owed.id, { status: 'waiting', ownerName: 'Umair' });
+    await patch(owed.id, { status: 'done', ownerName: null });
+    expect((await get(nextOf(owed.id) as string)).task).toMatchObject({ status: 'later', ownerName: null, followUpDate: null });
+  });
+
   it('ends the series when the task is killed, and makes nothing for a task with no rule', async () => {
     const killed = await captured({ title: 'Stop this', repeat: 'daily' });
     await patch(killed.id, { status: 'killed' });
@@ -211,12 +266,16 @@ describe('an overdue repeating task', () => {
     expect(rollOverdueRepeats(db, now)).toEqual([]);
   });
 
-  it('can be put back by undoing the roll', async () => {
+  it('can be put back by undoing the roll, and stays put until its next day comes', async () => {
     const task = await captured({ title: 'Monday scan', repeat: 'weekly:mon', dueDate: '2026-12-07' });
     rollOverdueRepeats(db, now);
     const moved = (await events(task.id)).find((event) => event.kind === 'due_set');
     expect((await post(`/events/${moved?.id}/undo`)).status).toBe(201);
     expect((await get(task.id)).task.dueDate).toBe('2026-12-07');
+    expect(rollOverdueRepeats(db, now)).toEqual([]);
+    expect((await get(task.id)).task.dueDate).toBe('2026-12-07');
+    now = '2026-12-21T05:00:00.000Z';
+    expect(rollOverdueRepeats(db, now).map((rolled) => rolled.dueDate)).toEqual(['2026-12-21']);
   });
 
   it('is rolled when the server starts and again on its timer, and a failure does not stop the timer', async () => {

@@ -7,8 +7,9 @@ import { insertUpdate } from '../updates/store';
 import { ragLine } from '../projects/store';
 import { requiresOwner } from '../tasks/transitions';
 import { restoreBlockers } from '../tasks/dependencies';
+import { takeBackNext } from '../tasks/repeat';
 import type { EntityType, Event } from '../../../src/shared/exec/eventSchemas';
-import type { TaskStatus } from '../../../src/shared/exec/schemas';
+import { OPEN_STATUSES, type Task, type TaskStatus } from '../../../src/shared/exec/schemas';
 
 type Fields = Record<string, unknown>;
 
@@ -52,6 +53,12 @@ const siblingsOf = (db: Database.Database, event: Event): string[] =>
 function assertRestorable(db: Database.Database, event: Event, result: Fields): void {
   const related = () => ({ relatedEventIds: siblingsOf(db, event) });
   if (event.entityType === 'task') {
+    if (event.kind === 'deleted' && typeof result.repeatedFrom === 'string') {
+      const other = db.prepare('SELECT id FROM tasks WHERE repeated_from = ?').pluck().get(result.repeatedFrom) as string | undefined;
+      if (other !== undefined) {
+        throw conflict('the repeating task this one followed already has its next one, so this one cannot come back', { taskId: other });
+      }
+    }
     if (requiresOwner(result.status as TaskStatus) && !result.ownerName) {
       throw conflict(
         'undoing this alone would leave a delegated or waiting task with no owner; undo the status change made with it first',
@@ -137,6 +144,10 @@ export function undoEvent(db: Database.Database, eventId: string, stamp: Stamp):
       else updateRow(db, table, event.entityId, { ...before, updatedAt: ctx.now });
 
       const restored = rowOf(db, table, event.entityId);
+      // A finish that is undone takes back the next one it created, as reopening by hand does.
+      if (event.entityType === 'task' && row?.status === 'done' && restored && OPEN_STATUSES.includes(restored.status as TaskStatus)) {
+        takeBackNext(db, restored as Task, ctx);
+      }
       const projectId = event.entityType === 'project' ? event.entityId : ((restored?.projectId as string | null | undefined) ?? null);
       const undone = recordEvent(
         db,

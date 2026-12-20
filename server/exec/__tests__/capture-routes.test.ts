@@ -213,3 +213,24 @@ describe('POST /api/exec/tasks/:id/updates', () => {
     expect((await request(app).get(`${API}/tasks/${id}`)).body.data.task.status).toBe('inbox');
   });
 });
+
+describe('GET /tasks/sources', () => {
+  it('lists where each open task came from, and leaves out finished and killed ones', async () => {
+    const open = (await capture(ASK)).body.data.task;
+    const noLink = (await capture({ title: 'From the duet', source: { kind: 'claude-duet', externalId: 'd-1' } })).body.data.task;
+    const closed = (await capture({ title: 'Closed', source: { kind: 'asana', externalId: 'a-1', url: 'https://app.asana.com/0/1/2' } })).body.data.task;
+    await request(app).patch(`${API}/tasks/${closed.id}`).send({ status: 'done' });
+    await capture({ title: 'No source at all' });
+    const res = await request(app).get(`${API}/tasks/sources`);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual([
+      { taskId: open.id, kind: 'gmail', url: MAIL.url },
+      { taskId: noLink.id, kind: 'claude-duet', url: null },
+    ]);
+  });
+
+  it('is open to a key that may only read', async () => {
+    const key = await newKey('reader', ['read']);
+    expect((await request(app).get(`${API}/tasks/sources`).set('authorization', `Bearer ${key}`)).status).toBe(200);
+  });
+});

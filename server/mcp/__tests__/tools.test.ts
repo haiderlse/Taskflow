@@ -317,6 +317,72 @@ describe('capturing', () => {
   });
 });
 
+describe('categories', () => {
+  it('capture takes a type, an area and tags; get_task and list_tasks show and filter them', async () => {
+    const res = await call('capture', { title: 'Decide on the AGP discount', type: 'decision', area: 'job', tags: ['AGP', 'supplier terms'] });
+    expect(res.isError).toBe(false);
+    const task = await taskOf(idIn(res.text));
+    expect(task).toMatchObject({ type: 'decision', area: 'job', tags: ['agp', 'supplier-terms'] });
+    const shown = await call('get_task', { taskId: task.id });
+    expect(shown.text).toContain('Type: Decision · Area: job · Tags: agp, supplier-terms');
+    await call('capture', { title: 'Another thing', type: 'admin' });
+    const decisions = await call('list_tasks', { type: 'decision' });
+    expect(decisions.text).toContain('Decide on the AGP discount');
+    expect(decisions.text).not.toContain('Another thing');
+    expect((await call('list_tasks', { tag: 'agp' })).text).toContain('Decide on the AGP discount');
+  });
+
+  it('create_task and update_task set them on the app\'s own task; null and an empty list clear them', async () => {
+    const created = await call('create_task', { title: 'Send the OTIF report', type: 'deliverable', tags: ['otif'] });
+    const id = idIn(created.text);
+    expect(await taskOf(id)).toMatchObject({ type: 'deliverable', tags: ['otif'] });
+    await call('update_task', { taskId: id, type: null, tags: [], area: 'personal' });
+    expect(await taskOf(id)).toMatchObject({ type: null, tags: [], area: 'personal' });
+  });
+
+  it('refuses a type that does not exist', async () => {
+    expect((await call('capture', { title: 'x', type: 'chore' })).isError).toBe(true);
+  });
+});
+
+describe('repeating tasks', () => {
+  it('capture takes a repeat rule, and get_task says it in words', async () => {
+    const res = await call('capture', { title: 'Daily payment plan: payment slip', repeat: 'daily@12:00', source: { kind: 'gmail', externalId: 'thread-pay' } });
+    expect(res.isError).toBe(false);
+    const task = await taskOf(idIn(res.text));
+    expect(task).toMatchObject({ repeat: 'daily@12:00', dueDate: '2026-12-13', status: 'inbox' });
+    const shown = await call('get_task', { taskId: task.id });
+    expect(shown.text).toContain('Repeats: Every day at 12:00 (daily@12:00)');
+    expect((await call('list_tasks', {})).text).toContain('daily@12:00');
+  });
+
+  it('capture refuses a rule it cannot read, and says how one is written', async () => {
+    const res = await call('capture', { title: 'x', repeat: 'fortnightly' });
+    expect(res.isError).toBe(true);
+    expect(((await request(app).get(`${API}/tasks`)).body.data as Task[]).length).toBe(0);
+  });
+
+  it('create_task and update_task set a rule on the app\'s own task; null ends the series', async () => {
+    const created = await call('create_task', { title: 'Weekly OTIF send', repeat: 'weekly:mon@13:00' });
+    expect(created.isError).toBe(false);
+    const id = idIn(created.text);
+    expect(await taskOf(id)).toMatchObject({ repeat: 'weekly:mon@13:00', dueDate: '2026-12-14' });
+    const changed = await call('update_task', { taskId: id, repeat: 'weekdays' });
+    expect(changed.text).toContain('repeats weekdays');
+    expect(await taskOf(id)).toMatchObject({ repeat: 'weekdays', dueDate: '2026-12-14' });
+    await call('update_task', { taskId: id, repeat: null });
+    expect(await taskOf(id)).toMatchObject({ repeat: null });
+  });
+
+  it("a rule on a task of Ali's waits for him", async () => {
+    const { taskId } = await eluvo();
+    const res = await call('update_task', { taskId, repeat: 'daily' });
+    expect(res.text).toContain("Waiting for Ali's approval");
+    expect(res.text).toContain('repeat every day');
+    expect(await taskOf(taskId)).toMatchObject({ repeat: null });
+  });
+});
+
 describe('waiting for Ali', () => {
   it('reports a 202 as waiting for approval, changes nothing, and lists it under proposals', async () => {
     const { taskId } = await eluvo();

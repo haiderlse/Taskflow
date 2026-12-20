@@ -81,6 +81,12 @@ describe('/inbox', () => {
     expect(screen.getByText(/T this week/)).toBeInTheDocument();
   });
 
+  it('shows how a task repeats', async () => {
+    fakeApi([makeTask({ title: 'Daily payment plan', dueDate: '2026-12-18', repeat: 'daily@12:00' })], [], []);
+    renderRoute('/inbox');
+    expect(await screen.findByText('due 2026-12-18 · repeats every day at 12:00')).toBeInTheDocument();
+  });
+
   it('shows who asked, when it is due, the latest update and a link back to the source', async () => {
     const task = makeTask({ title: 'Confirm the rebate slab', askedBy: 'Sara Khan', dueDate: '2026-12-21', lastUpdate: 'Deadline moved to Wednesday' });
     const mail: Source = { id: '11111111-1111-4111-8111-111111111111', taskId: task.id, kind: 'gmail', externalId: 'thread-19b2', url: 'https://mail.google.com/mail/u/0/#all/thread-19b2', title: 'Re: Q1 rebate', snippet: '', fromName: 'Sara Khan', receivedAt: null, actor: 'app:claude', createdAt: '2026-12-18T05:00:00.000Z' };

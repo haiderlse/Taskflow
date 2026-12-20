@@ -183,7 +183,7 @@ address for an assistant not built in. Keys made by hand keep working as before.
 | `create_project` | A new project | no |
 | `create_milestone` | A milestone, at the end or at a `position` (1 is first). Its definition of done is its acceptance criteria | no |
 | `update_milestone` | Changes a milestone's title, definition of done, dates, status or position | yes for a milestone this key did not create in the last 24 hours |
-| `create_task` | A task, optionally into a project and milestone, with a due date, acceptance criteria, the tasks it waits on (`blockedBy`) or someone it is waiting on | no |
+| `create_task` | A task, optionally into a project and milestone, with a due date, acceptance criteria, a repeat rule, the tasks it waits on (`blockedBy`) or someone it is waiting on | no |
 | `add_update` | An update, decision, risk or meeting note in a project's log | no |
 | `chase` | Records that an owed task was chased and when to chase next | only if it also moves the due date |
 | `update_task` | Changes a task, its acceptance criteria included | yes when it closes or kills the task or ties it to a weekly outcome, a Must Ship or a day; and for any change (a due date included) to a task this key did not create in the last 24 hours |
@@ -234,3 +234,32 @@ Ali's, the change waits for him.
 | `Taskflow refused this (UNAUTHORIZED)` | The key is mistyped or was revoked: make a new one |
 | `Taskflow is not reachable at …` | The API is not running: `systemctl --user status taskflow-api` |
 | `Taskflow refused this (FORBIDDEN): this key can only read` | The key has the `read` scope |
+
+## Categories
+
+A task can carry a `type` (decision, follow_up, deliverable, meeting, review, routine, admin, idea), free `tags`
+(a supplier, a theme; stored lower case with hyphens) and an `area` for a task with no project (a task in a
+project takes the project's area). `capture`, `create_task` and `update_task` accept all three; `list_tasks`
+filters by `type` and by one `tag`; `get_task` shows them.
+
+## Repeating tasks
+
+`capture`, `create_task` and `update_task` take `repeat`, a rule written as one
+short string:
+
+| Rule | Meaning |
+|---|---|
+| `daily` | Every day |
+| `weekdays` | Monday to Friday |
+| `weekly:mon,thu` | The chosen days of every week |
+| `monthly:15` | That day of every month; `monthly:31` is the last day |
+
+Add `@HH:MM` for a time: `daily@12:00`. A task given a rule and no due date is
+due the first day the rule names, today included.
+
+When a repeating task is done, the next one is created with the next due date
+and the same title, notes, project and sources. One that was not done before its next day came round
+moves to that day instead of piling up: there is always one task, due on its
+current day, and the move is in the history under `system`. A task that is
+only late stays overdue until it is done. Killing the task, or setting `repeat` to null, ends the series.
+

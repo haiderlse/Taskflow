@@ -3,6 +3,7 @@ import { useSetTask } from '../../api/record';
 import { useReportError } from '../../api/errors';
 import { SMALL_FIELD } from '../ui';
 import { isOverdue, isOwed } from '../../shared/exec/portfolio';
+import { describeRepeat } from '../../shared/exec/repeat';
 import type { Task } from '../../shared/exec/schemas';
 
 /** A date field that saves when focus leaves it, so typing a year does not save four times. */
@@ -54,6 +55,7 @@ export function TaskRows({ tasks, today }: { tasks: Task[]; today: string }) {
           <span className="min-w-0 flex-1">
             {task.title}
             {isOwed(task) && <span className="text-ink-muted"> · with {task.ownerName}</span>}
+            {task.repeat && <span className="text-ink-muted"> · {describeRepeat(task.repeat)}</span>}
           </span>
           {isOverdue(task, today) && <span className="text-sm font-medium text-red-700 dark:text-red-400">overdue</span>}
           <DueDate

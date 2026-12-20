@@ -5,6 +5,7 @@ import { FullScreen } from './FullScreen';
 import Today from '../screens/Today';
 import Week from '../screens/Week';
 import Inbox from '../screens/Inbox';
+import AllTasks from '../screens/AllTasks';
 import Portfolio from '../screens/Portfolio';
 import Timeline from '../screens/Timeline';
 import ProjectDetail from '../screens/ProjectDetail';
@@ -27,6 +28,7 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <Today /> },
       { path: 'week', element: <Week /> },
+      { path: 'tasks', element: <AllTasks /> },
       { path: 'inbox', element: <Inbox /> },
       { path: 'projects', element: <Portfolio /> },
       { path: 'projects/timeline', element: <Timeline /> },

@@ -16,7 +16,7 @@ describe('GET /api/exec/health', () => {
     const app = createApp(legacyDb(), prepareExecDb(':memory:'));
     const res = await request(app).get('/api/exec/health');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ success: true, data: { status: 'ok', schemaVersion: 6 } });
+    expect(res.body).toEqual({ success: true, data: { status: 'ok', schemaVersion: 8 } });
   });
 
   it('opens an in-memory execution database, never a file, when none is injected under the test runner', async () => {

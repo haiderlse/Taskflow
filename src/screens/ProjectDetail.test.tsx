@@ -137,7 +137,7 @@ describe('/projects/:id', () => {
     const brief = makeBrief({
       project,
       milestones: [{ milestone, done: 1, total: 2, openTasks: [owed] }],
-      otherTasks: [makeTask({ projectId: project.id, title: 'Renew the domain', status: 'later' })],
+      otherTasks: [makeTask({ projectId: project.id, title: 'Renew the domain', status: 'later', repeat: 'monthly:31' })],
       owedToMe: [owed],
     });
     const outcomes = [{ ...makeOutcome({ title: 'Delivery plan confirmed' }), weekStartDate: '2026-09-20' }];
@@ -147,6 +147,7 @@ describe('/projects/:id', () => {
     expect(section).toHaveTextContent('due Fri 18 Dec');
     expect(within(section).getByText('Sign off the wording')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Other tasks' })).getByText('Renew the domain')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Other tasks' })).toHaveTextContent('Renew the domain · Monthly on the last day');
     expect(screen.getByRole('region', { name: 'Owed to me' })).toHaveTextContent('Kiran: Sign off the wording');
     expect(await within(screen.getByRole('region', { name: 'Updates' })).findByText('Taskflow replaces Asana')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Outcomes' })).getByText('Week 39 · Delivery plan confirmed')).toBeInTheDocument();

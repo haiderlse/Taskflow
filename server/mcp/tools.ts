@@ -4,6 +4,8 @@ import { AREAS, PROJECT_STATUSES, TASK_STATUSES, type Project, type ProjectSumma
 import { MILESTONE_STATUSES, type Milestone } from '../../src/shared/exec/projectSchemas';
 import type { TaskDependencies, TaskRef } from '../../src/shared/exec/dependencySchemas';
 import { PROPOSAL_STATUSES } from '../../src/shared/exec/accessSchemas';
+import { describeRepeat } from '../../src/shared/exec/repeat';
+import { TASK_TYPES, TYPE_LABELS } from '../../src/shared/exec/categories';
 import { SOURCE_KINDS, type CaptureResult, type Source, type TaskDetail } from '../../src/shared/exec/captureSchemas';
 import { localClock } from '../../src/shared/exec/time';
 import type { Api, ApiResult } from './client';
@@ -24,6 +26,13 @@ const PROPOSALS =
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'a date is YYYY-MM-DD');
 /** Not `.` or `..`: in a path those name another route, and no encoding takes that meaning away. */
 const id = z.string().min(1).refine((value) => !/^\.+$/.test(value), 'not an id');
+const repeat = z
+  .string()
+  .max(40)
+  .describe('For a task that comes round again: daily, weekdays (Mon to Fri), weekly:mon,thu (chosen days), monthly:15 (day of the month; 31 is the last day), each with an optional time such as daily@12:00. When the task is done the next one is created with the next due date; one that was missed moves to its current day and does not pile up.');
+const type = z.enum(TASK_TYPES).describe('The kind of work: decision (Ali must choose), follow_up (chase or wait on someone), deliverable (something to produce or send), meeting (hold or attend), review (a check of numbers, status or quality), routine (a habit or ritual kept on a rhythm), admin (paperwork, small chores), idea (not yet a commitment)');
+const area = z.enum(AREAS).describe("Where it belongs when it has no project: job (DVAGO), business (his own businesses), partner (ventures with partners), build (his software), future (pipeline, brand), personal. A task in a project takes the project's area");
+const tags = z.array(z.string().min(1).max(30)).max(12).describe('Short free labels such as a supplier or a theme: ["agp", "credit-terms"]. Stored lower case with hyphens');
 const reason = z.string().max(2000).optional().describe('Why you are making this change, in a sentence. It is recorded in the history and shown to Ali.');
 
 const show = (data: unknown): string => (typeof data === 'string' ? data : JSON.stringify(data, null, 2));
@@ -57,7 +66,7 @@ const pick = (args: Record<string, unknown>, names: string[]): Record<string, un
   Object.fromEntries(names.filter((name) => args[name] !== undefined).map((name) => [name, args[name]]));
 
 const taskLine = (task: Task): string =>
-  `${task.title} (id ${task.id}, ${task.status}${task.dueDate ? `, due ${task.dueDate}` : ''}${task.ownerName ? `, with ${task.ownerName}` : ''})`;
+  `${task.title} (id ${task.id}, ${task.status}${task.dueDate ? `, due ${task.dueDate}` : ''}${task.repeat ? `, repeats ${task.repeat}` : ''}${task.ownerName ? `, with ${task.ownerName}` : ''})`;
 
 const sourceLine = (source: Source): string =>
   `${source.kind}${source.fromName ? ` from ${source.fromName}` : ''}${source.title ? `: ${source.title}` : ''}${source.url ? ` ${source.url}` : ''}`;
@@ -97,11 +106,19 @@ function captured(data: unknown): string {
   return `Captured “${task.title}” into the inbox (id ${task.id}).`;
 }
 
+/** "Type: Decision · Area: job · Tags: agp": only the parts that are set. */
+function categoryLine(task: Task): string[] {
+  const parts = [task.type ? `Type: ${TYPE_LABELS[task.type]}` : null, task.area ? `Area: ${task.area}` : null, task.tags.length > 0 ? `Tags: ${task.tags.join(', ')}` : null].filter(Boolean);
+  return parts.length > 0 ? [parts.join(' · ')] : [];
+}
+
 function detail(data: unknown): string {
   const { task, sources, blockedBy, blocks } = data as TaskDetail;
   const lines = [
     `${task.title} (id ${task.id})`,
     `Status: ${task.status}${task.dueDate ? ` · due ${task.dueDate}` : ''}${task.askedBy ? ` · asked by ${task.askedBy}` : ''}${task.ownerName ? ` · with ${task.ownerName}` : ''}${task.followUpDate ? ` · chase on ${task.followUpDate}` : ''}`,
+    ...(task.repeat ? [`Repeats: ${describeRepeat(task.repeat)} (${task.repeat})`] : []),
+    ...categoryLine(task),
     ...(task.lastUpdate ? [`Latest update (${task.lastUpdateAt?.slice(0, 10) ?? ''}): ${task.lastUpdate}`] : []),
     ...(task.projectId ? [`Project id: ${task.projectId}`] : []),
     ...(task.notes ? [`Notes: ${task.notes}`] : []),
@@ -123,12 +140,16 @@ export const TOOLS: Tool[] = [
       notes: z.string().max(4000).optional().describe('What he needs to know to do it without reopening the source'),
       askedBy: z.string().min(1).max(120).optional().describe('Who asked'),
       dueDate: date.optional().describe('Only when the source states one'),
+      repeat: repeat.optional(),
+      type: type.optional(),
+      area: area.optional(),
+      tags: tags.optional(),
       context: z.enum(['work', 'build']).default('work').describe('build is for his own software projects; everything else is work'),
       update: z.string().min(1).max(500).optional().describe('The latest news in one line'),
       source: source.optional(),
       reason,
     },
-    run: async (args, api) => answer(await api('POST', '/capture', pick(args, ['title', 'notes', 'askedBy', 'dueDate', 'context', 'update', 'source', 'reason'])), captured),
+    run: async (args, api) => answer(await api('POST', '/capture', pick(args, ['title', 'notes', 'askedBy', 'dueDate', 'repeat', 'type', 'area', 'tags', 'context', 'update', 'source', 'reason'])), captured),
   },
   {
     name: 'get_task',
@@ -174,6 +195,8 @@ export const TOOLS: Tool[] = [
       status: z.array(z.enum(TASK_STATUSES)).optional().describe('Any of these statuses'),
       overdue: z.boolean().optional(),
       owedToMe: z.boolean().optional(),
+      type: type.optional(),
+      tag: z.string().min(1).max(30).optional().describe('One tag, matched whole'),
     },
     run: async (args, api, now) => {
       let overdueOn: string | undefined;
@@ -183,7 +206,7 @@ export const TOOLS: Tool[] = [
         overdueOn = localClock(now(), (settings.data as Settings).timezone).date;
       }
       const status = args.owedToMe === true ? ['delegated', 'waiting'] : (args.status as string[] | undefined);
-      const path = `/tasks${query({ projectId: args.projectId as string | undefined, milestoneId: args.milestoneId as string | undefined, status: status?.join(','), overdueOn })}`;
+      const path = `/tasks${query({ projectId: args.projectId as string | undefined, milestoneId: args.milestoneId as string | undefined, status: status?.join(','), overdueOn, type: args.type as string | undefined, tag: args.tag as string | undefined })}`;
       return answer(await api('GET', path));
     },
   },
@@ -295,6 +318,10 @@ export const TOOLS: Tool[] = [
       dueDate: date.optional(),
       waitingOn: z.string().min(1).max(120).optional(),
       followUpDate: date.optional().describe('When to chase, for a task with waitingOn'),
+      repeat: repeat.optional(),
+      type: type.optional(),
+      area: area.optional(),
+      tags: tags.optional(),
       notes: z.string().max(4000).optional(),
       acceptanceCriteria: acceptanceCriteria.optional(),
       blockedBy: z.array(id).max(50).optional().describe('Ids of tasks that must be done before this one can really start'),
@@ -311,7 +338,7 @@ export const TOOLS: Tool[] = [
       if (captured.kind !== 'ok') return answer(captured);
       const task = captured.data as Task;
       const filing = {
-        ...pick(args, ['projectId', 'milestoneId', 'dueDate', 'followUpDate']),
+        ...pick(args, ['projectId', 'milestoneId', 'dueDate', 'followUpDate', 'repeat', 'type', 'area', 'tags']),
         ...(args.acceptanceCriteria !== undefined ? { expectedOutput: args.acceptanceCriteria } : {}),
         ...(args.waitingOn !== undefined ? { status: 'waiting', ownerName: args.waitingOn } : args.projectId !== undefined ? { status: 'later' } : {}),
       };
@@ -337,7 +364,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: 'update_task',
-    description: `Change a task: title, notes, acceptance criteria, status, due date, project, milestone, owner. ${PROPOSALS} For a task: closing it (done) or killing it, always; and any change, a due date included, to a task this key did not create in the last 24 hours.`,
+    description: `Change a task: title, notes, acceptance criteria, status, due date, project, milestone, owner, repeat rule, type, area, tags. ${PROPOSALS} For a task: closing it (done) or killing it, always; and any change, a due date included, to a task this key did not create in the last 24 hours.`,
     input: {
       taskId: id,
       title: z.string().min(1).max(200).optional(),
@@ -349,11 +376,15 @@ export const TOOLS: Tool[] = [
       ownerName: z.string().min(1).max(120).nullable().optional().describe('Required when status is delegated or waiting'),
       followUpDate: date.nullable().optional(),
       acceptanceCriteria: acceptanceCriteria.nullable().optional(),
+      repeat: repeat.nullable().optional().describe('A repeat rule (see capture), or null to end the series'),
+      type: type.nullable().optional(),
+      area: area.nullable().optional(),
+      tags: tags.optional().describe('Replaces the whole list; [] clears it'),
       reason,
     },
     run: async (args, api) => {
       const patch = {
-        ...pick(args, ['title', 'notes', 'status', 'dueDate', 'projectId', 'milestoneId', 'ownerName', 'followUpDate']),
+        ...pick(args, ['title', 'notes', 'status', 'dueDate', 'projectId', 'milestoneId', 'ownerName', 'followUpDate', 'repeat', 'type', 'area', 'tags']),
         ...(args.acceptanceCriteria !== undefined ? { expectedOutput: args.acceptanceCriteria } : {}),
       };
       if (Object.keys(patch).length === 0) return { text: 'Nothing to change: send at least one field besides taskId.', isError: true };

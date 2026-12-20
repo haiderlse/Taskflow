@@ -1,5 +1,7 @@
+import { repeatSchema } from './repeat';
+import { tagsSchema, taskTypeSchema } from './categories';
 import { z } from 'zod';
-import { calendarDateSchema, contextSchema, fields, taskSchema } from './schemas';
+import { areaSchema, calendarDateSchema, contextSchema, fields, taskSchema } from './schemas';
 import { taskRefSchema } from './dependencySchemas';
 
 /** Where an ask came from. `other` is anything not listed; it still dedupes by its id. */
@@ -58,6 +60,11 @@ export const captureSchema = z.strictObject({
   context: contextSchema.default('work'),
   askedBy: person.optional(),
   dueDate: calendarDateSchema.optional(),
+  /** A task that comes round again. Without a due date, the first one is due the first day the rule names, today included. */
+  repeat: repeatSchema.optional(),
+  type: taskTypeSchema.optional(),
+  area: areaSchema.optional(),
+  tags: tagsSchema.optional(),
   /** The latest news in one line. On a repeat of a known source it is the only thing that changes. */
   update: oneLine.optional(),
   source: sourceInputSchema.optional(),
@@ -80,6 +87,10 @@ export const taskNewsSchema = z.strictObject({
   source: sourceInputSchema.optional(),
 });
 export type TaskNews = z.infer<typeof taskNewsSchema>;
+
+/** Where an open task came from, short enough to send for every task at once: what a list needs to draw its source mark. */
+export const taskSourceSchema = z.object({ taskId: fields.uuid, kind: sourceKindSchema, url: z.string().nullable() });
+export type TaskSource = z.infer<typeof taskSourceSchema>;
 
 export const taskDetailSchema = z.object({
   task: taskSchema,

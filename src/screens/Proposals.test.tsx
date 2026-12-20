@@ -156,6 +156,6 @@ describe('the proposals badge', () => {
     renderRoute('/proposals');
     await screen.findByText('Nothing is waiting for you.');
     expect(screen.queryByRole('link', { name: /waiting/ })).toBeNull();
-    expect(within(screen.getByRole('navigation', { name: 'Primary' })).getAllByRole('link')).toHaveLength(5);
+    expect(within(screen.getByRole('navigation', { name: 'Primary' })).getAllByRole('link')).toHaveLength(6);
   });
 });

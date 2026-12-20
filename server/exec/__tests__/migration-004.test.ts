@@ -36,7 +36,8 @@ afterEach(() => {
 describe('004_source_kind_claude_duet', () => {
   it('takes a version-3 database to version 4 and keeps every source as it was', () => {
     const before = db.prepare("SELECT * FROM sources WHERE id != 's2' ORDER BY id").all();
-    expect(migrate(db, MIGRATIONS_DIR).map((m) => m.version)).toEqual([4]);
+    copyFileSync(join(MIGRATIONS_DIR, '004_source_kind_claude_duet.sql'), join(dir, '004_source_kind_claude_duet.sql'));
+    expect(migrate(db, dir).map((m) => m.version)).toEqual([4]);
     expect(currentVersion(db)).toBe(4);
     expect(db.prepare("SELECT * FROM sources WHERE id != 's2' ORDER BY id").all()).toEqual(before);
   });

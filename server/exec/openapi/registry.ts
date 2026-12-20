@@ -8,6 +8,7 @@ import * as t from '../../../src/shared/exec/todaySchemas';
 import * as r from '../../../src/shared/exec/reviewSchemas';
 import * as d from '../../../src/shared/exec/deepWorkSchemas';
 import * as c from '../../../src/shared/exec/captureSchemas';
+import * as dep from '../../../src/shared/exec/dependencySchemas';
 
 export type RouteDoc = {
   method: 'get' | 'post' | 'patch' | 'put' | 'delete';
@@ -72,6 +73,9 @@ export const ROUTES: RouteDoc[] = [
   { method: 'post', path: '/tasks/:id/roll', tag: 'tasks', summary: 'Move a scheduled task to another day', body: s.taskRollSchema, response: s.taskSchema, proposes: 'always' },
   { method: 'post', path: '/tasks/:id/chase', tag: 'tasks', summary: 'Record that a delegated or waiting task was chased, and when to chase again', body: p.taskChaseSchema, response: s.taskSchema, proposes: 'only when it also changes dueDate' },
   { method: 'post', path: '/tasks/:id/receive', tag: 'tasks', summary: 'Record that what was owed arrived; closes the task', body: p.taskReceiveSchema, response: s.taskSchema, proposes: 'always' },
+  { method: 'get', path: '/tasks/:id/dependencies', tag: 'tasks', summary: 'The tasks this one waits on (blockedBy) and the tasks that wait on it (blocks)', response: dep.taskDependenciesSchema },
+  { method: 'post', path: '/tasks/:id/dependencies', tag: 'tasks', summary: 'Make the task wait on another task. Refused when it would make a loop. Linking twice changes nothing', body: dep.taskDependencyCreateSchema, response: dep.taskDependenciesSchema, proposes: NOT_OWN },
+  { method: 'delete', path: '/tasks/:id/dependencies/:blockedById', tag: 'tasks', summary: 'Stop the task waiting on another task', response: dep.taskDependenciesSchema, proposes: NOT_OWN },
   { method: 'get', path: '/tasks/:id/events', tag: 'history', summary: 'Everything that changed on a task, newest first', response: z.array(e.eventSchema) },
   { method: 'delete', path: '/tasks/:id', tag: 'tasks', summary: 'Delete an inbox item (anything else is killed, not deleted)', response: id, proposes: 'always' },
 

@@ -11,6 +11,8 @@ import { chaseTask, receiveTask } from '../tasks/chase';
 import { listEvents } from '../events/store';
 import { taskNewsSchema } from '../../../src/shared/exec/captureSchemas';
 import { addTaskNews, getTaskDetail } from '../sources/store';
+import { taskDependencyCreateSchema } from '../../../src/shared/exec/dependencySchemas';
+import { addDependency, getDependencies, removeDependency } from '../tasks/dependencies';
 
 /** Parses, calls the store, answers in the envelope. Every thrown error reaches execErrorHandler. */
 export function tasksRouter(db: Database.Database, clock: () => string = nowIso): Router {
@@ -39,6 +41,28 @@ export function tasksRouter(db: Database.Database, clock: () => string = nowIso)
     const detail = addTaskNews(db, req.params.id, taskNewsSchema.parse(req.body), ctx);
     if (!detail) throw notFound();
     ok(res, detail);
+  });
+
+  /** What the task waits on, and what waits on it. */
+  router.get('/:id/dependencies', (req, res) => {
+    const dependencies = getDependencies(db, req.params.id);
+    if (!dependencies) throw notFound();
+    ok(res, dependencies);
+  });
+
+  /** Make the task wait on another. A link that already exists changes nothing. */
+  router.post('/:id/dependencies', (req, res) => {
+    const ctx = contextOf(req, clock());
+    const dependencies = addDependency(db, req.params.id, taskDependencyCreateSchema.parse(req.body).blockedBy, ctx);
+    if (!dependencies) throw notFound();
+    ok(res, dependencies);
+  });
+
+  router.delete('/:id/dependencies/:blockedById', (req, res) => {
+    const ctx = contextOf(req, clock());
+    const dependencies = removeDependency(db, req.params.id, req.params.blockedById, ctx);
+    if (!dependencies) throw notFound();
+    ok(res, dependencies);
   });
 
   router.patch('/:id', (req, res) => {

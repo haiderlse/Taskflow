@@ -6,6 +6,7 @@ import { eventsAfter, getEvent, recordEvent } from './store';
 import { insertUpdate } from '../updates/store';
 import { ragLine } from '../projects/store';
 import { requiresOwner } from '../tasks/transitions';
+import { restoreBlockers } from '../tasks/dependencies';
 import type { EntityType, Event } from '../../../src/shared/exec/eventSchemas';
 import type { TaskStatus } from '../../../src/shared/exec/schemas';
 
@@ -110,6 +111,18 @@ export function undoEvent(db: Database.Database, eventId: string, stamp: Stamp):
             ? 'this change has already been undone'
             : `a later change (${later.kind.replace('_', ' ')} by ${later.actor}) touched the same fields; undo that one first`,
           { laterEventId: later.id }
+        );
+      }
+
+      // What a task waits on lives in its own table, not in the task's row.
+      if (event.entityType === 'task' && 'blockedBy' in before) {
+        const task = rowOf(db, 'tasks', event.entityId);
+        if (!task) throw conflict('the task no longer exists, so this change cannot be undone');
+        restoreBlockers(db, event.entityId, before.blockedBy, ctx.now);
+        return recordEvent(
+          db,
+          { entityType: 'task', entityId: event.entityId, projectId: (task.projectId as string | null) ?? null, kind: 'undone', before: event.after, after: before, undoes: event.id },
+          ctx
         );
       }
 

@@ -12,9 +12,19 @@ import { backupDir, backupSameDiskAllowed, execDbPath, isLoopback, ownerEmail } 
 import { hostName } from './exec/auth/caller';
 import type { ExecRouterOptions } from './exec/router';
 import { mcpHttpRouter } from './mcp/http';
+import { oauthConfig, type OAuthConfig } from './oauth/config';
+import { oauthRouter, resourceMetadataUrl } from './oauth/routes';
+import { consentRouter } from './oauth/consent';
 import type { RateLimiter } from './exec/auth/rateLimit';
 
-export type AppOptions = ExecRouterOptions & { mcpLimiter?: RateLimiter; mcpFailureLimiter?: RateLimiter };
+export type AppOptions = ExecRouterOptions & {
+  mcpLimiter?: RateLimiter;
+  mcpFailureLimiter?: RateLimiter;
+  /** Sign-in for the remote connector. Off unless both public addresses are configured. */
+  oauth?: OAuthConfig;
+  oauthRegisterLimiter?: RateLimiter;
+  oauthLimiter?: RateLimiter;
+};
 
 // Never a stack trace, never a file path, never a driver-internal message —
 // only a short, safe description of what was wrong with the request.
@@ -73,8 +83,24 @@ export function createApp(injected?: Database.Database, execInjected?: Database.
   // handles every /api/exec/* body; legacy routes still get the parser below.
   // Under the test runner the owner address comes from the test, never from the machine's environment.
   app.use('/api/exec', createExecRouter(execDb, execOptions ?? { ownerEmail: underTestRunner() ? undefined : ownerEmail(process.env) }));
-  // The connector for AIs that are not on this machine. Always needs a key; see server/mcp/http.ts.
-  app.use('/mcp', mcpHttpRouter(execDb, { clock: execOptions?.clock, limiter: execOptions?.mcpLimiter, failureLimiter: execOptions?.mcpFailureLimiter }));
+  // Under the test runner sign-in comes from the test, never from the machine's environment.
+  const oauth = execOptions?.oauth ?? (underTestRunner() ? undefined : oauthConfig(process.env));
+  const owner = execOptions?.ownerEmail ?? (underTestRunner() ? undefined : ownerEmail(process.env));
+  // The connector for AIs that are not on this machine. Always needs a key or an approved app's token; see server/mcp/http.ts.
+  app.use(
+    '/mcp',
+    mcpHttpRouter(execDb, {
+      clock: execOptions?.clock,
+      limiter: execOptions?.mcpLimiter,
+      failureLimiter: execOptions?.mcpFailureLimiter,
+      resourceMetadataUrl: oauth ? resourceMetadataUrl(oauth) : undefined,
+    })
+  );
+  if (oauth) {
+    // What an assistant's servers call to sign in (public), and the page where Ali approves (owner only).
+    app.use(oauthRouter(execDb, oauth, { clock: execOptions?.clock, registerLimiter: execOptions?.oauthRegisterLimiter, limiter: execOptions?.oauthLimiter }));
+    app.use('/api/oauth/consent', consentRouter(execDb, oauth, { clock: execOptions?.clock, ownerEmail: owner }));
+  }
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
   // The old workspace's routes have no login of their own. They answer only a
   // request addressed to this machine (the web app's proxy), never one that

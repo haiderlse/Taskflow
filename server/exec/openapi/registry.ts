@@ -90,6 +90,8 @@ export const ROUTES: RouteDoc[] = [
   { method: 'post', path: '/proposals/:id/reject', tag: 'access', summary: 'Turn the proposal down, with a reason', body: a.proposalDecisionSchema, response: a.proposalSchema, ownerOnly: true },
   { method: 'get', path: '/keys', tag: 'access', summary: 'The API keys that were handed out', response: z.array(a.apiKeySchema), ownerOnly: true },
   { method: 'post', path: '/keys', tag: 'access', summary: 'Create a key; the answer shows it once', body: a.apiKeyCreateSchema, response: a.createdApiKeySchema, status: 201, ownerOnly: true },
+  { method: 'get', path: '/keys/sign-in', tag: 'access', summary: 'Whether sign-in for a hosted assistant is open, and until when', response: a.signInWindowSchema, ownerOnly: true },
+  { method: 'post', path: '/keys/sign-in', tag: 'access', summary: 'Open sign-in for ten minutes, so one assistant can be approved', response: a.signInWindowSchema, ownerOnly: true },
   { method: 'delete', path: '/keys/:id', tag: 'access', summary: 'Revoke a key', response: a.apiKeySchema, ownerOnly: true },
 
   // ---- The weekly execution system (Ali's own commitments; a propose key cannot change these) ----

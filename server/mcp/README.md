@@ -105,9 +105,7 @@ own hostname sits behind the Cloudflare Access login and will not work).
 - **If a firewall rule limits the API hostname to `/api/exec/`** (the optional step
   in `docs/public-api-hostname.md`), it must also let `/mcp` through, or every
   client gets Cloudflare's block page.
-- **No OAuth sign-in.** A client must be able to send a header: Claude Code and
-  Cursor can, as can API-level MCP connectors that take a bearer token. A connector that
-  only offers "sign in" cannot use this address yet.
+- **A client that cannot send a header signs in instead**; see the next section.
 
 Claude Code, on any machine:
 
@@ -116,6 +114,57 @@ claude mcp add taskflow --scope user --transport http \
   https://taskflow-api.theclarus.org/mcp \
   --header "Authorization: Bearer tf_your_key_here"
 ```
+
+## Sign-in for hosted assistants (claude.ai, ChatGPT)
+
+A connector that only offers "sign in" (a claude.ai custom connector, a ChatGPT
+connector) uses OAuth instead of a pasted key. **First open sign-in: Settings →
+API keys → "Open sign-in for 10 minutes".** Then give the assistant one thing,
+the address `https://taskflow-api.theclarus.org/mcp`, and it does the rest:
+
+1. It asks `/mcp` with no credentials and is told (`401`, `WWW-Authenticate`)
+   where to read how to sign in: `/.well-known/oauth-protected-resource/mcp` and
+   `/.well-known/oauth-authorization-server`.
+2. It registers itself (`POST /oauth/register`). Only the assistants' own return
+   addresses are accepted (claude.ai, chatgpt.com, an app on this computer); a
+   registration is a request, it grants nothing.
+3. It sends your browser to `/oauth/authorize`, which passes you to the approval
+   page on the **web app** (`/api/oauth/consent/…`, behind your own login). The
+   page names the app, the address you will be sent back to and how long ago
+   the app first asked. Approve or refuse. Approval is taken only while sign-in
+   is open, and one approval shuts it: anyone can add your address to their own
+   assistant and send you the link, and with sign-in shut that link shows a
+   warning instead of an Approve button.
+4. Approved, the app gets its own entry under Settings → API keys, named after
+   it (`claude-connector`, `chatgpt-connector`), with the **propose** scope:
+   creating and reporting happen at once, closing tasks and moving dates wait
+   for your approval. It holds a one-hour access token and a refresh token that
+   is replaced each time it is used (and dies after 60 days unused).
+5. **To end an app's access, revoke its entry under Settings → API keys.** It
+   stops at once and cannot refresh its way back; connecting again needs your
+   approval again.
+
+What keeps this safe: PKCE (S256) is required; a sign-in code works once, for
+five minutes, and only for the app and return address it was issued to; tokens
+are stored as hashes; a refresh token offered again is treated as leaked and
+ends that app's access (one retry within 30 seconds is answered, for an answer
+lost on the way, and it puts the first answer's tokens out of use); a token is for the connector only and is refused at
+`/api/exec` from outside; nothing an app can send reaches the approval page,
+which takes only you, through the web app.
+
+It is **off** until the API service is told both public addresses:
+
+```
+TASKFLOW_PUBLIC_URL=https://taskflow-api.theclarus.org   # the API's address
+TASKFLOW_WEB_URL=https://taskflow.theclarus.org          # the web app, behind your login
+```
+
+Set both in the `taskflow-api` service and restart it. With neither set,
+`/oauth/*` and `/.well-known/*` answer 404 and `/mcp` takes keys only. Set
+`TASKFLOW_OWNER_EMAIL` as well, so that the approval page takes only your
+account even if the login in front of the web app were ever opened to others.
+`TASKFLOW_OAUTH_REDIRECTS` (comma-separated https addresses) allows a return
+address for an assistant not built in. Keys made by hand keep working as before.
 
 ## 4. The tools
 

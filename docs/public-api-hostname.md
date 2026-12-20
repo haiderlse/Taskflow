@@ -121,9 +121,11 @@ A WAF custom rule is a second lock on the same door:
 
 Security → WAF → Custom rules → Create rule:
 
-- Expression: `(http.host eq "api.taskflow.theclarus.org" and not starts_with(http.request.uri.path, "/api/exec/") and http.request.uri.path ne "/mcp")`
+- Expression: `(http.host eq "api.taskflow.theclarus.org" and not starts_with(http.request.uri.path, "/api/exec/") and http.request.uri.path ne "/mcp" and not starts_with(http.request.uri.path, "/oauth/") and not starts_with(http.request.uri.path, "/.well-known/oauth-"))`
 
 `/mcp` is the connector for AIs on other machines (`server/mcp/README.md`). It always needs a key.
+`/oauth/*` and `/.well-known/oauth-*` are sign-in for hosted assistants (same README); they exist only when sign-in is switched on.
+Hosted assistants call from their vendors' servers, so any bot-blocking on the zone (Block AI bots, Bot Fight Mode) must skip this hostname, or they get Cloudflare's 403 page before Taskflow sees them.
 - Action: Block
 
 ## Check it

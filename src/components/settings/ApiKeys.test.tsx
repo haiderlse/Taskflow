@@ -116,3 +116,24 @@ describe('ApiKeys', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the API keys: only Ali can do this');
   });
 });
+
+describe('Connect an assistant', () => {
+  const route = (openUntil: string | null) => (url: string, init?: RequestInit) =>
+    url.endsWith('/keys/sign-in') ? json({ openUntil: init?.method === 'POST' ? '2026-12-13T05:10:00.000Z' : openUntil }) : json([]);
+
+  it('opens sign-in for ten minutes and says until when', async () => {
+    const calls = stubFetch(route(null));
+    renderWithProviders(<ApiKeys timeZone={ZONE} />);
+    const group = await screen.findByRole('group', { name: 'Connect an assistant' });
+    await userEvent.setup().click(await within(group).findByRole('button', { name: 'Open sign-in for 10 minutes' }));
+    expect(await within(group).findByRole('status')).toHaveTextContent('Sign-in is open until Sun 13 Dec 10:10. It shuts after one approval.');
+    expect(writes(calls).map((call) => [call.method, call.url.replace(/^.*\/api\/exec/, '')])).toEqual([['POST', '/keys/sign-in']]);
+    expect(within(group).queryByRole('button')).toBeNull();
+  });
+
+  it('shows that sign-in is already open', async () => {
+    stubFetch(route('2026-12-13T05:10:00.000Z'));
+    renderWithProviders(<ApiKeys timeZone={ZONE} />);
+    expect(await screen.findByRole('status')).toHaveTextContent('Sign-in is open until Sun 13 Dec 10:10');
+  });
+});

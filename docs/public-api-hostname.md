@@ -1,5 +1,14 @@
 # A public address for the API: `api.taskflow.theclarus.org`
 
+> **Done on 20 Dec 2026, under a one-level name: `taskflow-api.theclarus.org`.**
+> It is an ingress rule in `~/.cloudflared/config-taskflow.yml` (no HTTP Host
+> Header override) and a DNS record made with
+> `cloudflared tunnel --config ~/.cloudflared/config-taskflow.yml route dns <tunnel id> taskflow-api.theclarus.org`.
+> Give the tunnel's id, not its name: without `--config`, cloudflared reads
+> `~/.cloudflared/config.yml` and points the record at the `theclarus` tunnel.
+> The optional firewall rule in step 3 was not added. The steps below are kept
+> as the record of how it works; read `api.taskflow.theclarus.org` as the name above.
+
 These are steps for Ali. Nothing here has been applied: no DNS record, tunnel
 rule or Access setting was changed.
 

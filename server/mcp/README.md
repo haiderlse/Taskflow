@@ -91,9 +91,8 @@ the three values are what matter.
 An AI that cannot start a process on this machine (a hosted assistant, a phone,
 another computer) reaches the same tools over HTTP, at `/mcp` on the API's
 address. On this machine that is `http://127.0.0.1:4100/mcp`; from outside it
-is `https://<the API's public hostname>/mcp` once that hostname exists
-(`docs/public-api-hostname.md`; the web app's own hostname sits behind the
-Cloudflare Access login and will not work).
+is `https://taskflow-api.theclarus.org/mcp` (set up 20 Dec 2026; the web app's
+own hostname sits behind the Cloudflare Access login and will not work).
 
 - **A key is always required**, as `Authorization: Bearer tf_…`. Unlike the API,
   this address never treats a keyless request from this machine as Ali.
@@ -114,7 +113,7 @@ Claude Code, on any machine:
 
 ```
 claude mcp add taskflow --scope user --transport http \
-  https://<the API's public hostname>/mcp \
+  https://taskflow-api.theclarus.org/mcp \
   --header "Authorization: Bearer tf_your_key_here"
 ```
 

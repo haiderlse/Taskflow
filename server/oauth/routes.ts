@@ -71,6 +71,8 @@ const registerHandler = ({ db, config, clock }: Deps): RequestHandler => (req, r
   const body = (req.body ?? {}) as Record<string, unknown>;
   const uris = Array.isArray(body.redirect_uris) ? body.redirect_uris : [];
   if (uris.length === 0 || uris.length > 5 || !uris.every((uri): uri is string => typeof uri === 'string' && redirectAllowed(uri, config.extraRedirects))) {
+    // What was asked for, so a new assistant's return address can be recognised. Nothing secret is in a registration.
+    console.warn(`[taskflow] sign-in registration refused: ${JSON.stringify({ redirect_uris: uris.slice(0, 5).map((uri) => String(uri).slice(0, 200)), agent: (req.get('user-agent') ?? '').slice(0, 120) })}`);
     return oauthError(res, 400, 'invalid_redirect_uri', 'redirect_uris must be one to five addresses of an assistant this Taskflow knows');
   }
   const name = (text(body.client_name, 80) ?? 'An app').replace(/[^\p{L}\p{N} ._()-]/gu, '').trim() || 'An app';

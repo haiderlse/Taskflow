@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { LoadError } from '../LoadError';
 import { useToast } from '../Toast';
 import { PRIMARY, QUIET, SECONDARY, SMALL_FIELD } from '../ui';
-import { useApiKeys, useCreateApiKey, useRevokeApiKey } from '../../api/access';
+import { useApiKeys, useCreateApiKey, useOpenSignIn, useRevokeApiKey, useSignInWindow } from '../../api/access';
 import { useReportError } from '../../api/errors';
 import { formatStamp } from '../../lib/recordText';
 import { SCOPES, widestScope, type ApiKey, type CreatedApiKey, type Scope } from '../../shared/exec/accessSchemas';
@@ -75,6 +75,33 @@ function KeyRow({ apiKey, timeZone }: { apiKey: ApiKey; timeZone: string }) {
   );
 }
 
+/**
+ * A hosted assistant (claude.ai, ChatGPT) signs in instead of taking a key. Its
+ * request can be approved only while this is open, so a link someone else
+ * sends cannot be approved by a stray click.
+ */
+function ConnectAssistant({ timeZone }: { timeZone: string }) {
+  const signIn = useSignInWindow();
+  const open = useOpenSignIn();
+  const report = useReportError();
+  const openUntil = signIn.data?.openUntil ?? null;
+  return (
+    <div role="group" aria-label="Connect an assistant" className="space-y-2 rounded-lg border border-line p-3 text-sm dark:border-ink-muted">
+      <p className="font-medium">Connect an assistant that signs in</p>
+      <p className="text-ink-muted">
+        For claude.ai or ChatGPT: open sign-in here, then add the connector in the assistant and approve it on the page it sends you to. It gets its own entry below, with the propose scope.
+      </p>
+      {openUntil ? (
+        <p role="status">Sign-in is open until {formatStamp(openUntil, timeZone)}. It shuts after one approval.</p>
+      ) : (
+        <button type="button" disabled={open.isPending} onClick={() => open.mutate(undefined, { onError: report('open sign-in') })} className={SECONDARY}>
+          Open sign-in for 10 minutes
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** Settings → API keys: hand a key to another app, see when each was last used, take one back. */
 export function ApiKeys({ timeZone }: { timeZone: string }) {
   const keys = useApiKeys();
@@ -121,6 +148,7 @@ export function ApiKeys({ timeZone }: { timeZone: string }) {
           {SCOPES.map((option) => <li key={option}>{SCOPE_NOTES[option]}</li>)}
         </ul>
       </form>
+      <ConnectAssistant timeZone={timeZone} />
       {created && <NewKey created={created} onDone={() => setCreated(null)} />}
       {keys.isError && <LoadError what="the API keys" error={keys.error} onRetry={() => void keys.refetch()} />}
       {keys.isSuccess && keys.data.length === 0 && <p className="text-sm text-ink-muted">No keys yet.</p>}

@@ -5,6 +5,7 @@ import { nowIso } from '../clock';
 import { isLoopback } from '../../config';
 import { widestScope, type Scope } from '../../../src/shared/exec/accessSchemas';
 import { findKey } from './keys';
+import { TOKEN_PREFIX, findAccessToken } from '../../oauth/store';
 import { createRateLimiter, type RateLimiter } from './rateLimit';
 
 export const OWNER = 'ali';
@@ -76,6 +77,15 @@ export function resolveCaller(req: Request, db: Database.Database, options: Auth
   const authorization = req.get('authorization');
   if (authorization !== undefined) {
     const match = /^Bearer\s+(\S+)$/i.exec(authorization.trim());
+    if (match && match[1].startsWith(TOKEN_PREFIX)) {
+      // A connected app's token is for the connector (/mcp). Here it is taken
+      // only from a call made on this machine (the connector's own call back
+      // into this process), never from one that came in under a public hostname.
+      const local = isLoopback(hostName(req.get('host'))) && fromLoopback(req.socket?.remoteAddress) && req.get('cf-connecting-ip') === undefined && req.get('x-forwarded-for') === undefined;
+      const app = local ? findAccessToken(db, match[1], now) : null;
+      if (!app) throw unauthorized('that token is not valid here; a connected app uses the connector at /mcp');
+      return { actor: app.actor, scope: widestScope(app.scopes), keyId: app.keyId };
+    }
     const key = match ? findKey(db, match[1], now) : null;
     if (!key) throw unauthorized(`that API key is not valid or has been revoked; ${NO_KEY}`);
     return { actor: key.actor, scope: widestScope(key.scopes), keyId: key.id };

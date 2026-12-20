@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ApiKey, ApiKeyCreate, CreatedApiKey, Proposal, ProposalStatus, ProposalView } from '../shared/exec/accessSchemas';
+import type { ApiKey, ApiKeyCreate, CreatedApiKey, Proposal, ProposalStatus, ProposalView, SignInWindow } from '../shared/exec/accessSchemas';
 import { api, ApiError } from './client';
-import { apiKeysKey, daysKey, projectsKey, proposalsKey, tasksKey, weeksKey } from './keys';
+import { apiKeysKey, signInKey, daysKey, projectsKey, proposalsKey, tasksKey, weeksKey } from './keys';
 
 /** Proposals waiting for Ali, and the API keys other apps call with. */
 
@@ -52,5 +52,16 @@ export function useRevokeApiKey() {
   return useMutation<ApiKey, ApiError, string>({
     mutationFn: (id) => api.delete<ApiKey>(`/keys/${id}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: apiKeysKey }),
+  });
+}
+
+/** Sign-in for a hosted assistant: shut unless Ali opened it in the last ten minutes. */
+export const useSignInWindow = () => useQuery<SignInWindow, ApiError>({ queryKey: signInKey, queryFn: () => api.get<SignInWindow>('/keys/sign-in'), refetchOnWindowFocus: true });
+
+export function useOpenSignIn() {
+  const queryClient = useQueryClient();
+  return useMutation<SignInWindow, ApiError, void>({
+    mutationFn: () => api.post<SignInWindow>('/keys/sign-in', {}),
+    onSuccess: (window) => queryClient.setQueryData(signInKey, window),
   });
 }

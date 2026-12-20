@@ -96,3 +96,7 @@ export const proposedSchema = z.object({ proposalId: uuid, summary: z.string(), 
 export type Proposed = z.infer<typeof proposedSchema>;
 
 export const proposalCountSchema = z.object({ pending: z.number().int().nonnegative() });
+
+/** Whether sign-in for a hosted assistant is open (Settings → API keys → Connect an assistant), and until when. */
+export const signInWindowSchema = z.object({ openUntil: timestamp.nullable() });
+export type SignInWindow = z.infer<typeof signInWindowSchema>;

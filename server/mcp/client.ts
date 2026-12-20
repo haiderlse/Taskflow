@@ -32,6 +32,8 @@ export function createApi(options: ApiOptions): Api {
         // The import's dry run may read without a key, from this machine; everything else carries one.
         headers: { ...(options.apiKey ? { authorization: `Bearer ${options.apiKey}` } : {}), ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
         body: body === undefined ? undefined : JSON.stringify(body),
+        // The API never redirects. Following one could carry the key somewhere it was not meant to go.
+        redirect: 'error',
       });
     } catch {
       return { kind: 'error', status: 0, code: 'NETWORK', message: `Taskflow is not reachable at ${options.baseUrl}` };

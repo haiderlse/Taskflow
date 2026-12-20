@@ -105,14 +105,16 @@ Do not change the application that protects `taskflow.theclarus.org`.
 
 ### 3. Optional: limit the path
 
-Only `/api/exec/*` is meant to be public. The old workspace's routes
+Only `/api/exec/*` and `/mcp` are meant to be public. The old workspace's routes
 (`/api/users`, `/api/projects`, `/api/tasks`) share the port and have no login
 of their own; the API already answers 404 for them under any public hostname.
 A WAF custom rule is a second lock on the same door:
 
 Security → WAF → Custom rules → Create rule:
 
-- Expression: `(http.host eq "api.taskflow.theclarus.org" and not starts_with(http.request.uri.path, "/api/exec/"))`
+- Expression: `(http.host eq "api.taskflow.theclarus.org" and not starts_with(http.request.uri.path, "/api/exec/") and http.request.uri.path ne "/mcp")`
+
+`/mcp` is the connector for AIs on other machines (`server/mcp/README.md`). It always needs a key.
 - Action: Block
 
 ## Check it
@@ -138,7 +140,14 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $KEY" \
 # 5. Outside /api/exec: 404 from the API, or 403 if you added the WAF rule.
 curl -s -o /dev/null -w '%{http_code}\n' https://api.taskflow.theclarus.org/api/users
 
-# 6. The web app still asks you to sign in.
+# 6. The connector with no key: 401. With the real key: 200.
+curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' https://api.taskflow.theclarus.org/mcp
+curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' -H "Authorization: Bearer $KEY" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' https://api.taskflow.theclarus.org/mcp
+
+# 7. The web app still asks you to sign in.
 curl -s -o /dev/null -w '%{http_code}\n' https://taskflow.theclarus.org/
 ```
 

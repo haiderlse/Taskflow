@@ -11,6 +11,10 @@ import { createExecRouter } from './exec/router';
 import { backupDir, backupSameDiskAllowed, execDbPath, isLoopback, ownerEmail } from './config';
 import { hostName } from './exec/auth/caller';
 import type { ExecRouterOptions } from './exec/router';
+import { mcpHttpRouter } from './mcp/http';
+import type { RateLimiter } from './exec/auth/rateLimit';
+
+export type AppOptions = ExecRouterOptions & { mcpLimiter?: RateLimiter; mcpFailureLimiter?: RateLimiter };
 
 // Never a stack trace, never a file path, never a driver-internal message —
 // only a short, safe description of what was wrong with the request.
@@ -37,7 +41,7 @@ const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
 
 const underTestRunner = () => Boolean(process.env.VITEST || process.env.NODE_ENV === 'test');
 
-export function createApp(injected?: Database.Database, execInjected?: Database.Database, execOptions?: ExecRouterOptions) {
+export function createApp(injected?: Database.Database, execInjected?: Database.Database, execOptions?: AppOptions) {
   let db = injected;
   if (!db) {
     // A future test that forgets to inject a database must fail loudly
@@ -69,6 +73,8 @@ export function createApp(injected?: Database.Database, execInjected?: Database.
   // handles every /api/exec/* body; legacy routes still get the parser below.
   // Under the test runner the owner address comes from the test, never from the machine's environment.
   app.use('/api/exec', createExecRouter(execDb, execOptions ?? { ownerEmail: underTestRunner() ? undefined : ownerEmail(process.env) }));
+  // The connector for AIs that are not on this machine. Always needs a key; see server/mcp/http.ts.
+  app.use('/mcp', mcpHttpRouter(execDb, { clock: execOptions?.clock, limiter: execOptions?.mcpLimiter, failureLimiter: execOptions?.mcpFailureLimiter }));
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
   // The old workspace's routes have no login of their own. They answer only a
   // request addressed to this machine (the web app's proxy), never one that

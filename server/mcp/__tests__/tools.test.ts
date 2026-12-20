@@ -390,4 +390,16 @@ describe('the connector settings', () => {
     const odd = createApi({ baseUrl: 'http://x', apiKey: 'tf_secret', fetch: () => Promise.resolve(new Response('<html>', { status: 502, headers: { 'content-type': 'application/json' } })) });
     expect(await odd('GET', '/portfolio')).toMatchObject({ kind: 'error', status: 502, code: 'INTERNAL' });
   });
+
+  it('never lets an id of dots name a different route', async () => {
+    const made = await call('create_task', { title: 'Stays in the inbox' });
+    const taskId = idIn(made.text);
+    for (const dots of ['..', '.']) {
+      const res = await call('remove_task_dependency', { taskId, blockedBy: dots });
+      expect(res.isError).toBe(true);
+      expect((await call('get_project_brief', { projectId: dots })).isError).toBe(true);
+    }
+    expect((await call('get_task', { taskId })).isError).toBe(false);
+  });
+
 });

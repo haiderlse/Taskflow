@@ -86,6 +86,38 @@ Restart Hermes and its tool list should show the nineteen tools below, prefixed
 with the server name. If your Hermes version names the section differently,
 the three values are what matter.
 
+## From another machine or a hosted assistant: `POST /mcp`
+
+An AI that cannot start a process on this machine (a hosted assistant, a phone,
+another computer) reaches the same tools over HTTP, at `/mcp` on the API's
+address. On this machine that is `http://127.0.0.1:4100/mcp`; from outside it
+is `https://<the API's public hostname>/mcp` once that hostname exists
+(`docs/public-api-hostname.md`; the web app's own hostname sits behind the
+Cloudflare Access login and will not work).
+
+- **A key is always required**, as `Authorization: Bearer tf_…`. Unlike the API,
+  this address never treats a keyless request from this machine as Ali.
+- **One key per AI.** Whatever it does is recorded under that key's name, held to
+  its scope, and stops the moment the key is revoked in Settings → API keys.
+- **No session and no stream.** Each request is answered on its own, in JSON;
+  `GET` and `DELETE` answer 405. Up to 300 requests a minute per key here, and
+  each tool call also counts against the API's own 300 a minute for that key (one
+  tool call is usually one API call, `create_task` with dependencies is several).
+- **If a firewall rule limits the API hostname to `/api/exec/`** (the optional step
+  in `docs/public-api-hostname.md`), it must also let `/mcp` through, or every
+  client gets Cloudflare's block page.
+- **No OAuth sign-in.** A client must be able to send a header: Claude Code and
+  Cursor can, as can API-level MCP connectors that take a bearer token. A connector that
+  only offers "sign in" cannot use this address yet.
+
+Claude Code, on any machine:
+
+```
+claude mcp add taskflow --scope user --transport http \
+  https://<the API's public hostname>/mcp \
+  --header "Authorization: Bearer tf_your_key_here"
+```
+
 ## 4. The tools
 
 | Tool | Does | Waits for Ali? |

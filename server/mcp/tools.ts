@@ -22,7 +22,8 @@ const PROPOSALS =
   'With a propose-scope key, changes that are Ali\'s to decide are not made: the tool answers "Waiting for Ali\'s approval" and nothing changes until he approves in Taskflow. Do not retry or work around it.';
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'a date is YYYY-MM-DD');
-const id = z.string().min(1);
+/** Not `.` or `..`: in a path those name another route, and no encoding takes that meaning away. */
+const id = z.string().min(1).refine((value) => !/^\.+$/.test(value), 'not an id');
 const reason = z.string().max(2000).optional().describe('Why you are making this change, in a sentence. It is recorded in the history and shown to Ali.');
 
 const show = (data: unknown): string => (typeof data === 'string' ? data : JSON.stringify(data, null, 2));
@@ -45,7 +46,11 @@ const query = (params: Record<string, string | undefined>): string => {
 };
 
 /** An id as one piece of a path: whatever a model sends, it cannot name a different route. */
-const segment = (value: unknown): string => encodeURIComponent(String(value));
+const segment = (value: unknown): string => {
+  const text = String(value);
+  if (/^\.*$/.test(text)) throw new Error('not an id');
+  return encodeURIComponent(text);
+};
 
 /** The fields of `args` that were sent, under the names the API uses. */
 const pick = (args: Record<string, unknown>, names: string[]): Record<string, unknown> =>

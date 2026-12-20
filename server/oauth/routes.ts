@@ -177,6 +177,11 @@ export function oauthRouter(db: Database.Database, config: OAuthConfig, options:
   const documents = metadata(config);
   const router = Router();
 
+  // One line per sign-in call (never its body or query): enough to see how far an assistant got.
+  router.use(['/oauth', '/.well-known'], (req, res, next) => {
+    res.on('finish', () => console.warn(`[taskflow] sign-in ${req.method} ${req.baseUrl}${req.path} ${res.statusCode} ${JSON.stringify((req.get('user-agent') ?? '').slice(0, 80))}`));
+    next();
+  });
   router.get(['/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-protected-resource'], (_req, res) => void res.json(documents.resource));
   router.get('/.well-known/oauth-authorization-server', (_req, res) => void res.json(documents.server));
   router.post('/oauth/register', registerLimit, express.json({ limit: '16kb' }), registerHandler(deps));

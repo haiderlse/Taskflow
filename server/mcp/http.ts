@@ -79,6 +79,12 @@ export function mcpHttpRouter(db: Database.Database, options: McpHttpOptions = {
   const failures = options.failureLimiter ?? createRateLimiter(Date.now, FAILURE_LIMIT);
   const router = Router();
 
+  // One line per call (never its body or credential): enough to see whether an assistant reached the connector.
+  router.use((req, res, next) => {
+    res.on('finish', () => console.warn(`[taskflow] mcp ${req.method} ${res.statusCode} ${req.get('authorization') ? 'with' : 'no'} credential ${JSON.stringify((req.get('user-agent') ?? '').slice(0, 80))}`));
+    next();
+  });
+
   const requireKey: RequestHandler = (req, res, next) => {
     const address = addressOf(req);
     const key = bearer(req);

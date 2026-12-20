@@ -14,7 +14,7 @@ In Taskflow open **Settings → API keys**, give the app a name (`hermes`,
 | Scope | What the agent can do |
 |---|---|
 | `read` | Read everything; change nothing |
-| `propose` (the one to use for an agent) | Read; capture into the inbox; create projects, milestones and tasks; add updates; chase. Closing or killing a task, moving a due date, changing a milestone's dates or status, changing a project's RAG, goal or status, deleting and undoing all become proposals that wait for Ali |
+| `propose` (the one to use for an agent) | Read; capture into the inbox; create projects, milestones and tasks; add updates; chase; change and link the items it created in the last 24 hours. Closing or killing a task, moving a due date, changing a milestone's dates, status or place, changing a project's RAG, goal or status, linking or unlinking a task it did not just create, deleting and undoing all become proposals that wait for Ali |
 | `write` | Everything Ali can do, except hand out keys and decide proposals |
 
 The key is shown once. One key per app: the name is how the app appears in the
@@ -82,7 +82,7 @@ mcp_servers:
       TASKFLOW_API_KEY: tf_your_key_here
 ```
 
-Restart Hermes and its tool list should show the fifteen tools below, prefixed
+Restart Hermes and its tool list should show the nineteen tools below, prefixed
 with the server name. If your Hermes version names the section differently,
 the three values are what matter.
 
@@ -94,17 +94,21 @@ the three values are what matter.
 | `get_project_brief` | One project in full: markdown, or JSON with ids | no |
 | `search` | Full-text search over projects, milestones, tasks and updates | no |
 | `list_tasks` | Tasks by project, milestone, status, overdue, owed to Ali | no |
+| `list_projects` | Every project with id, area, status, RAG and open tasks; filter by area, status or part of the name | no |
 | `get_timeline` | Dated milestones and due tasks between two dates | no |
 | `list_proposals` | What this key proposed and what Ali decided | no |
 | `capture` | Files an ask (a mail, a message, a meeting action) into the inbox with its source and link. The same source is never filed twice | no |
 | `get_task` | One task in full, with the sources it came from | no |
 | `add_task_update` | The latest news on any task, in one line; changes nothing else | no |
 | `create_project` | A new project | no |
-| `create_milestone` | A milestone at the end of a project | no |
-| `create_task` | A task, optionally into a project and milestone, with a due date or someone it is waiting on | no |
+| `create_milestone` | A milestone, at the end or at a `position` (1 is first). Its definition of done is its acceptance criteria | no |
+| `update_milestone` | Changes a milestone's title, definition of done, dates, status or position | yes for a milestone this key did not create in the last 24 hours |
+| `create_task` | A task, optionally into a project and milestone, with a due date, acceptance criteria, the tasks it waits on (`blockedBy`) or someone it is waiting on | no |
 | `add_update` | An update, decision, risk or meeting note in a project's log | no |
 | `chase` | Records that an owed task was chased and when to chase next | only if it also moves the due date |
-| `update_task` | Changes a task | yes when it closes or kills the task or ties it to a weekly outcome, a Must Ship or a day; and for any change (a due date included) to a task this key did not create in the last 24 hours |
+| `update_task` | Changes a task, its acceptance criteria included | yes when it closes or kills the task or ties it to a weekly outcome, a Must Ship or a day; and for any change (a due date included) to a task this key did not create in the last 24 hours |
+| `add_task_dependency` | Makes a task wait on another (`blockedBy`); a loop is refused | yes for a task this key did not create in the last 24 hours |
+| `remove_task_dependency` | Stops a task waiting on another | yes for a task this key did not create in the last 24 hours |
 
 When a change waits, the tool answers `Waiting for Ali's approval: <what>` and
 nothing has changed. Ali sees it under **Proposals** (a count appears in the
@@ -112,6 +116,27 @@ header), with the app's reason and a before → after preview, and approves or
 rejects it. An approved change is recorded as `ali (proposed by app:hermes)`.
 
 Give a `reason` on changes: it is stored with the change and shown to Ali.
+
+### Planning a project from a handoff
+
+A handoff such as "create milestones and tasks with acceptance criteria and
+dependencies, and record progress, decisions, blockers and test results" maps
+onto the tools like this:
+
+| The handoff says | Use |
+|---|---|
+| Search first to avoid duplicates; create or reuse the project under an area | `list_projects` (by `name` and `area`) and `search`, then `create_project` with `area` only if nothing matches |
+| Milestones, in order | `create_milestone` once per milestone, in order, or with `position`; `definitionOfDone` holds what makes it done |
+| Tasks with acceptance criteria | `create_task` with `projectId`, `milestoneId` and `acceptanceCriteria` (stored as the task's expected output, shown by `get_task`) |
+| Dependencies | `blockedBy` on `create_task`, or `add_task_dependency` later. `get_task` shows "Blocked by" and "Blocks" |
+| Progress and completed tests | `add_update` (kind `update`), with `milestoneId` or `taskId` to tie it to one; `add_task_update` for one line of news on a task |
+| Decisions | `add_update` kind `decision` |
+| Blockers | `add_update` kind `risk`; and `add_task_dependency` when the blocker is another task |
+| Close a task or milestone | `update_task` / `update_milestone`: with a `propose` key this waits for Ali |
+
+Everything the key creates is its own for 24 hours, so it can file, link and
+reorder what it just made without asking. After that, and for anything of
+Ali's, the change waits for him.
 
 ## 5. Limits
 

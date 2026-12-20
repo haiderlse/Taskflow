@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { calendarDateSchema, contextSchema, fields, taskSchema } from './schemas';
+import { taskRefSchema } from './dependencySchemas';
 
 /** Where an ask came from. `other` is anything not listed; it still dedupes by its id. */
 export const SOURCE_KINDS = ['gmail', 'asana', 'calendar', 'meeting', 'whatsapp', 'chat', 'other'] as const;
@@ -80,5 +81,11 @@ export const taskNewsSchema = z.strictObject({
 });
 export type TaskNews = z.infer<typeof taskNewsSchema>;
 
-export const taskDetailSchema = z.object({ task: taskSchema, sources: z.array(sourceSchema) });
+export const taskDetailSchema = z.object({
+  task: taskSchema,
+  sources: z.array(sourceSchema),
+  /** The tasks this one waits on, and the tasks that wait on it. */
+  blockedBy: z.array(taskRefSchema).default([]),
+  blocks: z.array(taskRefSchema).default([]),
+});
 export type TaskDetail = z.infer<typeof taskDetailSchema>;

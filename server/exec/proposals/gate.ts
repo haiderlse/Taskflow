@@ -4,6 +4,7 @@ import type { Project, Task } from '../../../src/shared/exec/schemas';
 import type { Milestone, Update } from '../../../src/shared/exec/projectSchemas';
 import type { EntityType, Event } from '../../../src/shared/exec/eventSchemas';
 import type { ProposalChange } from '../../../src/shared/exec/accessSchemas';
+import { taskDependencyCreateSchema } from '../../../src/shared/exec/dependencySchemas';
 
 /**
  * What a key with the `propose` scope may do at once, and what waits for Ali.
@@ -13,8 +14,8 @@ import type { ProposalChange } from '../../../src/shared/exec/accessSchemas';
  * an item the same key created in the last 24 hours ("its own fresh items"),
  * which is how it files a new task and gives it a first due date.
  *
- * Waits for Ali on an item the key did not just create: any change at all,
- * named by its sensitive part (a due date, a milestone's dates or status, a
+ * Waits for Ali on an item the key did not just create: any change at all
+ * (making a task wait on another, or stop waiting, included), named by its sensitive part (a due date, a milestone's dates or status, a
  * project's RAG, goal or status).
  *
  * Waits for Ali always, the key's own items included: closing or killing a
@@ -91,7 +92,8 @@ type Rule = {
   method: string;
   pattern: RegExp;
   type: EntityType;
-  read: (body: unknown, subject: Subject) => Parsed;
+  /** `params` are the path's further ids, after the subject's own. */
+  read: (body: unknown, subject: Subject, params: string[], lookup: Lookup) => Parsed;
 };
 
 const always = (text: (subject: Subject, changes: ProposalChange[]) => string): Parsed['summary'] => (subject, changes) => text(subject, changes);
@@ -192,6 +194,31 @@ const RULES: Rule[] = [
     read: () => ({ changes: [], summary: always((s) => `Delete ${s.label}`) }),
   },
   {
+    method: 'POST',
+    pattern: /^\/tasks\/([^/]+)\/dependencies$/,
+    type: 'task',
+    read: (body, _subject, _params, lookup) => {
+      const { blockedBy } = taskDependencyCreateSchema.parse(body);
+      const blocker = lookup.task(blockedBy);
+      return {
+        changes: [{ field: 'blockedBy', before: null, after: blockedBy }],
+        summary: (s, _changes, own) => (own ? null : `Make ${s.label} wait on ${blocker ? `task ${quote(blocker.title)}` : 'another task'}`),
+      };
+    },
+  },
+  {
+    method: 'DELETE',
+    pattern: /^\/tasks\/([^/]+)\/dependencies\/([^/]+)$/,
+    type: 'task',
+    read: (_body, _subject, params, lookup) => {
+      const blocker = lookup.task(params[0] ?? '');
+      return {
+        changes: [{ field: 'blockedBy', before: params[0] ?? null, after: null }],
+        summary: (s, _changes, own) => (own ? null : `Stop ${s.label} waiting on ${blocker ? `task ${quote(blocker.title)}` : 'another task'}`),
+      };
+    },
+  },
+  {
     method: 'PATCH',
     pattern: /^\/milestones\/([^/]+)$/,
     type: 'milestone',
@@ -262,11 +289,11 @@ const UNDO = /^\/events\/([^/]+)\/undo$/;
 
 const clean = (path: string): string => (path.length > 1 ? path.replace(/\/+$/, '') : path);
 
-function findRule(request: GateRequest): { rule: Rule; id: string } | null {
+function findRule(request: GateRequest): { rule: Rule; id: string; params: string[] } | null {
   const path = clean(request.path);
   for (const rule of RULES) {
     const match = rule.method === request.method ? rule.pattern.exec(path) : null;
-    if (match) return { rule, id: match[1] };
+    if (match) return { rule, id: match[1], params: match.slice(2) };
   }
   return null;
 }
@@ -303,7 +330,7 @@ export function judge(request: GateRequest, lookup: Lookup): Verdict {
   }
   const subject = subjectOf(found.rule.type, found.id, lookup);
   if (!subject) return { kind: 'missing', what: found.rule.type };
-  const parsed = found.rule.read(request.body, subject);
+  const parsed = found.rule.read(request.body, subject, found.params, lookup);
   const summary = parsed.summary(subject, parsed.changes, lookup.ownFresh(subject.type, subject.id));
   return summary === null ? DIRECT : propose(summary);
 }
@@ -316,7 +343,7 @@ export function preview(request: GateRequest, lookup: Lookup): Preview {
     const found = findRule(request);
     const subject = found ? subjectOf(found.rule.type, found.id, lookup) : null;
     if (!found || !subject) return { target: null, changes: [] };
-    return { target: subject.label, changes: found.rule.read(request.body, subject).changes };
+    return { target: subject.label, changes: found.rule.read(request.body, subject, found.params, lookup).changes };
   } catch {
     return { target: null, changes: [] };
   }

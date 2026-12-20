@@ -30,7 +30,8 @@ const source = (id: string, kind: string, externalId: string) =>
 describe('003_capture_sources', () => {
   it('takes a version-2 database to version 3 and keeps every task', () => {
     expect(currentVersion(db)).toBe(2);
-    expect(migrate(db, MIGRATIONS_DIR).map((m) => m.version)).toEqual([3]);
+    copyFileSync(join(MIGRATIONS_DIR, '003_capture_sources.sql'), join(dir, '003_capture_sources.sql'));
+    expect(migrate(db, dir).map((m) => m.version)).toEqual([3]);
     expect(currentVersion(db)).toBe(3);
     expect(db.prepare('SELECT title, asked_by, last_update, last_update_at FROM tasks').all()).toEqual([{ title: 'Chase Searle', asked_by: null, last_update: '', last_update_at: null }]);
   });

@@ -5,6 +5,7 @@ import { ApiError } from '../http';
 import { writeContext, type Stamp, type Write } from '../actor';
 import { recordEvent } from '../events/store';
 import { applyTaskChange, getTask } from '../tasks/store';
+import { listBlocked, listBlockers } from '../tasks/dependencies';
 import type { Task } from '../../../src/shared/exec/schemas';
 import type { Capture, CaptureResult, Source, SourceInput, TaskDetail, TaskNews } from '../../../src/shared/exec/captureSchemas';
 
@@ -29,7 +30,7 @@ function insertSource(db: Database.Database, taskId: string, input: SourceInput,
 
 export function getTaskDetail(db: Database.Database, id: string): TaskDetail | null {
   const task = getTask(db, id);
-  return task ? { task, sources: listSources(db, id) } : null;
+  return task ? { task, sources: listSources(db, id), blockedBy: listBlockers(db, id), blocks: listBlocked(db, id) } : null;
 }
 
 const target = (task: Task) => ({ entityType: 'task' as const, entityId: task.id, projectId: task.projectId });
@@ -104,7 +105,7 @@ export function addTaskNews(db: Database.Database, taskId: string, input: TaskNe
         }
       }
       const task = setLastUpdate(db, current, input.text, ctx);
-      return { task, sources: listSources(db, taskId) };
+      return { task, sources: listSources(db, taskId), blockedBy: listBlockers(db, taskId), blocks: listBlocked(db, taskId) };
     })
     .immediate();
 }

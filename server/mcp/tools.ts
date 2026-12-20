@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { AREAS, TASK_STATUSES, type Project, type Settings, type Task } from '../../src/shared/exec/schemas';
-import { MILESTONE_STATUSES } from '../../src/shared/exec/projectSchemas';
+import { AREAS, PROJECT_STATUSES, TASK_STATUSES, type Project, type ProjectSummary, type Settings, type Task } from '../../src/shared/exec/schemas';
+import { MILESTONE_STATUSES, type Milestone } from '../../src/shared/exec/projectSchemas';
+import type { TaskDependencies, TaskRef } from '../../src/shared/exec/dependencySchemas';
 import { PROPOSAL_STATUSES } from '../../src/shared/exec/accessSchemas';
 import { SOURCE_KINDS, type CaptureResult, type Source, type TaskDetail } from '../../src/shared/exec/captureSchemas';
 import { localClock } from '../../src/shared/exec/time';
@@ -68,6 +69,22 @@ const source = z
   })
   .describe('Where the ask came from');
 
+const refLine = (ref: TaskRef): string => `${ref.title} (id ${ref.id}, ${ref.status})`;
+
+function dependencies(data: unknown): string {
+  const { taskId, blockedBy, blocks } = data as TaskDependencies;
+  const waits = blockedBy.length > 0 ? `Task ${taskId} is blocked by: ${blockedBy.map(refLine).join('; ')}.` : `Task ${taskId} waits on nothing.`;
+  return blocks.length > 0 ? `${waits} It blocks: ${blocks.map(refLine).join('; ')}.` : waits;
+}
+
+const acceptanceCriteria = z
+  .string()
+  .max(2000)
+  .describe("What done looks like for this task, checkable by someone else (\"API answers 404 for an unknown SKU; test passes in CI\"). Stored as the task's expected output");
+
+const milestoneLine = (milestone: Milestone): string =>
+  `${milestone.sortOrder}. ${milestone.title} (id ${milestone.id}, ${milestone.status}${milestone.dueDate ? `, due ${milestone.dueDate}` : ''})`;
+
 function captured(data: unknown): string {
   const { task, duplicate, sources } = data as CaptureResult;
   if (task === null) return `Not filed: this source was captured before (${sources.map((item) => `${item.kind}:${item.externalId}`).join(', ')}) and Ali deleted the task. Do not capture it again under another id.`;
@@ -76,13 +93,16 @@ function captured(data: unknown): string {
 }
 
 function detail(data: unknown): string {
-  const { task, sources } = data as TaskDetail;
+  const { task, sources, blockedBy, blocks } = data as TaskDetail;
   const lines = [
     `${task.title} (id ${task.id})`,
     `Status: ${task.status}${task.dueDate ? ` · due ${task.dueDate}` : ''}${task.askedBy ? ` · asked by ${task.askedBy}` : ''}${task.ownerName ? ` · with ${task.ownerName}` : ''}${task.followUpDate ? ` · chase on ${task.followUpDate}` : ''}`,
     ...(task.lastUpdate ? [`Latest update (${task.lastUpdateAt?.slice(0, 10) ?? ''}): ${task.lastUpdate}`] : []),
     ...(task.projectId ? [`Project id: ${task.projectId}`] : []),
     ...(task.notes ? [`Notes: ${task.notes}`] : []),
+    ...(task.expectedOutput ? [`Acceptance criteria: ${task.expectedOutput}`] : []),
+    ...(blockedBy && blockedBy.length > 0 ? [`Blocked by: ${blockedBy.map(refLine).join('; ')}`] : []),
+    ...(blocks && blocks.length > 0 ? [`Blocks: ${blocks.map(refLine).join('; ')}`] : []),
     sources.length > 0 ? `Sources:\n${sources.map((item) => `- ${sourceLine(item)}`).join('\n')}` : 'Sources: none',
   ];
   return lines.join('\n');
@@ -163,6 +183,28 @@ export const TOOLS: Tool[] = [
     },
   },
   {
+    name: 'list_projects',
+    description:
+      'Every project with its id, area, status, RAG and open-task count, archived ones included. Filter by area, status, or part of the name. Use it before create_project, so the same project is not made twice: reuse one whose name matches.',
+    input: {
+      area: z.enum(AREAS).optional(),
+      status: z.enum(PROJECT_STATUSES).optional(),
+      name: z.string().min(1).max(120).optional().describe('Part of the name, any case'),
+    },
+    run: async (args, api) =>
+      answer(await api('GET', '/projects'), (data) => {
+        const name = typeof args.name === 'string' ? args.name.toLowerCase() : undefined;
+        const found = (data as ProjectSummary[]).filter(
+          (project) =>
+            (args.area === undefined || project.area === args.area) &&
+            (args.status === undefined || project.status === args.status) &&
+            (name === undefined || project.name.toLowerCase().includes(name))
+        );
+        if (found.length === 0) return 'No project matches.';
+        return found.map((project) => `${project.name} (id ${project.id}, ${project.area}, ${project.status}, RAG ${project.rag}, ${project.openTasks} open tasks)`).join('\n');
+      }),
+  },
+  {
     name: 'create_project',
     description: 'Create a project. Done at once. Give it a goal (what finished means) and a next move when you know them.',
     input: {
@@ -182,25 +224,65 @@ export const TOOLS: Tool[] = [
   },
   {
     name: 'create_milestone',
-    description: 'Add a milestone (a dated stage of a project, with a definition of done) at the end of a project. Done at once.',
+    description:
+      'Add a milestone (a dated stage of a project, with a definition of done: its acceptance criteria) to a project. Done at once. It goes at the end unless `position` says where (1 is first), so create milestones in order or give each its position.',
     input: {
       projectId: id,
       title: z.string().min(1).max(200),
-      definitionOfDone: z.string().max(4000).optional(),
+      definitionOfDone: z.string().max(4000).optional().describe('What must be true for the milestone to count as done'),
       startDate: date.optional(),
       dueDate: date.optional(),
       status: z.enum(MILESTONE_STATUSES).optional(),
+      position: z.number().int().min(1).optional().describe('Where it goes among the project\'s milestones; 1 is first'),
       reason,
     },
     run: async (args, api) => {
       const created = await api('POST', `/projects/${segment(args.projectId)}/milestones`, pick(args, ['title', 'definitionOfDone', 'startDate', 'dueDate', 'status', 'reason']));
-      return answer(created, (data) => `Created milestone “${(data as { title: string }).title}” (id ${(data as { id: string }).id}).`);
+      if (created.kind !== 'ok' || args.position === undefined) {
+        return answer(created, (data) => `Created milestone “${(data as Milestone).title}” (id ${(data as Milestone).id}).`);
+      }
+      const milestone = created.data as Milestone;
+      const moved = await api('POST', `/milestones/${milestone.id}/reorder`, { position: args.position });
+      if (moved.kind !== 'ok') {
+        return { ...answer(moved), text: `Created milestone “${milestone.title}” (id ${milestone.id}) at the end, but could not move it: ${answer(moved).text}` };
+      }
+      return { text: `Created milestone “${milestone.title}” (id ${milestone.id}). The project's milestones now:\n${(moved.data as Milestone[]).map(milestoneLine).join('\n')}` };
+    },
+  },
+  {
+    name: 'update_milestone',
+    description: `Change a milestone: title, definition of done, dates, status, or its position in the project (1 is first). ${PROPOSALS} For a milestone: any change to one this key did not create in the last 24 hours.`,
+    input: {
+      milestoneId: id.describe('From get_project_brief (json) or search'),
+      title: z.string().min(1).max(200).optional(),
+      definitionOfDone: z.string().max(4000).optional(),
+      startDate: date.nullable().optional().describe('null clears it'),
+      dueDate: date.nullable().optional().describe('null clears it'),
+      status: z.enum(MILESTONE_STATUSES).optional(),
+      position: z.number().int().min(1).optional(),
+      reason,
+    },
+    run: async (args, api) => {
+      const patch = pick(args, ['title', 'definitionOfDone', 'startDate', 'dueDate', 'status']);
+      if (Object.keys(patch).length === 0 && args.position === undefined) return { text: 'Nothing to change: send at least one field besides milestoneId.', isError: true };
+      const said: string[] = [];
+      if (Object.keys(patch).length > 0) {
+        const changed = await api('PATCH', `/milestones/${segment(args.milestoneId)}`, { ...patch, ...pick(args, ['reason']) });
+        if (changed.kind === 'error') return answer(changed);
+        said.push(answer(changed, (data) => `Updated milestone ${milestoneLine(data as Milestone)}.`).text);
+      }
+      if (args.position !== undefined) {
+        const moved = await api('POST', `/milestones/${segment(args.milestoneId)}/reorder`, { position: args.position, ...pick(args, ['reason']) });
+        if (moved.kind === 'error') return { text: [...said, answer(moved).text].join('\n'), isError: true };
+        said.push(answer(moved, (data) => `The project's milestones now:\n${(data as Milestone[]).map(milestoneLine).join('\n')}`).text);
+      }
+      return { text: said.join('\n') };
     },
   },
   {
     name: 'create_task',
     description:
-      'Create a task, optionally straight into a project and milestone with a due date. Done at once. Use `waitingOn` (a person\'s name) for something another person owes Ali. Without a project the task lands in Ali\'s inbox for him to sort.',
+      'Create a task, optionally straight into a project and milestone with a due date, acceptance criteria and the tasks it waits on. Done at once. Use `waitingOn` (a person\'s name) for something another person owes Ali. Without a project the task lands in Ali\'s inbox for him to sort. Search first so the same task is not made twice.',
     input: {
       title: z.string().min(1).max(200),
       projectId: id.optional(),
@@ -209,6 +291,8 @@ export const TOOLS: Tool[] = [
       waitingOn: z.string().min(1).max(120).optional(),
       followUpDate: date.optional().describe('When to chase, for a task with waitingOn'),
       notes: z.string().max(4000).optional(),
+      acceptanceCriteria: acceptanceCriteria.optional(),
+      blockedBy: z.array(id).max(50).optional().describe('Ids of tasks that must be done before this one can really start'),
       reason,
     },
     run: async (args, api) => {
@@ -223,19 +307,32 @@ export const TOOLS: Tool[] = [
       const task = captured.data as Task;
       const filing = {
         ...pick(args, ['projectId', 'milestoneId', 'dueDate', 'followUpDate']),
+        ...(args.acceptanceCriteria !== undefined ? { expectedOutput: args.acceptanceCriteria } : {}),
         ...(args.waitingOn !== undefined ? { status: 'waiting', ownerName: args.waitingOn } : args.projectId !== undefined ? { status: 'later' } : {}),
       };
-      if (Object.keys(filing).length === 0) return { text: `Captured “${task.title}” into the inbox (id ${task.id}).` };
-      const filed = await api('PATCH', `/tasks/${task.id}`, filing);
-      if (filed.kind === 'error') {
-        return { text: `The task was captured into the inbox (id ${task.id}) but could not be filed (${filed.code}): ${filed.message}. Fix it with update_task; do not create it again.`, isError: true };
+      let said = `Captured “${task.title}” into the inbox (id ${task.id}).`;
+      if (Object.keys(filing).length > 0) {
+        const filed = await api('PATCH', `/tasks/${task.id}`, filing);
+        if (filed.kind === 'error') {
+          return { text: `The task was captured into the inbox (id ${task.id}) but could not be filed (${filed.code}): ${filed.message}. Fix it with update_task; do not create it again.`, isError: true };
+        }
+        said = answer(filed, (data) => `Created task ${taskLine(data as Task)}.`).text;
       }
-      return answer(filed, (data) => `Created task ${taskLine(data as Task)}.`);
+      const failed: string[] = [];
+      for (const blocker of (args.blockedBy as string[] | undefined) ?? []) {
+        const linked = await api('POST', `/tasks/${task.id}/dependencies`, { blockedBy: blocker });
+        if (linked.kind !== 'ok') failed.push(`${blocker}: ${answer(linked).text}`);
+      }
+      if (failed.length > 0) {
+        return { text: `${said} It could not be made to wait on:\n${failed.join('\n')}\nFix these with add_task_dependency; do not create the task again.`, isError: true };
+      }
+      const count = ((args.blockedBy as string[] | undefined) ?? []).length;
+      return { text: count > 0 ? `${said} It waits on ${count} task${count === 1 ? '' : 's'}.` : said };
     },
   },
   {
     name: 'update_task',
-    description: `Change a task: title, notes, status, due date, project, milestone, owner. ${PROPOSALS} For a task: closing it (done) or killing it, always; and any change, a due date included, to a task this key did not create in the last 24 hours.`,
+    description: `Change a task: title, notes, acceptance criteria, status, due date, project, milestone, owner. ${PROPOSALS} For a task: closing it (done) or killing it, always; and any change, a due date included, to a task this key did not create in the last 24 hours.`,
     input: {
       taskId: id,
       title: z.string().min(1).max(200).optional(),
@@ -246,18 +343,35 @@ export const TOOLS: Tool[] = [
       milestoneId: id.nullable().optional(),
       ownerName: z.string().min(1).max(120).nullable().optional().describe('Required when status is delegated or waiting'),
       followUpDate: date.nullable().optional(),
+      acceptanceCriteria: acceptanceCriteria.nullable().optional(),
       reason,
     },
     run: async (args, api) => {
-      const patch = pick(args, ['title', 'notes', 'status', 'dueDate', 'projectId', 'milestoneId', 'ownerName', 'followUpDate']);
+      const patch = {
+        ...pick(args, ['title', 'notes', 'status', 'dueDate', 'projectId', 'milestoneId', 'ownerName', 'followUpDate']),
+        ...(args.acceptanceCriteria !== undefined ? { expectedOutput: args.acceptanceCriteria } : {}),
+      };
       if (Object.keys(patch).length === 0) return { text: 'Nothing to change: send at least one field besides taskId.', isError: true };
       return answer(await api('PATCH', `/tasks/${segment(args.taskId)}`, { ...patch, ...pick(args, ['reason']) }), (data) => `Updated task ${taskLine(data as Task)}.`);
     },
   },
   {
+    name: 'add_task_dependency',
+    description: `Make a task wait on another: \`taskId\` is blocked by \`blockedBy\` until that one is done. Refused when it would make a loop. Done at once on a task this key created in the last 24 hours. ${PROPOSALS}`,
+    input: { taskId: id.describe('The task that waits'), blockedBy: id.describe('The task it waits on'), reason },
+    run: async (args, api) => answer(await api('POST', `/tasks/${segment(args.taskId)}/dependencies`, pick(args, ['blockedBy', 'reason'])), dependencies),
+  },
+  {
+    name: 'remove_task_dependency',
+    description: `Stop a task waiting on another. Done at once on a task this key created in the last 24 hours. ${PROPOSALS}`,
+    input: { taskId: id, blockedBy: id, reason },
+    run: async (args, api) =>
+      answer(await api('DELETE', `/tasks/${segment(args.taskId)}/dependencies/${segment(args.blockedBy)}`, pick(args, ['reason'])), dependencies),
+  },
+  {
     name: 'add_update',
     description:
-      'Add a dated entry to a project\'s log: an update (what happened), a decision, a risk, or a meeting note. Done at once. This is how progress is recorded; write what changed and what it means, not a restatement of tasks.',
+      'Add a dated entry to a project\'s log: an update (what happened, including test results), a decision, a risk (a blocker, or what could become one), or a meeting note. Done at once. This is how progress is recorded; write what changed and what it means, not a restatement of tasks. Pass milestoneId or taskId to tie the entry to one.',
     input: {
       projectId: id,
       body: z.string().min(1).max(10000),

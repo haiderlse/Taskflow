@@ -68,15 +68,15 @@ async function eluvo() {
 const taskOf = async (id: string) => ((await request(app).get(`${API}/tasks`)).body.data as Task[]).find((task) => task.id === id) as Task;
 
 describe('the tool list', () => {
-  it('offers the fifteen tools, each saying what it is for', async () => {
+  it('offers the nineteen tools, each saying what it is for', async () => {
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name)).toEqual([
       'capture', 'get_task', 'add_task_update',
-      'get_portfolio', 'get_project_brief', 'search', 'list_tasks', 'create_project', 'create_milestone',
-      'create_task', 'update_task', 'add_update', 'chase', 'get_timeline', 'list_proposals',
+      'get_portfolio', 'get_project_brief', 'search', 'list_tasks', 'list_projects', 'create_project', 'create_milestone', 'update_milestone',
+      'create_task', 'update_task', 'add_task_dependency', 'remove_task_dependency', 'add_update', 'chase', 'get_timeline', 'list_proposals',
     ]);
     for (const tool of tools) expect([tool.name, (tool.description ?? '').length > 60]).toEqual([tool.name, true]);
-    for (const name of ['update_task', 'chase']) expect(TOOLS.find((tool) => tool.name === name)?.description).toContain("Waiting for Ali's approval");
+    for (const name of ['update_task', 'chase', 'update_milestone', 'add_task_dependency', 'remove_task_dependency']) expect(TOOLS.find((tool) => tool.name === name)?.description).toContain("Waiting for Ali's approval");
     expect(tools.find((tool) => tool.name === 'update_task')?.inputSchema.required).toEqual(['taskId']);
   });
 });
@@ -190,6 +190,77 @@ describe('writing at once', () => {
   });
 });
 
+describe('planning a project from a handoff', () => {
+  it('list_projects finds an existing project by area, status and part of its name', async () => {
+    const { projectId } = await eluvo();
+    await call('create_project', { name: 'Healify MCP', area: 'business' });
+    expect((await call('list_projects', { name: 'eluv' })).text).toBe(`Eluvo (id ${projectId}, partner, active, RAG amber, 1 open tasks)`);
+    expect((await call('list_projects', { area: 'business' })).text).toMatch(/^Healify MCP \(id [0-9a-f-]{36}, business, active, RAG none, 0 open tasks\)$/);
+    expect((await call('list_projects', { area: 'job' })).text).toBe('No project matches.');
+  });
+
+  it('builds milestones in order, tasks with acceptance criteria, and the order tasks must go in', async () => {
+    const projectId = idIn((await call('create_project', { name: 'Healify MCP', area: 'business' })).text);
+    const m2 = idIn((await call('create_milestone', { projectId, title: 'M2: Commerce API' })).text);
+    const m1 = await call('create_milestone', { projectId, title: 'M1: Repository audit', definitionOfDone: 'Backlog in Taskflow', position: 1 });
+    expect(m1.text).toContain('The project\'s milestones now:\n1. M1: Repository audit');
+    expect(m1.text).toContain(`2. M2: Commerce API (id ${m2}, planned)`);
+    const m1Id = idIn(m1.text);
+
+    const audit = idIn((await call('create_task', { title: 'Audit the repositories', projectId, milestoneId: m1Id, acceptanceCriteria: 'Every repo listed with what to reuse' })).text);
+    const api = await call('create_task', { title: 'Build the commerce API', projectId, milestoneId: m2, acceptanceCriteria: 'Tests pass for prohibited SKUs', blockedBy: [audit] });
+    expect(api.isError).toBe(false);
+    expect(api.text).toContain('It waits on 1 task.');
+    const apiId = idIn(api.text);
+    expect(await taskOf(apiId)).toMatchObject({ expectedOutput: 'Tests pass for prohibited SKUs', milestoneId: m2 });
+
+    const detail = (await call('get_task', { taskId: apiId })).text;
+    expect(detail).toContain('Acceptance criteria: Tests pass for prohibited SKUs');
+    expect(detail).toContain(`Blocked by: Audit the repositories (id ${audit}, later)`);
+    expect((await call('get_task', { taskId: audit })).text).toContain(`Blocks: Build the commerce API (id ${apiId}, later)`);
+
+    // A loop is refused and says why.
+    const loop = await call('add_task_dependency', { taskId: audit, blockedBy: apiId });
+    expect(loop.isError).toBe(true);
+    expect(loop.text).toContain('loop');
+
+    expect((await call('remove_task_dependency', { taskId: apiId, blockedBy: audit })).text).toBe(`Task ${apiId} waits on nothing.`);
+    expect((await call('add_task_dependency', { taskId: apiId, blockedBy: audit, reason: 'audit first' })).text).toBe(
+      `Task ${apiId} is blocked by: Audit the repositories (id ${audit}, later).`
+    );
+    expect((await call('update_task', { taskId: apiId, acceptanceCriteria: 'CI green' })).isError).toBe(false);
+    expect((await taskOf(apiId)).expectedOutput).toBe('CI green');
+
+    const moved = await call('update_milestone', { milestoneId: m2, dueDate: '2027-01-15', definitionOfDone: 'Synthetic catalog served', position: 1 });
+    expect(moved.isError).toBe(false);
+    expect(moved.text).toContain('Updated milestone 2. M2: Commerce API');
+    expect(moved.text).toContain('1. M2: Commerce API');
+    expect((await call('update_milestone', { milestoneId: m2 })).isError).toBe(true);
+  });
+
+  it('create_task reports a dependency it could not make, without hiding the task it made', async () => {
+    const res = await call('create_task', { title: 'Orphan', blockedBy: ['00000000-0000-4000-8000-000000000000'] });
+    expect(res.isError).toBe(true);
+    expect(res.text).toContain('Captured “Orphan” into the inbox');
+    expect(res.text).toContain('do not create the task again');
+  });
+
+  it("proposes changes to Ali's own milestones and tasks instead of making them", async () => {
+    const { milestoneId, taskId } = await eluvo();
+    const other = idIn((await call('create_task', { title: 'Print the brochure' })).text);
+    const dated = await call('update_milestone', { milestoneId, dueDate: '2027-01-10', reason: 'Kiran is away' });
+    expect(dated.text).toContain("Waiting for Ali's approval: Move the due date of milestone “Coach sign-off” from 2026-12-18 to 2027-01-10");
+    const moved = await call('update_milestone', { milestoneId, position: 2 });
+    expect(moved.text).toContain("Waiting for Ali's approval");
+    const link = await call('add_task_dependency', { taskId, blockedBy: other });
+    expect(link.text).toContain("Waiting for Ali's approval: Make task “Sign off the wording” wait on task “Print the brochure”");
+    expect((await request(app).get(`${API}/tasks/${taskId}/dependencies`)).body.data.blockedBy).toEqual([]);
+    const criteria = await call('update_task', { taskId, acceptanceCriteria: 'Signed PDF' });
+    expect(criteria.text).toContain("Waiting for Ali's approval");
+    expect((await taskOf(taskId)).expectedOutput).toBeNull();
+  });
+});
+
 describe('capturing', () => {
   const MAIL = { kind: 'gmail', externalId: 'thread-19b2', url: 'https://mail.google.com/mail/u/0/#all/thread-19b2', title: 'Re: Q1 rebate', fromName: 'Sara Khan', receivedAt: '2026-12-12T09:12:00+05:00' };
   const ASK = { title: 'Confirm the Q1 rebate slab', notes: 'The slab only', askedBy: 'Sara Khan', dueDate: '2026-12-21', source: MAIL };
@@ -286,7 +357,7 @@ describe('the server as an agent starts it', () => {
     const key = await newKey('claude-code', ['read']);
     const mcp = new Client({ name: 'test', version: '1' });
     await mcp.connect(start({ TASKFLOW_API_KEY: key, TASKFLOW_API_URL: baseUrl }));
-    expect((await mcp.listTools()).tools).toHaveLength(15);
+    expect((await mcp.listTools()).tools).toHaveLength(19);
     expect(mcp.getInstructions()).toContain('get_portfolio first');
     const portfolio = await call('get_portfolio', {}, mcp);
     expect(portfolio.isError).toBe(false);

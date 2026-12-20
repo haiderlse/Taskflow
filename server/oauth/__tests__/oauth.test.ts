@@ -517,18 +517,37 @@ describe('the token endpoint', () => {
     expect((await keys())[0].revokedAt).not.toBeNull();
   });
 
-  it('takes a refresh repeated within seconds as a retry: a lost answer, or two at once', async () => {
+  it('answers one retry of a refresh within seconds, for an answer lost on the way, and keeps a single line of tokens', async () => {
     const id = await clientId();
     const { tokens } = await signIn(id);
     const body = { grant_type: 'refresh_token', client_id: id, refresh_token: tokens.refresh_token };
-    const [a, b] = await Promise.all([token(body), token(body)]);
+    const lost = (await token(body)).body as Tokens;
     advance(5000);
-    const c = await token(body);
-    for (const res of [a, b, c]) {
-      expect(res.status).toBe(200);
-      expect((await mcp((res.body as Tokens).access_token)).status).toBe(200);
-    }
+    const retried = await token(body);
+    expect(retried.status).toBe(200);
+    expect((await mcp((retried.body as Tokens).access_token)).status).toBe(200);
+    // The pair from the first answer is out of use: two parties cannot both carry on from one token.
+    expect((await mcp(lost.access_token)).status).toBe(401);
     expect((await keys())[0].revokedAt).toBeNull();
+    expect((await token({ ...body, refresh_token: (retried.body as Tokens).refresh_token })).status).toBe(200);
+  });
+
+  it('ends the app’s access when the pair put out of use by a retry comes back, or the token is offered a third time', async () => {
+    const id = await clientId();
+    const first = await signIn(id);
+    const body = { grant_type: 'refresh_token', client_id: id, refresh_token: first.tokens.refresh_token };
+    const other = (await token(body)).body as Tokens;
+    const kept = (await token(body)).body as Tokens;
+    expect((await token({ ...body, refresh_token: other.refresh_token })).body.error).toBe('invalid_grant');
+    expect((await mcp(kept.access_token)).status).toBe(401);
+    expect((await keys())[0].revokedAt).not.toBeNull();
+
+    const second = await signIn(id);
+    const again = { grant_type: 'refresh_token', client_id: id, refresh_token: second.tokens.refresh_token };
+    await token(again);
+    const live = (await token(again)).body as Tokens;
+    expect((await token(again)).body.error).toBe('invalid_grant');
+    expect((await mcp(live.access_token)).status).toBe(401);
   });
 
   it('takes the app’s name from Basic auth, and a refresh without one', async () => {

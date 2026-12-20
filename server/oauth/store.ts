@@ -135,14 +135,14 @@ export function denyRequest(db: Database.Database, id: string, now: string): Aut
 
 export type TokenPair = { accessToken: string; refreshToken: string; expiresIn: number };
 
-function issue(db: Database.Database, clientId: string, keyId: string, requestId: string, now: string): TokenPair {
+function issue(db: Database.Database, clientId: string, keyId: string, requestId: string, now: string, parentId: string | null = null): TokenPair {
   const accessToken = secret();
   const refreshToken = secret();
   // A refresh token past its life is refused whatever its row says, so the row has nothing left to tell.
   db.prepare('DELETE FROM oauth_tokens WHERE refresh_expires_at <= ?').run(now);
   db.prepare(
-    'INSERT INTO oauth_tokens (id, client_id, key_id, request_id, access_hash, access_expires_at, refresh_hash, refresh_expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-  ).run(randomUUID(), clientId, keyId, requestId, hash(accessToken), later(now, ACCESS_TTL_MS), hash(refreshToken), later(now, REFRESH_TTL_MS), now);
+    'INSERT INTO oauth_tokens (id, client_id, key_id, request_id, access_hash, access_expires_at, refresh_hash, refresh_expires_at, created_at, parent_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ).run(randomUUID(), clientId, keyId, requestId, hash(accessToken), later(now, ACCESS_TTL_MS), hash(refreshToken), later(now, REFRESH_TTL_MS), now, parentId);
   return { accessToken, refreshToken, expiresIn: ACCESS_TTL_MS / 1000 };
 }
 
@@ -174,7 +174,8 @@ export function exchangeCode(db: Database.Database, input: { code: string; clien
     .immediate();
 }
 
-type TokenRow = { id: string; client_id: string; key_id: string; request_id: string; access_expires_at: string; refresh_expires_at: string; replaced_at: string | null };
+type TokenRow = { id: string; client_id: string; key_id: string; request_id: string; access_expires_at: string; refresh_expires_at: string; replaced_at: string | null; retried_at: string | null };
+const LONG_AGO = new Date(0).toISOString();
 
 /**
  * A new pair for an old refresh token, which stops working. A refresh token
@@ -189,14 +190,22 @@ export function refreshTokens(db: Database.Database, input: { refreshToken: stri
       if (row.refresh_expires_at <= now) return null;
       if (db.prepare('SELECT 1 FROM api_keys WHERE id = ? AND revoked_at IS NULL').get(row.key_id) === undefined) return null;
       if (row.replaced_at !== null) {
-        // Just replaced: the answer was lost on the way, or the app refreshed twice at once. A retry, not a leak.
-        if (Date.parse(now) - Date.parse(row.replaced_at) < REUSE_GRACE_MS) return issue(db, row.client_id, row.key_id, row.request_id, now);
-        revokeKey(db, row.key_id, now);
-        db.prepare('DELETE FROM oauth_tokens WHERE key_id = ?').run(row.key_id);
-        return null;
+        const retry = row.retried_at === null && Date.parse(now) - Date.parse(row.replaced_at) < REUSE_GRACE_MS;
+        if (!retry) {
+          revokeKey(db, row.key_id, now);
+          db.prepare('DELETE FROM oauth_tokens WHERE key_id = ?').run(row.key_id);
+          return null;
+        }
+        // Just replaced, and asked again: the answer was lost on the way. Once only, and the
+        // pair given the first time is put out of use, so there is still one line of tokens
+        // and not two. Whoever holds the other pair is found out the moment they refresh:
+        // it reads as replaced long ago, which ends the app's access.
+        db.prepare('UPDATE oauth_tokens SET retried_at = ? WHERE id = ?').run(now, row.id);
+        db.prepare('UPDATE oauth_tokens SET replaced_at = ?, retried_at = ?, access_expires_at = ? WHERE parent_id = ?').run(LONG_AGO, LONG_AGO, now, row.id);
+        return issue(db, row.client_id, row.key_id, row.request_id, now, row.id);
       }
       db.prepare('UPDATE oauth_tokens SET replaced_at = ? WHERE id = ?').run(now, row.id);
-      return issue(db, row.client_id, row.key_id, row.request_id, now);
+      return issue(db, row.client_id, row.key_id, row.request_id, now, row.id);
     })
     .immediate();
 }

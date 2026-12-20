@@ -45,10 +45,14 @@ CREATE TABLE oauth_tokens (
   refresh_hash       TEXT NOT NULL UNIQUE,
   refresh_expires_at TEXT NOT NULL,
   replaced_at        TEXT,
+  -- The row this one's refresh token came from, and when that row answered a retry (once only).
+  parent_id          TEXT,
+  retried_at         TEXT,
   created_at         TEXT NOT NULL
 ) STRICT;
 
 CREATE INDEX idx_oauth_tokens_request ON oauth_tokens(request_id);
+CREATE INDEX idx_oauth_tokens_parent ON oauth_tokens(parent_id);
 CREATE INDEX idx_oauth_tokens_refresh_expiry ON oauth_tokens(refresh_expires_at);
 
 -- Sign-in is shut unless Ali opened it, for a few minutes, from Settings. An

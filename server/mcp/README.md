@@ -146,8 +146,9 @@ the address `https://taskflow-api.theclarus.org/mcp`, and it does the rest:
 
 What keeps this safe: PKCE (S256) is required; a sign-in code works once, for
 five minutes, and only for the app and return address it was issued to; tokens
-are stored as hashes; a refresh token offered again more than 30 seconds after
-it was replaced is treated as leaked and ends that app's access; a token is for the connector only and is refused at
+are stored as hashes; a refresh token offered again is treated as leaked and
+ends that app's access (one retry within 30 seconds is answered, for an answer
+lost on the way, and it puts the first answer's tokens out of use); a token is for the connector only and is refused at
 `/api/exec` from outside; nothing an app can send reaches the approval page,
 which takes only you, through the web app.
 

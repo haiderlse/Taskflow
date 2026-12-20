@@ -136,6 +136,15 @@ describe('discovery', () => {
     expect(res.headers['www-authenticate']).toBe(`Bearer realm="taskflow", resource_metadata="${ISSUER}/.well-known/oauth-protected-resource/mcp", scope="taskflow"`);
   });
 
+  it('tells a client that looks with GET first the same thing, and one that is signed in that the method is wrong', async () => {
+    const res = await fromInternet(request(app).get('/mcp')).set('accept', 'text/event-stream');
+    expect(res.status).toBe(401);
+    expect(res.headers['www-authenticate']).toContain(`resource_metadata="${ISSUER}/.well-known/oauth-protected-resource/mcp"`);
+    const { tokens } = await signIn(await clientId());
+    const signedIn = await fromInternet(request(app).get('/mcp')).set('authorization', `Bearer ${tokens.access_token}`);
+    expect([signedIn.status, signedIn.headers.allow]).toEqual([405, 'POST']);
+  });
+
   it('describes the connector as a protected resource, at both addresses a client may try', async () => {
     expect((await fromInternet(request(app).head('/.well-known/oauth-authorization-server'))).status).toBe(200);
     for (const path of ['/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-protected-resource']) {

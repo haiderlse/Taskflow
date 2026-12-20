@@ -130,7 +130,9 @@ export function mcpHttpRouter(db: Database.Database, options: McpHttpOptions = {
     res.set('Allow', 'POST');
     refusal(res, 405, -32000, 'Method not allowed. POST JSON-RPC to this address.');
   };
-  router.get('/', notAllowed);
-  router.delete('/', notAllowed);
+  // Some clients look here with GET before anything else. Without a credential they are told
+  // how to sign in, as on POST; only a caller who is already in learns that the method is wrong.
+  router.get('/', requireKey, notAllowed);
+  router.delete('/', requireKey, notAllowed);
   return router;
 }

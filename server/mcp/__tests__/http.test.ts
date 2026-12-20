@@ -112,11 +112,14 @@ describe('POST /mcp', () => {
     expect(res.body.result.serverInfo.name).toBe('taskflow');
   });
 
-  it('answers 405 to GET and DELETE: there is no stream and no session to end', async () => {
+  it('answers 405 to GET and DELETE from a caller with a key: there is no stream and no session to end', async () => {
+    const key = (await newKey('raw', ['read'])).key;
     for (const method of ['get', 'delete'] as const) {
-      const res = await request(app)[method]('/mcp');
+      const res = await request(app)[method]('/mcp').set('authorization', `Bearer ${key}`);
       expect(res.status).toBe(405);
       expect(res.headers.allow).toBe('POST');
+      // Without a key the answer is the same as on POST: who are you.
+      expect((await request(app)[method]('/mcp')).status).toBe(401);
     }
   });
 

@@ -550,6 +550,18 @@ describe('the token endpoint', () => {
     expect((await mcp(live.access_token)).status).toBe(401);
   });
 
+  it('refuses a retry once the first answer’s tokens have themselves been refreshed, and ends the app’s access', async () => {
+    const id = await clientId();
+    const { tokens } = await signIn(id);
+    const body = { grant_type: 'refresh_token', client_id: id, refresh_token: tokens.refresh_token };
+    const second = (await token(body)).body as Tokens;
+    const third = (await token({ ...body, refresh_token: second.refresh_token })).body as Tokens;
+    advance(5000);
+    expect((await token(body)).body.error).toBe('invalid_grant');
+    expect((await mcp(third.access_token)).status).toBe(401);
+    expect((await keys())[0].revokedAt).not.toBeNull();
+  });
+
   it('takes the app’s name from Basic auth, and a refresh without one', async () => {
     const id = await clientId();
     const code = new URL((await decide(await begin(id), 'approve')).headers.location).searchParams.get('code') ?? '';

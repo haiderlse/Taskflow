@@ -190,7 +190,10 @@ export function refreshTokens(db: Database.Database, input: { refreshToken: stri
       if (row.refresh_expires_at <= now) return null;
       if (db.prepare('SELECT 1 FROM api_keys WHERE id = ? AND revoked_at IS NULL').get(row.key_id) === undefined) return null;
       if (row.replaced_at !== null) {
-        const retry = row.retried_at === null && Date.parse(now) - Date.parse(row.replaced_at) < REUSE_GRACE_MS;
+        // A retry is believable only while the pair given the first time has not itself been used to refresh:
+        // once it has, the first answer plainly arrived, and whoever asks again is someone else.
+        const moved = db.prepare('SELECT 1 FROM oauth_tokens WHERE parent_id = ? AND replaced_at IS NOT NULL').get(row.id) !== undefined;
+        const retry = !moved && row.retried_at === null && Date.parse(now) - Date.parse(row.replaced_at) < REUSE_GRACE_MS;
         if (!retry) {
           revokeKey(db, row.key_id, now);
           db.prepare('DELETE FROM oauth_tokens WHERE key_id = ?').run(row.key_id);

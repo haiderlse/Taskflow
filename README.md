@@ -258,6 +258,66 @@ tasks whose titles it already has are not added again. Read the dry run first:
 it ends with a list of things to check by hand. For the real run, make a key
 named `import:asana` with the `write` scope.
 
+## Calendar import (Zoho Calendar)
+
+Off until you give it a link. With `TASKFLOW_CALENDAR_ICS_URL` set, the API
+reads your calendar's private iCal feed when it starts and every 30 minutes
+after, and files each event that starts from today to 14 days ahead
+(`TASKFLOW_CALENDAR_DAYS_AHEAD`, 1 to 60) into the inbox: a task of type
+`meeting`, due on the day the event starts in your time zone, with the time,
+the place and the start of the description in its notes. Nothing is ever
+written back to the calendar.
+
+**Get the link.** In Zoho Calendar: Settings → Calendars → the calendar →
+Share → the private (secret) iCal URL. Confirm the exact menu names in your own
+Zoho account; they move between versions. It must be the private `https://`
+address, not the public one and not a `webcal://` one. Anyone who has this link
+can read the calendar: keep it out of the repository, notes and chat.
+
+**Switch it on.** Add it to the API's service file
+(`~/.config/systemd/user/taskflow-api.service`), in the `[Service]` section,
+then reload and restart:
+
+    Environment=TASKFLOW_CALENDAR_ICS_URL=<the private iCal URL>
+    # optional; 14 when left out
+    Environment=TASKFLOW_CALENDAR_DAYS_AHEAD=14
+
+    systemctl --user daemon-reload && systemctl --user restart taskflow-api
+
+If the link contains a `%`, write it twice (`%%`): systemd reads a single one
+as its own. A value that is not an `https://` address stops the API from
+starting, with a message that names the setting and not the value.
+
+**Run it once by hand,** on this machine (the route is yours alone; every API
+key is refused):
+
+    curl -s -X POST http://127.0.0.1:4100/api/exec/calendar/import
+
+It answers `{ created, alreadyKnown, skipped }`; `skipped` counts events that
+could not be read. While the import is off it answers 409.
+
+**Switch it off.** Remove the `TASKFLOW_CALENDAR_ICS_URL` line, then
+`daemon-reload` and restart as above. Tasks already filed stay.
+
+What to expect:
+
+- An event is filed once. It is known afterwards by its calendar id (a
+  repeating event: its id and the day of the occurrence), so later runs add
+  nothing, and a task you deleted or finished does not come back.
+- **A task is not changed after it is filed.** If the event is renamed or
+  moved, the task keeps the title and date it was filed with; if the event is
+  cancelled or deleted, the task stays in Taskflow until you deal with it.
+  One exception follows from the id: an occurrence of a repeating event that
+  is moved keeps its task, but a whole series moved to other weekdays is filed
+  again on its new days.
+- Cancelled events are not imported. Daily and weekly repeats are expanded
+  (every n days or weeks, chosen weekdays, an end date or a count, excluded
+  dates, single edited occurrences). Any other repeat, such as monthly, is
+  imported for its first occurrence only.
+- A failed fetch (15 second limit, 5 MB limit, redirects to `https://` only)
+  is one line in the service log, `calendar import failed: …`, without the
+  link, and is tried again on the next run.
+
 ## Checks
 
     npm run lint            # TypeScript, strict config (src/, server/, e2e/, root configs)

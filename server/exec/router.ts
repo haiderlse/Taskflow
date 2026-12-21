@@ -18,6 +18,7 @@ import { updatesRouter } from './routes/updates';
 import { eventsRouter } from './routes/events';
 import { portfolioRouter, timelineRouter, searchRouter } from './routes/portfolio';
 import { keysRouter } from './routes/keys';
+import { calendarRouter, type CalendarOptions } from './routes/calendar';
 import { proposalGate, proposalsRouter } from './routes/proposals';
 import { createRunner } from './proposals/run';
 import { authenticate, enforceScope, isRead, type AuthOptions } from './auth/caller';
@@ -25,7 +26,11 @@ import { verifyAccess } from './auth/access';
 import { buildOpenApi } from './openapi/document';
 import { ROUTES } from './openapi/registry';
 
-export type ExecRouterOptions = AuthOptions & { extend?: (router: Router) => void };
+export type ExecRouterOptions = AuthOptions & {
+  extend?: (router: Router) => void;
+  /** The calendar import. Off unless its link is configured. */
+  calendar?: CalendarOptions;
+};
 
 /** Whether a write's `Origin` is the address this app was reached at: the one the web app's proxy passed on, or the request's own. */
 const fromOwnOrigin = (req: Request, origin: string): boolean => {
@@ -55,7 +60,7 @@ export const refuseCrossSiteWrites: RequestHandler = (req, _res, next) => {
 };
 
 /** Every resource and where it is mounted. The OpenAPI test walks this list. */
-export function execMounts(db: Database.Database, router: Router, clock: () => string = nowIso): [string, Router][] {
+export function execMounts(db: Database.Database, router: Router, clock: () => string = nowIso, calendar?: CalendarOptions): [string, Router][] {
   return [
     ['/capture', captureRouter(db, clock)],
     ['/tasks', tasksRouter(db, clock)],
@@ -73,6 +78,7 @@ export function execMounts(db: Database.Database, router: Router, clock: () => s
     ['/timeline', timelineRouter(db, clock)],
     ['/search', searchRouter(db)],
     ['/keys', keysRouter(db, clock)],
+    ['/calendar', calendarRouter(db, clock, calendar)],
     // An approved proposal is run back through this same router.
     ['/proposals', proposalsRouter(db, createRunner(router), clock)],
   ];
@@ -103,7 +109,7 @@ export function createExecRouter(db: Database.Database, options: ExecRouterOptio
   router.use(express.json({ limit: '5mb' }));
   router.use(enforceScope);
   router.use(proposalGate(db, options.clock));
-  for (const [path, resource] of execMounts(db, router, options.clock)) router.use(path, resource);
+  for (const [path, resource] of execMounts(db, router, options.clock, options.calendar)) router.use(path, resource);
   // Test-only hook: registers routes after the router's own, before the 404
   // catch-all and the error handler. Production never passes it.
   options.extend?.(router);

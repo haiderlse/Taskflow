@@ -9,6 +9,7 @@ import * as r from '../../../src/shared/exec/reviewSchemas';
 import * as d from '../../../src/shared/exec/deepWorkSchemas';
 import * as c from '../../../src/shared/exec/captureSchemas';
 import * as dep from '../../../src/shared/exec/dependencySchemas';
+import * as cal from '../../../src/shared/exec/calendarSchemas';
 
 export type RouteDoc = {
   method: 'get' | 'post' | 'patch' | 'put' | 'delete';
@@ -94,6 +95,7 @@ export const ROUTES: RouteDoc[] = [
   { method: 'get', path: '/keys/sign-in', tag: 'access', summary: 'Whether sign-in for a hosted assistant is open, and until when', response: a.signInWindowSchema, ownerOnly: true },
   { method: 'post', path: '/keys/sign-in', tag: 'access', summary: 'Open sign-in for ten minutes, so one assistant can be approved', response: a.signInWindowSchema, ownerOnly: true },
   { method: 'delete', path: '/keys/:id', tag: 'access', summary: 'Revoke a key', response: a.apiKeySchema, ownerOnly: true },
+  { method: 'post', path: '/calendar/import', tag: 'access', summary: 'Run the calendar import once, now: coming events are filed into the inbox; answers how many were new', response: cal.calendarImportCountsSchema, ownerOnly: true },
 
   // ---- The weekly execution system (Ali's own commitments; a propose key cannot change these) ----
   { method: 'get', path: '/settings', tag: 'execution', summary: 'The schedule and the time zone', response: s.settingsSchema },

@@ -108,6 +108,22 @@ a text document for an AI to read.
 a dot for each due task (red when overdue) and a line for today, over two
 weeks, six weeks or a quarter.
 
+## All tasks three ways, and the dashboard
+
+`/tasks` shows the open tasks as a List (by project), a Board (`?view=board`, a
+column per status) or a Calendar (`?view=calendar&month=2026-12`, tasks and
+milestones on the day they are due). The search and the filters apply to all
+three. On the board a card moves by dragging or from its "Move to" menu: to
+This week or Later in one step, to Delegated after naming who has it, to Done.
+Nothing moves into the Inbox or into Waiting, a task in someone else's hands
+only moves to Done, and Done shows the last 14 days. On the calendar a task
+dragged to another day gets that due date. Every move has an Undo.
+
+`/dashboard` (linked from Portfolio and Review) counts the work: what is open,
+overdue, due this week and waiting on others, tasks finished per week for 12
+weeks, open tasks by area, project and status, overdue by project, and who has
+had things longest. It reads the same task lists as the other screens.
+
 ## Today and the Must Ship
 
 Today shows one card for the moment. In office hours on a work day it asks

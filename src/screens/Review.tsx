@@ -51,7 +51,7 @@ export default function Review() {
   const weekId = picked ?? currentId;
   const board = useScoreboard(weekId);
   return (
-    <ScreenShell title="Review">
+    <ScreenShell title="Review" actions={<Link to="/dashboard" className={`${LINK} text-sm`}>Dashboard</Link>}>
       {settings.isError && <LoadError what="the schedule" error={settings.error} onRetry={() => void settings.refetch()} />}
       {lookup.isError && <LoadError what="the week" error={lookup.error} onRetry={() => void lookup.refetch()} />}
       {!lookup.isSuccess && !lookup.isError && !settings.isError && <Loading what="the week" lines={4} />}

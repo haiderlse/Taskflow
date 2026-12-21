@@ -61,7 +61,7 @@ export function matchesSearch(task: Task, projectName: string, query: string): b
 }
 
 /** Overdue first (the oldest first), then due today, then by date, then the undated by title. */
-const byUrgency = (a: Task, b: Task): number => {
+export const byUrgency = (a: Task, b: Task): number => {
   if (a.dueDate !== null && b.dueDate !== null) return a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : a.title.localeCompare(b.title);
   if (a.dueDate !== null) return -1;
   if (b.dueDate !== null) return 1;

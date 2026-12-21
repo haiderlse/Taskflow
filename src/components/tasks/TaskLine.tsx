@@ -21,7 +21,7 @@ type Props = {
   onToggle: () => void;
 };
 
-function Due({ date, today }: { date: string | null; today: string }) {
+export function Due({ date, today }: { date: string | null; today: string }) {
   if (date === null) return <span className="text-sm text-ink-muted">No date</span>;
   if (date === today) return <span className="text-sm font-medium">Today</span>;
   if (date > today) return <span className="text-sm text-ink-muted">{formatDay(date, today)}</span>;

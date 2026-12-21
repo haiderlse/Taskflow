@@ -10,6 +10,7 @@ import Portfolio from '../screens/Portfolio';
 import Timeline from '../screens/Timeline';
 import ProjectDetail from '../screens/ProjectDetail';
 import Review from '../screens/Review';
+import Dashboard from '../screens/Dashboard';
 import Proposals from '../screens/Proposals';
 import People from '../screens/People';
 import PersonDetail from '../screens/PersonDetail';
@@ -40,6 +41,7 @@ export const routes: RouteObject[] = [
       { path: 'people/:id', element: <PersonDetail /> },
       { path: 'notes', element: <Notes /> },
       { path: 'review', element: <Review /> },
+      { path: 'dashboard', element: <Dashboard /> },
       { path: 'proposals', element: <Proposals /> },
       { path: 'settings', element: <SettingsScreen /> },
       { path: '*', element: <NotFound /> },

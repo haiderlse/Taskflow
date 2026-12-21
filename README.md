@@ -171,6 +171,7 @@ belong to one milestone of its own project. The API under `/api/exec`:
 | GET `/projects/:id/history?limit=` | the project's changes, with a title for everything they mention |
 | GET `/timeline?from=&to=&projects=` | milestone bars and due tasks between two dates (at most 800 days) |
 | GET `/search?q=` | full-text search over projects, milestones, tasks and updates (50 results) |
+| POST `/capture/text` `{ text, url?, app? }` or a `text/plain` body (64 KB at most) | file shared text into the inbox: first line is the title, a link in it the source; the same share twice is a duplicate. Answers with `message`, one line to show. For the iPhone share sheet: `docs/iphone-shortcut.md` |
 | GET/POST `/projects/:id/milestones` | list in order, add at the end |
 | PATCH/DELETE `/milestones/:id`, POST `/milestones/:id/reorder` `{ position }` | change, remove (its tasks stay in the project), move |
 | GET/POST `/projects/:id/updates`, PATCH `/updates/:id` | the update log |
@@ -257,6 +258,73 @@ project that is already in Taskflow under the same name is used as it is, and
 tasks whose titles it already has are not added again. Read the dry run first:
 it ends with a list of things to check by hand. For the real run, make a key
 named `import:asana` with the `write` scope.
+
+## Calendar import (Zoho Calendar)
+
+Off until you give it a link. With `TASKFLOW_CALENDAR_ICS_URL` set, the API
+reads your calendar's private iCal feed when it starts and every 30 minutes
+after, and files each event that starts from today to 14 days ahead
+(`TASKFLOW_CALENDAR_DAYS_AHEAD`, 1 to 60) into the inbox: a task of type
+`meeting`, due on the day the event starts in your time zone, with the time,
+the place and the start of the description in its notes. Nothing is ever
+written back to the calendar.
+
+**Get the link.** In Zoho Calendar: Settings → Calendars → the calendar →
+Share → the private (secret) iCal URL. Confirm the exact menu names in your own
+Zoho account; they move between versions. It must be the private `https://`
+address, not the public one and not a `webcal://` one. Anyone who has this link
+can read the calendar: keep it out of the repository, notes and chat.
+
+**Switch it on.** Add it to the API's service file
+(`~/.config/systemd/user/taskflow-api.service`), in the `[Service]` section,
+then reload and restart:
+
+    Environment=TASKFLOW_CALENDAR_ICS_URL=<the private iCal URL>
+    # optional; 14 when left out
+    Environment=TASKFLOW_CALENDAR_DAYS_AHEAD=14
+
+    systemctl --user daemon-reload && systemctl --user restart taskflow-api
+
+If the link contains a `%`, write it twice (`%%`): systemd reads a single one
+as its own. A value that is not an `https://` address stops the API from
+starting, with a message that names the setting and not the value.
+
+**Run it once by hand,** on this machine (the route is yours alone; every API
+key is refused):
+
+    curl -s -X POST http://127.0.0.1:4100/api/exec/calendar/import
+
+It answers `{ created, alreadyKnown, skipped }`; `skipped` counts events that
+could not be read. While the import is off it answers 409.
+
+**Switch it off.** Remove the `TASKFLOW_CALENDAR_ICS_URL` line, then
+`daemon-reload` and restart as above. Tasks already filed stay.
+
+What to expect:
+
+- An event is filed once. It is known afterwards by its calendar id (a
+  repeating event: its id and the day of the occurrence), so later runs add
+  nothing, and a task you deleted or finished does not come back.
+- **A task is not changed after it is filed.** If the event is renamed or
+  moved, the task keeps the title and date it was filed with; if the event is
+  cancelled or deleted, the task stays in Taskflow until you deal with it.
+  One exception follows from the id: an occurrence of a repeating event that
+  is moved keeps its task, but a whole series moved to other weekdays is filed
+  again on its new days.
+- Cancelled events are not imported. Daily and weekly repeats are expanded
+  (every n days or weeks, chosen weekdays, an end date or a count, excluded
+  dates, single edited occurrences). Any other repeat, such as monthly, is
+  imported for its first occurrence only.
+- A failed fetch (15 second limit, 5 MB limit) is one line in the service
+  log, `calendar import failed: …`, without the link, and is tried again on
+  the next run.
+- The link must be on the public internet. A redirect is followed only to an
+  `https://` address on the same host as the link, and an address on this
+  machine or a private network (`localhost`, `.local`, `.internal`, `10.x`,
+  `192.168.x`, a tailnet address and the like) is never asked.
+- One run reads at most 5,000 events and files at most 2,000; anything beyond
+  that is counted in `skipped`. A calendar of ordinary size is nowhere near
+  either.
 
 ## Checks
 

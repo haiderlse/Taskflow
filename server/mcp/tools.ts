@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { AREAS, PROJECT_STATUSES, TASK_STATUSES, type Project, type ProjectSummary, type Settings, type Task } from '../../src/shared/exec/schemas';
+import { AREAS, PROJECT_STATUSES, RAGS, TASK_STATUSES, type Project, type ProjectSummary, type Settings, type Task } from '../../src/shared/exec/schemas';
 import { MILESTONE_STATUSES, type Milestone } from '../../src/shared/exec/projectSchemas';
 import type { TaskDependencies, TaskRef } from '../../src/shared/exec/dependencySchemas';
 import { PROPOSAL_STATUSES } from '../../src/shared/exec/accessSchemas';
@@ -398,6 +398,49 @@ export const TOOLS: Tool[] = [
   },
   ...PEOPLE_TOOLS,
   ...NOTE_TOOLS,
+  {
+    name: 'update_project',
+    description: `Change a project's card: name, area, goal, why, next move, RAG colour, the long notes, or its status (active, done, archived: archiving is how a project is put away; nothing is deleted). Send only the fields that change. ${PROPOSALS}`,
+    input: {
+      projectId: id.describe('From get_portfolio, list_projects or search'),
+      name: z.string().min(1).max(120).optional(),
+      area: z.enum(AREAS).optional(),
+      goal: z.string().max(500).optional().describe('What finished means, in one line'),
+      why: z.string().max(4000).optional(),
+      nextMove: z.string().max(500).optional().describe('The one next step, in one line'),
+      rag: z.enum(RAGS).optional().describe('green, amber, red, or none'),
+      notes: z.string().max(20000).optional().describe('The long context. This replaces the whole text: read it first with get_project_brief'),
+      status: z.enum(PROJECT_STATUSES).optional(),
+      reason,
+    },
+    run: async (args, api) => {
+      const patch = pick(args, ['name', 'area', 'goal', 'why', 'nextMove', 'rag', 'notes', 'status']);
+      if (Object.keys(patch).length === 0) return { text: 'Nothing to change: send at least one field besides projectId.', isError: true };
+      const changed = await api('PATCH', `/projects/${segment(args.projectId)}`, { ...patch, ...pick(args, ['reason']) });
+      return answer(changed, (data) => {
+        const project = data as Project;
+        return `Updated project “${project.name}” (id ${project.id}): ${project.status}, RAG ${project.rag}, changed ${Object.keys(patch).join(', ')}.`;
+      });
+    },
+  },
+  {
+    name: 'delete_task',
+    description: `Delete a task for good. Only an item still in the inbox can be deleted (a stray or duplicate capture); a task past the inbox keeps its history, so end it with update_task and status killed instead. ${PROPOSALS}`,
+    input: { taskId: id.describe('From list_tasks or search'), reason },
+    run: async (args, api) => {
+      const gone = await api('DELETE', `/tasks/${segment(args.taskId)}`, pick(args, ['reason']));
+      if (gone.kind === 'error' && gone.code === 'DELETE_NOT_ALLOWED') {
+        return { text: 'Taskflow refused this: only an inbox item can be deleted. To end this task, call update_task with status killed.', isError: true };
+      }
+      return answer(gone, () => `Deleted task ${String(args.taskId)}.`);
+    },
+  },
+  {
+    name: 'delete_milestone',
+    description: `Delete a milestone from its project. Its tasks stay in the project, no longer under any milestone. ${PROPOSALS}`,
+    input: { milestoneId: id.describe('From get_project_brief (json) or search'), reason },
+    run: async (args, api) => answer(await api('DELETE', `/milestones/${segment(args.milestoneId)}`, pick(args, ['reason'])), () => `Deleted milestone ${String(args.milestoneId)}; its tasks stay in the project.`),
+  },
 ];
 
 /** Registers every tool on an MCP server. A tool that throws answers as an error instead of ending the connection. */

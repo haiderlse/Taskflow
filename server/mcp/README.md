@@ -82,7 +82,7 @@ mcp_servers:
       TASKFLOW_API_KEY: tf_your_key_here
 ```
 
-Restart Hermes and its tool list should show the twenty-three tools below, prefixed
+Restart Hermes and its tool list should show the twenty-six tools below, prefixed
 with the server name. If your Hermes version names the section differently,
 the three values are what matter.
 
@@ -185,6 +185,9 @@ address for an assistant not built in. Keys made by hand keep working as before.
 | `create_project` | A new project | no |
 | `create_milestone` | A milestone, at the end or at a `position` (1 is first). Its definition of done is its acceptance criteria | no |
 | `update_milestone` | Changes a milestone's title, definition of done, dates, status or position | yes for a milestone this key did not create in the last 24 hours |
+| `update_project` | Changes a project's card: name, area, goal, why, next move, RAG, notes, or status (archive included) | yes |
+| `delete_task` | Deletes an inbox item for good; a task past the inbox is ended with `update_task` (status killed) instead | yes |
+| `delete_milestone` | Deletes a milestone; its tasks stay in the project | yes |
 | `create_task` | A task, optionally into a project and milestone, with a due date, acceptance criteria, a repeat rule, the tasks it waits on (`blockedBy`) or someone it is waiting on | no |
 | `add_update` | An update, decision, risk or meeting note in a project's log | no |
 | `chase` | Records that an owed task was chased and when to chase next | only if it also moves the due date |

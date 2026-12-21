@@ -68,7 +68,7 @@ async function eluvo() {
 const taskOf = async (id: string) => ((await request(app).get(`${API}/tasks`)).body.data as Task[]).find((task) => task.id === id) as Task;
 
 describe('the tool list', () => {
-  it('offers the twenty-three tools, each saying what it is for', async () => {
+  it('offers the twenty-six tools, each saying what it is for', async () => {
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name)).toEqual([
       'capture', 'get_task', 'add_task_update',
@@ -76,9 +76,10 @@ describe('the tool list', () => {
       'create_task', 'update_task', 'add_task_dependency', 'remove_task_dependency', 'add_update', 'chase', 'get_timeline', 'list_proposals',
       'list_people', 'get_person', 'upsert_person',
       'add_note',
+      'update_project', 'delete_task', 'delete_milestone',
     ]);
     for (const tool of tools) expect([tool.name, (tool.description ?? '').length > 60]).toEqual([tool.name, true]);
-    for (const name of ['update_task', 'chase', 'update_milestone', 'add_task_dependency', 'remove_task_dependency']) expect(TOOLS.find((tool) => tool.name === name)?.description).toContain("Waiting for Ali's approval");
+    for (const name of ['update_task', 'chase', 'update_milestone', 'add_task_dependency', 'remove_task_dependency', 'update_project', 'delete_task', 'delete_milestone']) expect(TOOLS.find((tool) => tool.name === name)?.description).toContain("Waiting for Ali's approval");
     expect(tools.find((tool) => tool.name === 'update_task')?.inputSchema.required).toEqual(['taskId']);
   });
 });
@@ -425,7 +426,7 @@ describe('the server as an agent starts it', () => {
     const key = await newKey('claude-code', ['read']);
     const mcp = new Client({ name: 'test', version: '1' });
     await mcp.connect(start({ TASKFLOW_API_KEY: key, TASKFLOW_API_URL: baseUrl }));
-    expect((await mcp.listTools()).tools).toHaveLength(23);
+    expect((await mcp.listTools()).tools).toHaveLength(26);
     expect(mcp.getInstructions()).toContain('get_portfolio first');
     const portfolio = await call('get_portfolio', {}, mcp);
     expect(portfolio.isError).toBe(false);
@@ -470,4 +471,57 @@ describe('the connector settings', () => {
     expect((await call('get_task', { taskId })).isError).toBe(false);
   });
 
+});
+
+describe('changing and removing what is already there', () => {
+  it('with a write key, changes a project card at once: goal, next move, RAG, status', async () => {
+    const { projectId } = await eluvo();
+    const writer = await connect(await newKey('chatgpt', ['write']));
+    const changed = await call('update_project', { projectId, goal: 'Pilot with 5 people', nextMove: 'Book the call', rag: 'red', reason: 'Weekly refresh' }, writer);
+    expect(changed.isError).toBe(false);
+    expect(changed.text).toContain('Updated project “Eluvo”');
+    const project = (await request(app).get(`${API}/projects/${projectId}`)).body.data.project;
+    expect(project).toMatchObject({ goal: 'Pilot with 5 people', nextMove: 'Book the call', rag: 'red', status: 'active' });
+    expect((await call('update_project', { projectId, status: 'archived' }, writer)).text).toContain('archived');
+    expect((await call('update_project', { projectId }, writer)).isError).toBe(true);
+    expect((await call('update_project', { projectId: 'no-such-project', goal: 'x' }, writer)).isError).toBe(true);
+    await writer.close();
+  });
+
+  it('with a write key, deletes an inbox item, and says to kill a task that is past the inbox', async () => {
+    const { taskId } = await eluvo();
+    const inboxId = (await request(app).post(`${API}/tasks`).send({ title: 'Stray capture', context: 'work' })).body.data.id as string;
+    const writer = await connect(await newKey('chatgpt', ['write']));
+    const gone = await call('delete_task', { taskId: inboxId, reason: 'Duplicate' }, writer);
+    expect(gone.isError).toBe(false);
+    expect(gone.text).toContain('Deleted');
+    expect(await taskOf(inboxId)).toBeUndefined();
+    const kept = await call('delete_task', { taskId }, writer);
+    expect(kept.isError).toBe(true);
+    expect(kept.text).toContain('update_task');
+    expect(await taskOf(taskId)).toBeDefined();
+    await writer.close();
+  });
+
+  it('with a write key, deletes a milestone and leaves its tasks in the project', async () => {
+    const { projectId, milestoneId, taskId } = await eluvo();
+    const writer = await connect(await newKey('chatgpt', ['write']));
+    const gone = await call('delete_milestone', { milestoneId, reason: 'Merged into the next stage' }, writer);
+    expect(gone.isError).toBe(false);
+    expect((await request(app).get(`${API}/projects/${projectId}/milestones`)).body.data).toEqual([]);
+    expect(await taskOf(taskId)).toMatchObject({ projectId, milestoneId: null });
+    await writer.close();
+  });
+
+  it('with a propose key, all three wait for Ali and change nothing', async () => {
+    const { projectId, milestoneId } = await eluvo();
+    const inboxId = (await request(app).post(`${API}/tasks`).send({ title: 'Stray capture', context: 'work' })).body.data.id as string;
+    for (const [name, args] of [['update_project', { projectId, rag: 'red' }], ['delete_task', { taskId: inboxId }], ['delete_milestone', { milestoneId }]] as const) {
+      const waiting = await call(name, args);
+      expect([name, waiting.text.startsWith("Waiting for Ali's approval")]).toEqual([name, true]);
+    }
+    expect((await request(app).get(`${API}/projects/${projectId}`)).body.data.project.rag).toBe("amber");
+    expect(await taskOf(inboxId)).toBeDefined();
+    expect((await request(app).get(`${API}/projects/${projectId}/milestones`)).body.data).toHaveLength(1);
+  });
 });

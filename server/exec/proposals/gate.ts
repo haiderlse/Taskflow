@@ -347,6 +347,7 @@ const CREATES: { method: string; pattern: RegExp; under?: EntityType }[] = [
   { method: 'POST', pattern: /^\/notes$/ },
   // Capture only ever makes an inbox item, and news on a task is the app's to report.
   { method: 'POST', pattern: /^\/capture$/ },
+  { method: 'POST', pattern: /^\/capture\/text$/ },
   { method: 'POST', pattern: /^\/tasks\/([^/]+)\/updates$/, under: 'task' },
   { method: 'POST', pattern: /^\/projects\/([^/]+)\/milestones$/, under: 'project' },
   { method: 'POST', pattern: /^\/projects\/([^/]+)\/updates$/, under: 'project' },

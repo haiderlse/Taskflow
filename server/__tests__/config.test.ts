@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { API_HOST, apiPort, bindHost, allowedHosts, isLoopback, execDbPath, backupDir, backupPingUrl, backupSameDiskAllowed } from '../config';
+import { API_HOST, apiPort, bindHost, allowedHosts, isLoopback, execDbPath, backupDir, backupPingUrl, backupSameDiskAllowed, calendarConfig, calendarDaysAhead, calendarIcsUrl } from '../config';
 
 describe('apiPort', () => {
   it('defaults to 4100', () => {
@@ -113,5 +113,59 @@ describe('backupPingUrl', () => {
 
   it.each(['127.0.0.1:8765/ping/abc', 'file:///etc/passwd', 'not a url'])('rejects %j without repeating it', (value) => {
     expect(() => backupPingUrl({ TASKFLOW_BACKUP_PING_URL: value })).toThrow(/^TASKFLOW_BACKUP_PING_URL must be an http or https URL$/);
+  });
+});
+
+describe('calendarIcsUrl', () => {
+  it('is undefined when unset or empty, which leaves the calendar import off', () => {
+    expect(calendarIcsUrl({})).toBeUndefined();
+    expect(calendarIcsUrl({ TASKFLOW_CALENDAR_ICS_URL: '' })).toBeUndefined();
+    expect(calendarIcsUrl({ TASKFLOW_CALENDAR_ICS_URL: '   ' })).toBeUndefined();
+  });
+
+  it('passes an https URL through, without the spaces around it', () => {
+    expect(calendarIcsUrl({ TASKFLOW_CALENDAR_ICS_URL: 'https://calendar.example.com/ical/abc' })).toBe('https://calendar.example.com/ical/abc');
+    expect(calendarIcsUrl({ TASKFLOW_CALENDAR_ICS_URL: ' https://calendar.example.com/ical/abc?key=1 ' })).toBe('https://calendar.example.com/ical/abc?key=1');
+  });
+
+  it.each(['http://calendar.example.com/ical/abc', 'webcal://calendar.example.com/ical/abc', 'calendar.example.com/ical/abc', 'file:///etc/passwd', 'https://', 'https://calendar.example.com/a b', 'not a url'])(
+    'rejects %j without repeating it',
+    (value) => {
+      expect(() => calendarIcsUrl({ TASKFLOW_CALENDAR_ICS_URL: value })).toThrow(/^TASKFLOW_CALENDAR_ICS_URL must be an https URL$/);
+    }
+  );
+});
+
+describe('calendarDaysAhead', () => {
+  it('defaults to 14', () => {
+    expect(calendarDaysAhead({})).toBe(14);
+    expect(calendarDaysAhead({ TASKFLOW_CALENDAR_DAYS_AHEAD: '' })).toBe(14);
+  });
+
+  it('reads a whole number of days from 1 to 60', () => {
+    expect(calendarDaysAhead({ TASKFLOW_CALENDAR_DAYS_AHEAD: '1' })).toBe(1);
+    expect(calendarDaysAhead({ TASKFLOW_CALENDAR_DAYS_AHEAD: '30' })).toBe(30);
+    expect(calendarDaysAhead({ TASKFLOW_CALENDAR_DAYS_AHEAD: '60' })).toBe(60);
+  });
+
+  it.each(['0', '61', '-1', '7.5', 'two weeks', ' 14', '14d'])('rejects %j', (value) => {
+    expect(() => calendarDaysAhead({ TASKFLOW_CALENDAR_DAYS_AHEAD: value })).toThrow(/TASKFLOW_CALENDAR_DAYS_AHEAD must be a whole number from 1 to 60/);
+  });
+});
+
+describe('calendarConfig', () => {
+  it('is undefined while no link is set, whatever else is', () => {
+    expect(calendarConfig({})).toBeUndefined();
+    expect(calendarConfig({ TASKFLOW_CALENDAR_DAYS_AHEAD: '7' })).toBeUndefined();
+  });
+
+  it('carries the link and how far ahead to look', () => {
+    expect(calendarConfig({ TASKFLOW_CALENDAR_ICS_URL: 'https://calendar.example.com/ical/abc' })).toEqual({ icsUrl: 'https://calendar.example.com/ical/abc', daysAhead: 14 });
+    expect(calendarConfig({ TASKFLOW_CALENDAR_ICS_URL: 'https://calendar.example.com/ical/abc', TASKFLOW_CALENDAR_DAYS_AHEAD: '7' })).toMatchObject({ daysAhead: 7 });
+  });
+
+  it('refuses a bad value even while the import is off', () => {
+    expect(() => calendarConfig({ TASKFLOW_CALENDAR_DAYS_AHEAD: '0' })).toThrow(/TASKFLOW_CALENDAR_DAYS_AHEAD/);
+    expect(() => calendarConfig({ TASKFLOW_CALENDAR_ICS_URL: 'http://calendar.example.com/ical/abc' })).toThrow(/TASKFLOW_CALENDAR_ICS_URL/);
   });
 });

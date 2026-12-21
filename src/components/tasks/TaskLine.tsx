@@ -4,7 +4,7 @@ import { statusLabel } from '../../shared/exec/allTasks';
 import { describeRepeat } from '../../shared/exec/repeat';
 import { TYPE_LABELS } from '../../shared/exec/categories';
 import { formatDay } from '../../shared/exec/dates';
-import { PILL, TASK_COLUMNS } from '../ui';
+import { PILL, TASK_COLUMNS, faceOf, initialsOf, statusPill } from '../ui';
 import { SourceMark } from './SourceMark';
 import { TaskPeek } from './TaskPeek';
 
@@ -26,7 +26,7 @@ function Due({ date, today }: { date: string | null; today: string }) {
   if (date > today) return <span className="text-sm text-ink-muted">{formatDay(date, today)}</span>;
   return (
     <span className="text-sm font-medium">
-      <span className="text-red-700 dark:text-red-400">{formatDay(date, today)}</span> <span className="rounded bg-red-700 px-1 py-0.5 text-xs text-white">overdue</span>
+      <span className="text-red-700 dark:text-red-400">{formatDay(date, today)}</span> <span className="rounded-md bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/50 dark:text-red-200">overdue</span>
     </span>
   );
 }
@@ -41,21 +41,25 @@ const Blank = () => <span aria-hidden="true" className="hidden text-ink-muted/50
 export function TaskLine({ task, today, marks, project = null, showProject = false, open, onToggle }: Props) {
   return (
     <li className={`@container border-b border-line dark:border-ink-muted ${open ? 'bg-paper/70 dark:bg-ink' : ''}`}>
-      <button type="button" aria-expanded={open} onClick={onToggle} className={`grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-2 py-2.5 text-left hover:bg-paper dark:hover:bg-ink-muted/20 ${TASK_COLUMNS}`}>
+      <button type="button" aria-expanded={open} onClick={onToggle} className={`grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-2 py-2.5 text-left transition-colors hover:bg-paper dark:hover:bg-ink-muted/20 ${TASK_COLUMNS}`}>
         <span className="flex min-w-0 items-center gap-2.5">
-          <span aria-hidden="true" className="h-[18px] w-[18px] shrink-0 rounded-full border-[1.5px] border-ink-muted/60" />
+          <svg aria-hidden="true" viewBox="0 0 20 20" className="h-[18px] w-[18px] shrink-0 text-ink-muted/70" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="10" cy="10" r="7.5" />
+            <path d="M6.8 10.3l2.2 2.2 4.2-4.6" />
+          </svg>
           <span data-testid="task-title" className="min-w-0 [overflow-wrap:anywhere]">{task.title}</span>
           {marks.map((kind) => (
             <SourceMark key={kind} kind={kind} />
           ))}
         </span>
         <span className="order-last col-span-2 flex flex-wrap items-center gap-x-2 gap-y-1 pl-7 text-sm text-ink-muted @4xl:order-none @4xl:col-span-1 @4xl:contents">
-          <span className="@4xl:flex @4xl:items-center"><span className={PILL}>{statusLabel(task)}</span></span>
+          <span className="@4xl:flex @4xl:items-center"><span className={statusPill(task.status)}>{statusLabel(task)}</span></span>
           <span className="@4xl:flex @4xl:items-center">{task.type ? <span className={PILL}>{TYPE_LABELS[task.type]}</span> : <Blank />}</span>
           <span className="min-w-0 @4xl:truncate @4xl:text-sm">
             {task.askedBy ? (
               <>
                 <span className="@4xl:sr-only">asked by </span>
+                <span aria-hidden="true" className={`mr-1.5 hidden h-5 w-5 items-center justify-center rounded-full align-middle text-[10px] font-semibold text-white @4xl:inline-flex ${faceOf(task.askedBy)}`}>{initialsOf(task.askedBy)}</span>
                 <span className="text-ink dark:text-paper">{task.askedBy}</span>
               </>
             ) : (

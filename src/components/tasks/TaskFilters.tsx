@@ -14,14 +14,16 @@ const chip = (on: boolean, urgent: boolean): string =>
 export function TaskFilters({ filter, counts, query, facets = [], onFilter, onQuery }: Props) {
   return (
     <div className="space-y-3">
-      <input type="search" aria-label="Search tasks" placeholder="Search titles, notes, people, projects" value={query} onChange={(event) => onQuery(event.target.value)} className={`${FIELD} w-full`} />
-      <div role="group" aria-label="Quick filters" className="flex flex-wrap gap-2">
-        {TASK_FILTERS.map((name) => (
-          <button key={name} type="button" aria-pressed={filter === name} onClick={() => onFilter(name)} className={chip(filter === name, name === 'overdue' && counts.overdue > 0)}>
-            {FILTER_LABELS[name]}
-            <span className="ml-1.5 tabular-nums opacity-70">{counts[name]}</span>
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <input type="search" aria-label="Search tasks" placeholder="Search titles, notes, people, projects" value={query} onChange={(event) => onQuery(event.target.value)} className={`${FIELD} w-full py-1.5 text-sm sm:w-80`} />
+        <div role="group" aria-label="Quick filters" className="flex flex-wrap gap-2">
+          {TASK_FILTERS.map((name) => (
+            <button key={name} type="button" aria-pressed={filter === name} onClick={() => onFilter(name)} className={chip(filter === name, name === 'overdue' && counts.overdue > 0)}>
+              {FILTER_LABELS[name]}
+              <span className="ml-1.5 tabular-nums opacity-70">{counts[name]}</span>
+            </button>
+          ))}
+        </div>
       </div>
       {facets.length > 0 && (
         <div className="flex flex-wrap gap-2">

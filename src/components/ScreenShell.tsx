@@ -9,7 +9,7 @@ const tileOf = (title: string): string => TILES[[...title].reduce((sum, letter) 
 /** The heading every screen starts with; a shell says which phase fills it. `wide` is for tables, card grids and charts. */
 export function ScreenShell({ title, phase, wide = false, children }: Props) {
   return (
-    <section className={`space-y-5 ${wide ? '' : 'max-w-3xl'}`}>
+    <section className={`space-y-5 ${wide ? '' : 'mx-auto max-w-3xl'}`}>
       <div className="flex items-center gap-3">
         <span aria-hidden="true" className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg font-semibold text-white ${tileOf(title)}`}>
           {title.trim().charAt(0).toUpperCase()}

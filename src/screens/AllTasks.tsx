@@ -108,7 +108,7 @@ export default function AllTasks() {
           )}
           {groups.length > 0 && (
             <div aria-hidden="true" className="@container sticky top-0 z-[1] bg-paper-raised dark:bg-ink">
-              <div className={`hidden gap-x-4 border-y border-line px-2 py-2 text-xs text-ink-muted @4xl:grid dark:border-ink-muted ${TASK_COLUMNS}`}>
+              <div className={`hidden gap-x-4 border-y border-line px-2 py-2 text-xs font-medium text-ink-muted @4xl:grid [&>span+span]:border-l [&>span+span]:border-line [&>span+span]:pl-3 dark:[&>span+span]:border-ink-muted dark:border-ink-muted ${TASK_COLUMNS}`}>
                 <span className="pl-7">Task name</span>
                 <span>Status</span>
                 <span>Type</span>

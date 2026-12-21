@@ -52,7 +52,12 @@ function FindTask() {
 export function Shell() {
   useDeepWorkNotice();
   return (
-    <div className="min-h-screen bg-paper md:flex dark:bg-ink">
+    <div className="relative min-h-screen bg-paper md:flex dark:bg-ink">
+      <Link to="/" aria-label="Taskflow home" className="absolute left-[22px] top-2.5 hidden h-9 w-9 items-center justify-center rounded-xl bg-ink text-paper md:flex dark:bg-paper dark:text-ink">
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M5 12.5l4.5 4.5L19 7" />
+        </svg>
+      </Link>
       <nav
         aria-label="Primary"
         className="fixed inset-x-0 bottom-0 z-10 flex justify-around border-t border-line bg-paper-raised px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] md:static md:w-20 md:shrink-0 md:flex-col md:justify-start md:gap-3 md:border-t-0 md:bg-transparent md:px-2 md:pt-16 dark:border-ink-muted dark:bg-ink"

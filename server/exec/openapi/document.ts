@@ -107,6 +107,8 @@ export function buildOpenApi(routes: readonly RouteDoc[], serverUrl = '/api/exec
     tags: [
       { name: 'record', description: 'Projects, milestones, updates, the portfolio and the timeline' },
       { name: 'tasks', description: 'Tasks: capture, file, chase, close' },
+      { name: 'people', description: 'The people Ali works with: who asked for what, and who is waited on' },
+      { name: 'notes', description: 'Notes that belong to no project, tied to tasks, people and projects' },
       { name: 'history', description: 'What changed, who changed it, and undo' },
       { name: 'access', description: 'Proposals waiting for Ali, and API keys' },
       { name: 'execution', description: "Ali's weekly system: outcomes, Must Ships, deep work. A propose-scope key can read these, not change them" },

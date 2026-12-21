@@ -130,7 +130,7 @@ export function authenticate(db: Database.Database, options: AuthOptions = {}): 
 }
 
 // Express matches paths without regard to case, so this must too.
-const OWNER_ONLY = /^\/keys(\/|$)|^\/proposals\/[^/]+\/(approve|reject)\/?$/i;
+const OWNER_ONLY = /^\/(keys|calendar)(\/|$)|^\/proposals\/[^/]+\/(approve|reject)\/?$/i;
 const ownerOnly = () => new ApiError(403, 'FORBIDDEN', 'only Ali can do this; an API key cannot');
 
 /**

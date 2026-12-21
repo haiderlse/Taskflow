@@ -8,13 +8,15 @@ import { ragLine } from '../projects/store';
 import { requiresOwner } from '../tasks/transitions';
 import { restoreBlockers } from '../tasks/dependencies';
 import { takeBackNext } from '../tasks/repeat';
+import { takenBy } from '../people/store';
+import { restoreNoteLinks } from '../notes/store';
 import type { EntityType, Event } from '../../../src/shared/exec/eventSchemas';
 import { OPEN_STATUSES, type Task, type TaskStatus } from '../../../src/shared/exec/schemas';
 
 type Fields = Record<string, unknown>;
 
 /** A literal map, so a table name never comes from a request or a stored event. */
-const TABLES: Record<EntityType, ExecTable> = { project: 'projects', milestone: 'milestones', task: 'tasks', update: 'updates' };
+const TABLES: Record<EntityType, ExecTable> = { project: 'projects', milestone: 'milestones', task: 'tasks', update: 'updates', person: 'people', note: 'notes' };
 
 const conflict = (message: string, details?: unknown) => new ApiError(409, 'CONFLICT', message, details);
 
@@ -76,6 +78,10 @@ function assertRestorable(db: Database.Database, event: Event, result: Fields): 
       }
     }
   }
+  if (event.entityType === 'person') {
+    const other = takenBy(db, { name: String(result.name), aliases: Array.isArray(result.aliases) ? (result.aliases as string[]) : [] }, event.entityId);
+    if (other) throw conflict(`${other.name} goes by that name or alias now, so it cannot be given back`, { personId: other.id });
+  }
   if (event.entityType === 'milestone' && !exists(db, 'projects', result.projectId)) {
     throw conflict('the project of this milestone no longer exists');
   }
@@ -131,6 +137,13 @@ export function undoEvent(db: Database.Database, eventId: string, stamp: Stamp):
           { entityType: 'task', entityId: event.entityId, projectId: (task.projectId as string | null) ?? null, kind: 'undone', before: event.after, after: before, undoes: event.id },
           ctx
         );
+      }
+
+      // What a note is tied to lives in its own table too.
+      if (event.entityType === 'note' && 'links' in before) {
+        if (!rowOf(db, 'notes', event.entityId)) throw conflict('the note no longer exists, so this change cannot be undone');
+        restoreNoteLinks(db, event.entityId, before.links, ctx.now);
+        return recordEvent(db, { entityType: 'note', entityId: event.entityId, projectId: null, kind: 'undone', before: event.after, after: before, undoes: event.id }, ctx);
       }
 
       const table = TABLES[event.entityType];

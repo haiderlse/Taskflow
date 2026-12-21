@@ -9,7 +9,7 @@ import { judge } from '../proposals/gate';
 import { countPending, createProposal, decide, getProposal, listProposals, lookupFor, recordResult } from '../proposals/store';
 import type { Runner } from '../proposals/run';
 
-const WHAT = { task: 'task', project: 'project', milestone: 'milestone', update: 'update', event: 'event' } as const;
+const WHAT = { task: 'task', project: 'project', milestone: 'milestone', update: 'update', person: 'person', note: 'note', event: 'event' } as const;
 
 /**
  * Stands in front of every write from a key with the `propose` scope. A change

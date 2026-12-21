@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { AREAS, PROJECT_STATUSES, TASK_STATUSES, type Project, type ProjectSummary, type Settings, type Task } from '../../src/shared/exec/schemas';
+import { AREAS, PROJECT_STATUSES, RAGS, TASK_STATUSES, type Project, type ProjectSummary, type Settings, type Task } from '../../src/shared/exec/schemas';
 import { MILESTONE_STATUSES, type Milestone } from '../../src/shared/exec/projectSchemas';
 import type { TaskDependencies, TaskRef } from '../../src/shared/exec/dependencySchemas';
 import { PROPOSAL_STATUSES } from '../../src/shared/exec/accessSchemas';
@@ -8,24 +8,14 @@ import { describeRepeat } from '../../src/shared/exec/repeat';
 import { TASK_TYPES, TYPE_LABELS } from '../../src/shared/exec/categories';
 import { SOURCE_KINDS, type CaptureResult, type Source, type TaskDetail } from '../../src/shared/exec/captureSchemas';
 import { localClock } from '../../src/shared/exec/time';
-import type { Api, ApiResult } from './client';
+import type { Api } from './client';
+import { PROPOSALS, answer, id, linkedNoteLines, pick, query, reason, segment, taskLine, type Tool } from './toolKit';
+import { PEOPLE_TOOLS } from './peopleTools';
+import { NOTE_TOOLS } from './noteTools';
 
-/** What a tool answers: text for the model, and whether it is an error. */
-export type ToolAnswer = { text: string; isError?: boolean };
-
-export type Tool = {
-  name: string;
-  description: string;
-  input: z.ZodRawShape;
-  run: (args: Record<string, unknown>, api: Api, now: () => Date) => Promise<ToolAnswer>;
-};
-
-const PROPOSALS =
-  'With a propose-scope key, changes that are Ali\'s to decide are not made: the tool answers "Waiting for Ali\'s approval" and nothing changes until he approves in Taskflow. Do not retry or work around it.';
+export { answer, type Tool, type ToolAnswer } from './toolKit';
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'a date is YYYY-MM-DD');
-/** Not `.` or `..`: in a path those name another route, and no encoding takes that meaning away. */
-const id = z.string().min(1).refine((value) => !/^\.+$/.test(value), 'not an id');
 const repeat = z
   .string()
   .max(40)
@@ -33,40 +23,6 @@ const repeat = z
 const type = z.enum(TASK_TYPES).describe('The kind of work: decision (Ali must choose), follow_up (chase or wait on someone), deliverable (something to produce or send), meeting (hold or attend), review (a check of numbers, status or quality), routine (a habit or ritual kept on a rhythm), admin (paperwork, small chores), idea (not yet a commitment)');
 const area = z.enum(AREAS).describe("Where it belongs when it has no project: job (DVAGO), business (his own businesses), partner (ventures with partners), build (his software), future (pipeline, brand), personal. A task in a project takes the project's area");
 const tags = z.array(z.string().min(1).max(30)).max(12).describe('Short free labels such as a supplier or a theme: ["agp", "credit-terms"]. Stored lower case with hyphens');
-const reason = z.string().max(2000).optional().describe('Why you are making this change, in a sentence. It is recorded in the history and shown to Ali.');
-
-const show = (data: unknown): string => (typeof data === 'string' ? data : JSON.stringify(data, null, 2));
-
-/** Turns an API result into what the model reads. A proposal is not an error, but it is not "done" either. */
-export function answer(result: ApiResult, done?: (data: unknown) => string): ToolAnswer {
-  if (result.kind === 'ok') return { text: done ? done(result.data) : show(result.data) };
-  if (result.kind === 'proposed') {
-    return {
-      text: `Waiting for Ali's approval: ${result.proposal.summary}. Nothing has changed yet (proposal ${result.proposal.proposalId}). Tell the user it is waiting; do not retry.`,
-    };
-  }
-  const details = result.details === undefined ? '' : `\n${show(result.details)}`;
-  return { text: `Taskflow refused this (${result.code}): ${result.message}${details}`, isError: true };
-}
-
-const query = (params: Record<string, string | undefined>): string => {
-  const pairs = Object.entries(params).filter((pair): pair is [string, string] => pair[1] !== undefined && pair[1] !== '');
-  return pairs.length > 0 ? `?${new URLSearchParams(pairs).toString()}` : '';
-};
-
-/** An id as one piece of a path: whatever a model sends, it cannot name a different route. */
-const segment = (value: unknown): string => {
-  const text = String(value);
-  if (/^\.*$/.test(text)) throw new Error('not an id');
-  return encodeURIComponent(text);
-};
-
-/** The fields of `args` that were sent, under the names the API uses. */
-const pick = (args: Record<string, unknown>, names: string[]): Record<string, unknown> =>
-  Object.fromEntries(names.filter((name) => args[name] !== undefined).map((name) => [name, args[name]]));
-
-const taskLine = (task: Task): string =>
-  `${task.title} (id ${task.id}, ${task.status}${task.dueDate ? `, due ${task.dueDate}` : ''}${task.repeat ? `, repeats ${task.repeat}` : ''}${task.ownerName ? `, with ${task.ownerName}` : ''})`;
 
 const sourceLine = (source: Source): string =>
   `${source.kind}${source.fromName ? ` from ${source.fromName}` : ''}${source.title ? `: ${source.title}` : ''}${source.url ? ` ${source.url}` : ''}`;
@@ -113,7 +69,7 @@ function categoryLine(task: Task): string[] {
 }
 
 function detail(data: unknown): string {
-  const { task, sources, blockedBy, blocks } = data as TaskDetail;
+  const { task, sources, blockedBy, blocks, linkedNotes } = data as TaskDetail;
   const lines = [
     `${task.title} (id ${task.id})`,
     `Status: ${task.status}${task.dueDate ? ` · due ${task.dueDate}` : ''}${task.askedBy ? ` · asked by ${task.askedBy}` : ''}${task.ownerName ? ` · with ${task.ownerName}` : ''}${task.followUpDate ? ` · chase on ${task.followUpDate}` : ''}`,
@@ -126,6 +82,7 @@ function detail(data: unknown): string {
     ...(blockedBy && blockedBy.length > 0 ? [`Blocked by: ${blockedBy.map(refLine).join('; ')}`] : []),
     ...(blocks && blocks.length > 0 ? [`Blocks: ${blocks.map(refLine).join('; ')}`] : []),
     sources.length > 0 ? `Sources:\n${sources.map((item) => `- ${sourceLine(item)}`).join('\n')}` : 'Sources: none',
+    ...linkedNoteLines(linkedNotes),
   ];
   return lines.join('\n');
 }
@@ -153,7 +110,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: 'get_task',
-    description: 'One task in full: status, due date, who asked, the latest update, notes, and the sources it came from with their links. Use an id from capture, search or list_tasks.',
+    description: 'One task in full: status, due date, who asked, the latest update, notes, the sources it came from with their links, and the standalone notes linked to it. Use an id from capture, search or list_tasks.',
     input: { taskId: id },
     run: async (args, api) => answer(await api('GET', `/tasks/${segment(args.taskId)}`), detail),
   },
@@ -175,13 +132,13 @@ export const TOOLS: Tool[] = [
   {
     name: 'get_project_brief',
     description:
-      'The one document to read before doing anything on a project: goal, why, next move, people, links, milestones with their open tasks, what others owe Ali, the latest updates and the long context. Markdown by default; ask for json to get ids of milestones and tasks.',
+      'The one document to read before doing anything on a project: goal, why, next move, people, links, milestones with their open tasks, what others owe Ali, the latest updates, the standalone notes linked to it and the long context. Markdown by default; ask for json to get ids of milestones and tasks.',
     input: { projectId: id.describe('From get_portfolio or search'), format: z.enum(['md', 'json']).default('md') },
     run: async (args, api) => answer(await api('GET', `/projects/${segment(args.projectId)}/brief?format=${segment(args.format ?? 'md')}`)),
   },
   {
     name: 'search',
-    description: 'Full-text search over project names, goals and context, milestones, tasks and updates. Matches the start of words. Answers up to 50 results with the entity type, its id and its project id.',
+    description: 'Full-text search over project names, goals and context, milestones, tasks, updates, people and notes. Matches the start of words. Answers up to 50 results with the entity type (project, milestone, task, update, person or note), its id and its project id.',
     input: { query: z.string().min(1).max(200) },
     run: async (args, api) => answer(await api('GET', `/search${query({ q: String(args.query) })}`)),
   },
@@ -438,6 +395,51 @@ export const TOOLS: Tool[] = [
     description: 'The changes this key proposed and whether Ali has approved, rejected or not yet decided them. Check it before proposing the same change again.',
     input: { status: z.enum(PROPOSAL_STATUSES).optional() },
     run: async (args, api) => answer(await api('GET', `/proposals${query({ status: args.status as string | undefined })}`)),
+  },
+  ...PEOPLE_TOOLS,
+  ...NOTE_TOOLS,
+  {
+    name: 'update_project',
+    description: `Change a project's card: name, area, goal, why, next move, RAG colour, the long notes, or its status (active, done, archived: archiving is how a project is put away; nothing is deleted). Send only the fields that change. ${PROPOSALS}`,
+    input: {
+      projectId: id.describe('From get_portfolio, list_projects or search'),
+      name: z.string().min(1).max(120).optional(),
+      area: z.enum(AREAS).optional(),
+      goal: z.string().max(500).optional().describe('What finished means, in one line'),
+      why: z.string().max(4000).optional(),
+      nextMove: z.string().max(500).optional().describe('The one next step, in one line'),
+      rag: z.enum(RAGS).optional().describe('green, amber, red, or none'),
+      notes: z.string().max(20000).optional().describe('The long context. This replaces the whole text: read it first with get_project_brief'),
+      status: z.enum(PROJECT_STATUSES).optional(),
+      reason,
+    },
+    run: async (args, api) => {
+      const patch = pick(args, ['name', 'area', 'goal', 'why', 'nextMove', 'rag', 'notes', 'status']);
+      if (Object.keys(patch).length === 0) return { text: 'Nothing to change: send at least one field besides projectId.', isError: true };
+      const changed = await api('PATCH', `/projects/${segment(args.projectId)}`, { ...patch, ...pick(args, ['reason']) });
+      return answer(changed, (data) => {
+        const project = data as Project;
+        return `Updated project “${project.name}” (id ${project.id}): ${project.status}, RAG ${project.rag}, changed ${Object.keys(patch).join(', ')}.`;
+      });
+    },
+  },
+  {
+    name: 'delete_task',
+    description: `Delete a task for good. Only an item still in the inbox can be deleted (a stray or duplicate capture); a task past the inbox keeps its history, so end it with update_task and status killed instead. ${PROPOSALS}`,
+    input: { taskId: id.describe('From list_tasks or search'), reason },
+    run: async (args, api) => {
+      const gone = await api('DELETE', `/tasks/${segment(args.taskId)}`, pick(args, ['reason']));
+      if (gone.kind === 'error' && gone.code === 'DELETE_NOT_ALLOWED') {
+        return { text: 'Taskflow refused this: only an inbox item can be deleted. To end this task, call update_task with status killed.', isError: true };
+      }
+      return answer(gone, () => `Deleted task ${String(args.taskId)}.`);
+    },
+  },
+  {
+    name: 'delete_milestone',
+    description: `Delete a milestone from its project. Its tasks stay in the project, no longer under any milestone. ${PROPOSALS}`,
+    input: { milestoneId: id.describe('From get_project_brief (json) or search'), reason },
+    run: async (args, api) => answer(await api('DELETE', `/milestones/${segment(args.milestoneId)}`, pick(args, ['reason'])), () => `Deleted milestone ${String(args.milestoneId)}; its tasks stay in the project.`),
   },
 ];
 

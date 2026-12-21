@@ -12,6 +12,7 @@ import type { Project, Task } from '../../../src/shared/exec/schemas';
 import type { Milestone } from '../../../src/shared/exec/projectSchemas';
 import type { Brief, History, Portfolio, Timeline } from '../../../src/shared/exec/recordViews';
 import { listEvents } from '../events/store';
+import { listNoteRefs } from '../notes/store';
 
 /** Today's calendar date in the settings time zone: where "overdue" and "days since" are counted from. */
 export function todayOf(db: Database.Database, now: string): string {
@@ -57,6 +58,7 @@ export function loadBrief(db: Database.Database, projectId: string, today: strin
       tasks,
       updates: listUpdates(db, projectId, BRIEF_UPDATES),
       timeZone: getSettings(db).timezone,
+      notes: listNoteRefs(db, 'project', projectId),
     },
     today
   );

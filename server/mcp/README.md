@@ -14,7 +14,7 @@ In Taskflow open **Settings → API keys**, give the app a name (`hermes`,
 | Scope | What the agent can do |
 |---|---|
 | `read` | Read everything; change nothing |
-| `propose` (the one to use for an agent) | Read; capture into the inbox; create projects, milestones and tasks; add updates; chase; change and link the items it created in the last 24 hours. Closing or killing a task, moving a due date, changing a milestone's dates, status or place, changing a project's RAG, goal or status, linking or unlinking a task it did not just create, deleting and undoing all become proposals that wait for Ali |
+| `propose` (the one to use for an agent) | Read; capture into the inbox; create projects, milestones and tasks; add people and notes; add updates; chase; change and link the items it created in the last 24 hours. Closing or killing a task, moving a due date, changing a milestone's dates, status or place, changing a project's RAG, goal or status, linking or unlinking a task it did not just create, changing a person it did not just add, changing or relinking a note it did not just add, deleting and undoing all become proposals that wait for Ali |
 | `write` | Everything Ali can do, except hand out keys and decide proposals |
 
 The key is shown once. One key per app: the name is how the app appears in the
@@ -82,7 +82,7 @@ mcp_servers:
       TASKFLOW_API_KEY: tf_your_key_here
 ```
 
-Restart Hermes and its tool list should show the nineteen tools below, prefixed
+Restart Hermes and its tool list should show the twenty-six tools below, prefixed
 with the server name. If your Hermes version names the section differently,
 the three values are what matter.
 
@@ -173,24 +173,31 @@ address for an assistant not built in. Keys made by hand keep working as before.
 | Tool | Does | Waits for Ali? |
 |---|---|---|
 | `get_portfolio` | Every project by area, with RAG, next move, current milestone and counts | no |
-| `get_project_brief` | One project in full: markdown, or JSON with ids | no |
-| `search` | Full-text search over projects, milestones, tasks and updates | no |
+| `get_project_brief` | One project in full, the notes linked to it included: markdown, or JSON with ids | no |
+| `search` | Full-text search over projects, milestones, tasks, updates, people and notes; each result says which it is | no |
 | `list_tasks` | Tasks by project, milestone, status, overdue, owed to Ali | no |
 | `list_projects` | Every project with id, area, status, RAG and open tasks; filter by area, status or part of the name | no |
 | `get_timeline` | Dated milestones and due tasks between two dates | no |
 | `list_proposals` | What this key proposed and what Ali decided | no |
 | `capture` | Files an ask (a mail, a message, a meeting action) into the inbox with its source and link. The same source is never filed twice | no |
-| `get_task` | One task in full, with the sources it came from | no |
+| `get_task` | One task in full, with the sources it came from and the notes linked to it | no |
 | `add_task_update` | The latest news on any task, in one line; changes nothing else | no |
 | `create_project` | A new project | no |
 | `create_milestone` | A milestone, at the end or at a `position` (1 is first). Its definition of done is its acceptance criteria | no |
 | `update_milestone` | Changes a milestone's title, definition of done, dates, status or position | yes for a milestone this key did not create in the last 24 hours |
+| `update_project` | Changes a project's card: name, area, goal, why, next move, RAG, notes, or status (archive included) | yes |
+| `delete_task` | Deletes an inbox item for good; a task past the inbox is ended with `update_task` (status killed) instead | yes |
+| `delete_milestone` | Deletes a milestone; its tasks stay in the project | yes |
 | `create_task` | A task, optionally into a project and milestone, with a due date, acceptance criteria, a repeat rule, the tasks it waits on (`blockedBy`) or someone it is waiting on | no |
 | `add_update` | An update, decision, risk or meeting note in a project's log | no |
 | `chase` | Records that an owed task was chased and when to chase next | only if it also moves the due date |
 | `update_task` | Changes a task, its acceptance criteria included | yes when it closes or kills the task or ties it to a weekly outcome, a Must Ship or a day; and for any change (a due date included) to a task this key did not create in the last 24 hours |
 | `add_task_dependency` | Makes a task wait on another (`blockedBy`); a loop is refused | yes for a task this key did not create in the last 24 hours |
 | `remove_task_dependency` | Stops a task waiting on another | yes for a task this key did not create in the last 24 hours |
+| `list_people` | Everyone Taskflow knows, with role, organisation, other names, and how many open asks came from each and how many tasks wait on each | no |
+| `get_person` | One person by id, name or alias: their details, the open tasks they asked for, the tasks waiting on them and the notes linked to them | no |
+| `upsert_person` | Adds a person, or updates the one who already goes by the name: aliases are added, role, organisation and notes replace | no to add; yes to change a person this key did not add in the last 24 hours |
+| `add_note` | A note that belongs to no single project (decision, person, meeting, reference), in markdown, linked to tasks, people (by id, name or alias) and projects | no |
 
 When a change waits, the tool answers `Waiting for Ali's approval: <what>` and
 nothing has changed. Ali sees it under **Proposals** (a count appears in the
@@ -236,6 +243,24 @@ Ali's, the change waits for him.
 | `Taskflow refused this (UNAUTHORIZED)` | The key is mistyped or was revoked: make a new one |
 | `Taskflow is not reachable at …` | The API is not running: `systemctl --user status taskflow-api` |
 | `Taskflow refused this (FORBIDDEN): this key can only read` | The key has the `read` scope |
+
+## People
+
+A person has a name, other names they go by (`aliases`), an organisation, a role and notes. Nothing on a task
+points at a person: a task belongs to one when its "asked by" (`askedBy`) or "waiting on" (`ownerName`,
+`waitingOn` in `create_task`) reads as the person's name or an alias, in any case. So write those names the way
+the person is known, or add the spelling that mail uses as an alias with `upsert_person`. Two people never share
+a name or an alias; the API refuses it (409) and names who has it. People are never made from the names already
+on tasks: add the ones worth knowing.
+
+## Notes
+
+A note is a `decision`, a `person` note, a `meeting` or a `reference`: a title, a markdown body and, when it has
+one, the day it is about. It belongs to no project, and can be linked to any number of tasks, people and
+projects; every link must exist when it is made. `add_note` files one. A linked note is listed (id, kind, title,
+date) by `get_task`, `get_person` and `get_project_brief`, and `search` finds notes by title and body. Changing
+a note or its links is done through the HTTP API (`/api/exec/notes`); there is no tool for it, nor one that
+reads a note's body. A project's own dated log is still `add_update`.
 
 ## Categories
 

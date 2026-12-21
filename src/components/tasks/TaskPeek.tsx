@@ -8,6 +8,8 @@ import { useSettings } from '../../api/settings';
 import { describeRepeat } from '../../shared/exec/repeat';
 import { TYPE_LABELS } from '../../shared/exec/categories';
 import { formatDay } from '../../shared/exec/dates';
+import { usePersonLookup } from '../../lib/usePersonLookup';
+import { isOwed } from '../../shared/exec/portfolio';
 import { SourceLinks } from '../inbox/SourceLinks';
 import { DuePicker } from '../quickAdd/DuePicker';
 import { Icon } from '../Icon';
@@ -46,6 +48,10 @@ export function TaskPeek({ task, project, today, completing, onComplete }: Props
   ].filter((fact): fact is { name: string; value: string } => fact !== null);
   const move = (status: TaskStatus) => status !== task.status && setTask.mutate({ id: task.id, patch: { status } }, { onError: report('move it') });
   const setDue = (dueDate: string | null) => setTask.mutate({ id: task.id, patch: { dueDate } }, { onError: report('set the due date') });
+  const personOf = usePersonLookup();
+  const asker = personOf(task.askedBy);
+  // The owner's name outlives the wait; it is only who the task waits on while it is delegated or waiting.
+  const owner = isOwed(task) ? personOf(task.ownerName) : null;
 
   return (
     <section aria-label={task.title} className="space-y-4 border-t border-line px-3 pb-4 pt-3 text-sm md:pl-11 dark:border-ink-muted">
@@ -98,6 +104,18 @@ export function TaskPeek({ task, project, today, completing, onComplete }: Props
         <p>
           <span className="text-ink-muted">Waits on: </span>
           <span>{blockers.map((other) => other.title).join(' · ')}</span>
+        </p>
+      )}
+      {asker && (
+        <p>
+          <span className="text-ink-muted">Asked by </span>
+          <Link to={`/people/${asker.id}`} className="underline">{asker.name}</Link>
+        </p>
+      )}
+      {owner && (
+        <p>
+          <span className="text-ink-muted">Waiting on </span>
+          <Link to={`/people/${owner.id}`} className="underline">{owner.name}</Link>
         </p>
       )}
       <SourceLinks taskId={task.id} />

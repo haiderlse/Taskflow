@@ -3,7 +3,7 @@ import { formatDay, isCalendarDate } from '../shared/exec/dates';
 
 /** One history row in plain words: what changed, on what, from what to what. */
 
-const ENTITY_WORDS: Record<Event['entityType'], string> = { project: 'Project', milestone: 'Milestone', task: 'Task', update: 'Update' };
+const ENTITY_WORDS: Record<Event['entityType'], string> = { project: 'Project', milestone: 'Milestone', task: 'Task', update: 'Update', person: 'Person', note: 'Note' };
 
 /** Stamps the server sets alongside a status change; they add nothing a reader wants. */
 const QUIET_FIELDS = new Set(['processedAt', 'delegatedAt', 'closedAt', 'rolledAt', 'rollCount', 'updatedAt']);

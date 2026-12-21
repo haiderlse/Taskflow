@@ -23,6 +23,10 @@ export default function Portfolio() {
   return (
     <ScreenShell title="Portfolio" wide>
       <NewProjectForm />
+      <p className="flex gap-4 text-sm">
+        <Link to="/people" className="underline">People</Link>
+        <Link to="/notes" className="underline">Notes</Link>
+      </p>
       {query.isError && <LoadError what="the portfolio" error={query.error} onRetry={() => void query.refetch()} />}
       {!query.data && !query.isError && <Loading what="the portfolio" lines={5} />}
       {query.data && areas.length === 0 && <EmptyState title="No projects yet. Name one above to start." />}

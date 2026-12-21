@@ -9,7 +9,7 @@ import { BadRequestError } from './db/sql';
 import { prepareExecDb } from './exec/db/prepare';
 import { createExecRouter, refuseCrossSiteWrites } from './exec/router';
 import { accessConfig, createAccessVerifier, verifyAccess } from './exec/auth/access';
-import { backupDir, backupSameDiskAllowed, execDbPath, isLoopback, ownerEmail } from './config';
+import { backupDir, backupSameDiskAllowed, calendarConfig, execDbPath, isLoopback, ownerEmail } from './config';
 import { hostName, resolveCaller } from './exec/auth/caller';
 import { nowIso } from './exec/clock';
 import { ApiError } from './exec/http';
@@ -89,7 +89,9 @@ export function createApp(injected?: Database.Database, execInjected?: Database.
   const owner = execOptions?.ownerEmail ?? (underTestRunner() ? undefined : ownerEmail(process.env));
   const accessSettings = underTestRunner() ? undefined : accessConfig(process.env);
   const access = execOptions?.access ?? (accessSettings ? createAccessVerifier(accessSettings) : undefined);
-  app.use('/api/exec', createExecRouter(execDb, { ...execOptions, ownerEmail: owner, access }));
+  // Under the test runner the calendar's link comes from the test too: a test never fetches the real one.
+  const calendar = execOptions?.calendar ?? (underTestRunner() ? undefined : { config: calendarConfig(process.env) });
+  app.use('/api/exec', createExecRouter(execDb, { ...execOptions, ownerEmail: owner, access, calendar }));
   // Under the test runner sign-in comes from the test, never from the machine's environment.
   const oauth = execOptions?.oauth ?? (underTestRunner() ? undefined : oauthConfig(process.env));
   // The connector for AIs that are not on this machine. Always needs a key or an approved app's token; see server/mcp/http.ts.

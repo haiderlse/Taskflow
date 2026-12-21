@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { areaSchema, calendarDateSchema, projectSchema, ragSchema, taskSchema, taskStatusSchema } from './schemas';
 import { milestoneSchema, milestoneStatusSchema, updateSchema } from './projectSchemas';
 import { entityTypeSchema, eventSchema } from './eventSchemas';
+import { noteRefSchema } from './noteSchemas';
 
 /** What the read routes answer: the portfolio, a project's brief, the timeline and search. */
 
@@ -51,6 +52,8 @@ export const briefSchema = z.object({
   updates: z.array(updateSchema.extend({ date: calendarDateSchema })),
   /** The project's notes. */
   context: z.string(),
+  /** The standalone notes tied to this project, newest first. */
+  linkedNotes: z.array(noteRefSchema),
 });
 export type Brief = z.infer<typeof briefSchema>;
 

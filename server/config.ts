@@ -105,3 +105,40 @@ export function backupPingUrl(env: Record<string, string | undefined>): string |
   }
   return raw;
 }
+
+/**
+ * The private iCal link of Ali's calendar. Undefined leaves the calendar import
+ * off: nothing is scheduled and nothing is fetched. Anyone who has the link can
+ * read the calendar, so it lives in the service's environment and is never put
+ * in an error, a log line or an answer.
+ */
+export function calendarIcsUrl(env: Record<string, string | undefined>): string | undefined {
+  const raw = env.TASKFLOW_CALENDAR_ICS_URL?.trim();
+  if (raw === undefined || raw === '') return undefined;
+  if (!/^https:\/\/\S+$/i.test(raw) || !URL.canParse(raw) || new URL(raw).protocol !== 'https:') {
+    throw new Error('TASKFLOW_CALENDAR_ICS_URL must be an https URL');
+  }
+  return raw;
+}
+
+const DEFAULT_CALENDAR_DAYS_AHEAD = 14;
+
+/** How many days after today the calendar import reaches. */
+export function calendarDaysAhead(env: Record<string, string | undefined>): number {
+  const raw = env.TASKFLOW_CALENDAR_DAYS_AHEAD;
+  if (raw === undefined || raw === '') return DEFAULT_CALENDAR_DAYS_AHEAD;
+  const days = Number(raw);
+  if (!/^\d+$/.test(raw) || days < 1 || days > 60) {
+    throw new Error(`TASKFLOW_CALENDAR_DAYS_AHEAD must be a whole number from 1 to 60, got "${raw}"`);
+  }
+  return days;
+}
+
+export type CalendarConfig = { icsUrl: string; daysAhead: number };
+
+/** What the calendar import runs with, or undefined while it is off. Both values are checked either way. */
+export function calendarConfig(env: Record<string, string | undefined>): CalendarConfig | undefined {
+  const icsUrl = calendarIcsUrl(env);
+  const daysAhead = calendarDaysAhead(env);
+  return icsUrl === undefined ? undefined : { icsUrl, daysAhead };
+}

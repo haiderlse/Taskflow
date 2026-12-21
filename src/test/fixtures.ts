@@ -4,6 +4,8 @@ import type { Outcome, Project, ProjectSummary, Settings, Task, Week, WeekLookup
 import type { Milestone, Update } from '../shared/exec/projectSchemas';
 import type { Event } from '../shared/exec/eventSchemas';
 import type { Brief } from '../shared/exec/recordViews';
+import type { PersonSummary } from '../shared/exec/peopleSchemas';
+import type { Note } from '../shared/exec/noteSchemas';
 
 export const SETTINGS: Settings = {
   timezone: 'Asia/Karachi',
@@ -197,7 +199,7 @@ export function makeEvent(overrides: Partial<Event> = {}): Event {
 /** An empty brief for a project, read on 13 Dec 2026, unless overridden. */
 export function makeBrief(overrides: Partial<Brief> = {}): Brief {
   const project = overrides.project ?? makeProject();
-  return { today: '2026-12-13', project, milestones: [], otherTasks: [], owedToMe: [], updates: [], context: project.notes, ...overrides };
+  return { today: '2026-12-13', project, milestones: [], otherTasks: [], owedToMe: [], updates: [], context: project.notes, linkedNotes: [], ...overrides };
 }
 
 /** A work Must Ship for Tuesday 29 Sep 2026, planned, unless overridden. */
@@ -277,3 +279,37 @@ export const makeScoreboard = (overrides: Partial<Scoreboard> = {}): Scoreboard 
   strip: ['2026-09-21', '2026-09-22', '2026-09-23', '2026-09-24', '2026-09-25'].map((date) => ({ date, status: null })),
   ...overrides,
 });
+
+/** A person as the list returns them: no aliases, nothing open, unless overridden. */
+export function makePerson(overrides: Partial<PersonSummary> = {}): PersonSummary {
+  counter += 1;
+  return {
+    id: `a0000000-0000-4000-8000-${String(counter).padStart(12, '0')}`,
+    name: `Person ${counter}`,
+    aliases: [],
+    org: '',
+    role: '',
+    notes: '',
+    createdAt: STAMP,
+    updatedAt: STAMP,
+    openAsks: 0,
+    openWaiting: 0,
+    ...overrides,
+  };
+}
+
+/** A decision note with no body, date or links, unless overridden. */
+export function makeNote(overrides: Partial<Note> = {}): Note {
+  counter += 1;
+  return {
+    id: `b0000000-0000-4000-8000-${String(counter).padStart(12, '0')}`,
+    kind: 'decision',
+    title: `Note ${counter}`,
+    body: '',
+    date: null,
+    links: [],
+    createdAt: STAMP,
+    updatedAt: STAMP,
+    ...overrides,
+  };
+}

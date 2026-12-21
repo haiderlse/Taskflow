@@ -57,12 +57,13 @@ const TASK_BAR_HEIGHT = 9;
 
 /** A task that has a start date: a thinner bar than a milestone's, red when overdue and grey when done. */
 function TaskBar({ bar, project, scale, y, today }: { bar: TimelineTaskBar; project: string; scale: Scale; y: number; today: string }) {
-  const x = scale.start(bar.from);
+  // A sliver is left free at each end, so two bars on neighbouring days do not read as one.
+  const x = scale.start(bar.from) + 1;
   const state = !OPEN_STATUSES.includes(bar.status) ? 'done' : bar.dueDate < today ? 'overdue' : 'due';
   const span = bar.startDate === bar.dueDate ? formatDay(bar.dueDate, today) : `${formatDay(bar.startDate, today)} to ${formatDay(bar.dueDate, today)}`;
   const label = `${project}: task ${bar.title}, ${span}${state === 'due' ? '' : `, ${state}`}`;
   return (
-    <rect role="img" aria-label={label} x={x} y={y - TASK_BAR_HEIGHT / 2} width={Math.max(scale.end(bar.to) - x, 3)} height={TASK_BAR_HEIGHT} rx={4} className={DOT_FILL[state]}>
+    <rect role="img" aria-label={label} x={x} y={y - TASK_BAR_HEIGHT / 2} width={Math.max(scale.end(bar.to) - 1 - x, 3)} height={TASK_BAR_HEIGHT} rx={4} className={DOT_FILL[state]}>
       <title>{label}</title>
     </rect>
   );

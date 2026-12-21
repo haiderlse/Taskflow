@@ -9,7 +9,9 @@ const day = (date: string | null, today: string): string => (date === null ? '' 
 /** The chart as a table, for a screen reader: the same rows in the same order, with their dates in words. */
 export function GanttTable({ name, model, today }: { name: string; model: GanttModel; today: string }) {
   return (
-    <table aria-label={`${name}: milestones and tasks by date`} className="sr-only">
+    <div className="sr-only">
+      {/* The wrapper is what hides it: a table ignores the one-pixel box and would widen the page. */}
+      <table aria-label={`${name}: milestones and tasks by date`}>
       <thead>
         <tr>
           <th scope="col">Item</th>
@@ -41,6 +43,7 @@ export function GanttTable({ name, model, today }: { name: string; model: GanttM
           </Fragment>
         ))}
       </tbody>
-    </table>
+      </table>
+    </div>
   );
 }

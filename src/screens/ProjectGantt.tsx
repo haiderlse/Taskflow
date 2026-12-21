@@ -81,7 +81,7 @@ export default function ProjectGantt() {
           {selected && <GanttPanel key={selected.id} task={selected} saving={saving} onSave={(dates) => reschedule(selected, dates, close)} onClose={close} />}
           {!empty && (
             <p className={HINT}>
-              Drag a bar to move a task, or an end of it to change one date; or select it (click, or Tab then Enter) and type the dates. A diamond is a task with one date. Red is overdue, grey is done. An arrow runs from a task to the one that waits on it; a dashed red arrow and a yellow mark mean the waiting task starts before the other is due.
+              With a mouse, drag a bar to move a task, or an end of it to change one date. Or select it (click or tap, or Tab then Enter) and type the dates. A diamond is a task with one date. Red is overdue, grey is done. An arrow runs from a task to the one that waits on it; a dashed red arrow and a yellow mark mean the waiting task starts before the other is due.
             </p>
           )}
           <UndatedTasks tasks={model.undated} done={model.undatedDone} onSelect={(task) => setSelectedId(task.id)} />

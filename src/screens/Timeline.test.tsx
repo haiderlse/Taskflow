@@ -98,8 +98,8 @@ describe('task bars on the timeline', () => {
   it('draws a started task as a bar from its start to its due date, and says so', () => {
     renderWithProviders(<MemoryRouter><TimelineChart timeline={timeline({ rows: [started], today: '2026-12-17' })} zoom="week" /></MemoryRouter>);
     const bar = screen.getByRole('img', { name: 'Eluvo: task Task b, Mon 14 Dec to Wed 16 Dec, overdue' });
-    expect(Number(bar.getAttribute('x'))).toBeCloseTo(LABEL_WIDTH + DAY);
-    expect(Number(bar.getAttribute('width'))).toBeCloseTo(3 * DAY);
+    expect(Number(bar.getAttribute('x'))).toBeCloseTo(LABEL_WIDTH + DAY + 1);
+    expect(Number(bar.getAttribute('width'))).toBeCloseTo(3 * DAY - 2);
     expect(screen.getByRole('img', { name: 'Eluvo: task Task c, Wed 16 Dec to Fri 18 Dec, done' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Eluvo: task Sign off the wording, due Thu 17 Dec' })).toBeInTheDocument();
   });

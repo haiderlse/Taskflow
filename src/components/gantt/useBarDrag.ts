@@ -15,7 +15,7 @@ type Handlers = {
 const datesOf = (task: GanttTask): TaskDates => ({ startDate: task.startDate, dueDate: task.dueDate });
 
 /**
- * Dragging a bar or one of its edges with a mouse, a pen or a finger. The distance is
+ * Dragging a bar or one of its edges with a mouse or a pen (a finger scrolls the chart, and a tap opens the panel). The distance is
  * read in screen pixels and turned into whole days by the width a day has on screen
  * right now, so it is right at any zoom and any size of chart. Nothing is saved
  * until the pointer is let go; a press that moved less than half a day is a click.
@@ -34,7 +34,8 @@ export function useBarDrag(svg: RefObject<SVGSVGElement | null>, unitsPerDay: nu
   const handlers = useCallback(
     (task: GanttTask, mode: DragMode): Handlers => ({
       onPointerDown: (event) => {
-        if (event.button !== 0) return;
+        // A finger on the chart is scrolling it: a swipe that happens to start on a bar must not move a task. Touch uses the panel.
+        if (event.button !== 0 || event.pointerType === 'touch') return;
         event.stopPropagation();
         dropped.current = false;
         event.currentTarget.setPointerCapture?.(event.pointerId);

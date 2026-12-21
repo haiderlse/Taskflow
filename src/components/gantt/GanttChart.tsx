@@ -31,8 +31,8 @@ function GroupRow({ line, today }: { line: GroupLine; today: string }) {
     <g>
       <rect aria-hidden="true" x={0} y={y - ROW / 2} width={WIDTH} height={ROW} className="fill-paper dark:fill-ink-muted/15" />
       <text x={PAD} y={y + 4} className="fill-ink text-[12px] font-semibold dark:fill-paper">
-        {group.title.length > 26 && <title>{group.title}</title>}
-        {clip(group.title, 26)}
+        {group.title.length > 24 && <title>{group.title}</title>}
+        {clip(group.title, 24)}
       </text>
       {group.milestone && box && (
         <rect role="img" aria-label={milestoneLabel(group, today)} x={box.x} y={y - MILESTONE_HEIGHT / 2} width={Math.max(box.width, 3)} height={MILESTONE_HEIGHT} rx={2} strokeWidth={1.5} className={BAR_FILL[group.milestone.status]}>
@@ -63,7 +63,7 @@ export function GanttChart({ gantt, model, from, to, zoom, selectedId, pending, 
         role="group"
         aria-label={`Gantt chart of ${gantt.name} from ${formatDay(from, today)} to ${formatDay(to, today)}`}
         viewBox={`0 0 ${WIDTH} ${layout.height}`}
-        className="w-full min-w-[720px] select-none font-sans"
+        className="w-full min-w-[880px] select-none font-sans"
       >
         {layout.rows.map((line) => (line.kind === 'group' ? <GroupRow key={`g-${line.group.key}`} line={line} today={today} /> : null))}
         {axisTicks(from, to, zoom).map((tick) => (

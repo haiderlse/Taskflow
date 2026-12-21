@@ -88,6 +88,8 @@ describe('/projects/:id/gantt', () => {
     serve();
     await open();
     const table = screen.getByRole('table', { name: 'Eluvo: milestones and tasks by date' });
+    // Hidden by its wrapper: a table would not stay inside the one-pixel box, and would widen the page.
+    expect(table.parentElement).toHaveClass('sr-only');
     const rows = within(table).getAllByRole('row').map((row) => [...row.children].map((cell) => cell.textContent));
     expect(rows[0]).toEqual(['Item', 'Start', 'Due', 'State', 'Waits on']);
     expect(rows[1]).toEqual(['Milestone: Coach sign-off', 'Mon 7 Dec', 'Fri 18 Dec', 'Active', '']);
@@ -156,6 +158,18 @@ describe('/projects/:id/gantt', () => {
     expect(num(rectOf(bar(/^Draft the wording/)), 'x')).toBeCloseTo(X('2026-12-16'));
     fireEvent.pointerUp(target, { pointerId: 1, clientX: 400 + DAY * 2.3 });
     await waitFor(() => expect(patches(calls)).toEqual([['/api/exec/tasks/t-draft', { startDate: '2026-12-16', dueDate: '2026-12-19' }]]));
+  });
+
+  it('does not move a task under a finger: a swipe scrolls the chart, and a tap opens the panel', async () => {
+    const calls = serve();
+    await open();
+    const target = rectOf(bar(/^Draft the wording/));
+    fireEvent.pointerDown(target, { button: 0, pointerId: 1, pointerType: 'touch', clientX: 400 });
+    fireEvent.pointerMove(target, { pointerId: 1, pointerType: 'touch', clientX: 400 + DAY * 3 });
+    fireEvent.pointerUp(target, { pointerId: 1, pointerType: 'touch', clientX: 400 + DAY * 3 });
+    fireEvent.click(target);
+    expect(screen.getByRole('form', { name: 'Dates of Draft the wording' })).toBeInTheDocument();
+    expect(patches(calls)).toEqual([]);
   });
 
   it('changes only the due date from the right edge and only the start from the left', async () => {

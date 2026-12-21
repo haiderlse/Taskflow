@@ -188,7 +188,7 @@ address for an assistant not built in. Keys made by hand keep working as before.
 | `update_project` | Changes a project's card: name, area, goal, why, next move, RAG, notes, or status (archive included) | yes |
 | `delete_task` | Deletes an inbox item for good; a task past the inbox is ended with `update_task` (status killed) instead | yes |
 | `delete_milestone` | Deletes a milestone; its tasks stay in the project | yes |
-| `create_task` | A task, optionally into a project and milestone, with a due date, acceptance criteria, a repeat rule, the tasks it waits on (`blockedBy`) or someone it is waiting on | no |
+| `create_task` | A task, optionally into a project and milestone, with a start date and a due date, acceptance criteria, a repeat rule, the tasks it waits on (`blockedBy`) or someone it is waiting on | no |
 | `add_update` | An update, decision, risk or meeting note in a project's log | no |
 | `chase` | Records that an owed task was chased and when to chase next | only if it also moves the due date |
 | `update_task` | Changes a task, its acceptance criteria included | yes when it closes or kills the task or ties it to a weekly outcome, a Must Ship or a day; and for any change (a due date included) to a task this key did not create in the last 24 hours |

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { ScreenShell } from '../components/ScreenShell';
 import { LoadError } from '../components/LoadError';
 import { Loading } from '../components/Loading';
@@ -53,7 +53,7 @@ export default function ProjectDetail() {
   if (!detail.data) return <ScreenShell title="Project" back={{ to: '/projects', label: 'All projects' }}><Loading what="the project" lines={5} /></ScreenShell>;
   const { project, outcomes } = detail.data;
   return (
-    <ScreenShell title={project.name} back={{ to: '/projects', label: 'All projects' }}>
+    <ScreenShell title={project.name} back={{ to: '/projects', label: 'All projects' }} actions={<Link to={`/projects/${id}/gantt`} className={SECONDARY}>Gantt chart</Link>}>
       <BriefHeader
         project={project}
         pending={save.isPending}

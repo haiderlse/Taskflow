@@ -40,6 +40,7 @@ export function makeTask(overrides: Partial<Task> = {}): Task {
     mustShipId: null,
     milestoneId: null,
     scheduledDate: null,
+    startDate: null,
     dueDate: null,
     ownerName: null,
     expectedOutput: null,

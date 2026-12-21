@@ -105,8 +105,20 @@ of every change, each with an Undo. "Brief as markdown" opens the same brief as
 a text document for an AI to read.
 
 `/projects/timeline` draws one row per project: a bar for each dated milestone,
-a dot for each due task (red when overdue) and a line for today, over two
-weeks, six weeks or a quarter.
+a thinner bar for each task that has a start date, a dot for each other due
+task (red when overdue) and a line for today, over two weeks, six weeks or a
+quarter.
+
+"Gantt chart" on a project's page (`/projects/:id/gantt`) draws that one
+project: a heading row per milestone with its bar, then a row per dated task —
+a bar from its start date to its due date, or a diamond when it has only one of
+the two. Done tasks are grey, overdue ones red, and tasks with no date sit
+under "Undated" below the chart. An arrow runs from a task to each task that
+waits on it; a dashed red arrow and a yellow mark say the waiting task starts
+before the other is due. With a mouse, drag a bar to move both dates or one end
+of it to move one; or select a row (click, tap, or Tab then Enter) and type the
+dates. Either way the change is an ordinary task change: it is in the history
+and the toast offers Undo. A task's start date is never after its due date.
 
 ## All tasks three ways, and the dashboard
 
@@ -185,7 +197,8 @@ belong to one milestone of its own project. The API under `/api/exec`:
 | GET `/portfolio` | every project that is not archived, grouped by area, with its counts |
 | GET `/projects/:id/brief` (`?format=md` for markdown) | the one document to read first about a project |
 | GET `/projects/:id/history?limit=` | the project's changes, with a title for everything they mention |
-| GET `/timeline?from=&to=&projects=` | milestone bars and due tasks between two dates (at most 800 days) |
+| GET `/timeline?from=&to=&projects=` | milestone bars, bars for tasks with a start date, and due tasks between two dates (at most 800 days) |
+| GET `/projects/:id/gantt` | one project for its Gantt chart: milestones, every task that is not killed with `startDate` and `dueDate`, and which task waits on which |
 | GET `/search?q=` | full-text search over projects, milestones, tasks and updates (50 results) |
 | POST `/capture/text` `{ text, url?, app? }` or a `text/plain` body (64 KB at most) | file shared text into the inbox: first line is the title, a link in it the source; the same share twice is a duplicate. Answers with `message`, one line to show. For the iPhone share sheet: `docs/iphone-shortcut.md` |
 | GET/POST `/projects/:id/milestones` | list in order, add at the end |

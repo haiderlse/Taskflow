@@ -1,7 +1,7 @@
 import { scaleUtc } from 'd3';
 import { addDays, formatDay } from '../../shared/exec/dates';
 import { OPEN_STATUSES } from '../../shared/exec/schemas';
-import type { TimelineDot, TimelineRow } from '../../shared/exec/recordViews';
+import type { TimelineDot, TimelineRow, TimelineTaskBar } from '../../shared/exec/recordViews';
 import type { Zoom } from '../../shared/exec/timeline';
 
 /** The chart is drawn in these units and scaled to its container by the SVG viewBox. */
@@ -46,15 +46,25 @@ export function groupDots(dots: TimelineDot[], today: string): DotGroup[] {
   });
 }
 
-export type RowLayout = { row: TimelineRow; y: number; height: number; dots: DotGroup[]; dotLane: number };
+/** Task bars share lanes: each goes in the first lane whose last bar ends before it begins. */
+export function packLanes(bars: TimelineTaskBar[]): TimelineTaskBar[][] {
+  return bars.reduce<TimelineTaskBar[][]>((lanes, bar) => {
+    const free = lanes.findIndex((lane) => lane[lane.length - 1].to < bar.from);
+    return free === -1 ? [...lanes, [bar]] : lanes.map((lane, index) => (index === free ? [...lane, bar] : lane));
+  }, []);
+}
 
-/** Each milestone gets a lane of its own inside its project's row, and the due dots share one lane beneath. */
+export type RowLayout = { row: TimelineRow; y: number; height: number; dots: DotGroup[]; taskLanes: TimelineTaskBar[][]; taskLane: number; dotLane: number };
+
+/** Each milestone gets a lane of its own inside its project's row, the task bars are packed into lanes beneath, and the due dots share one lane under those. */
 export function layoutRows(rows: TimelineRow[], today: string): { rows: RowLayout[]; height: number } {
   let y = AXIS_HEIGHT;
   const laid = rows.map((row) => {
     const dots = groupDots(row.dots, today);
-    const lanes = Math.max(1, row.bars.length + (dots.length > 0 ? 1 : 0));
-    const layout: RowLayout = { row, y, height: lanes * LANE + ROW_PAD * 2, dots, dotLane: row.bars.length };
+    const taskLanes = packLanes(row.taskBars);
+    const dotLane = row.bars.length + taskLanes.length;
+    const lanes = Math.max(1, dotLane + (dots.length > 0 ? 1 : 0));
+    const layout: RowLayout = { row, y, height: lanes * LANE + ROW_PAD * 2, dots, taskLanes, taskLane: row.bars.length, dotLane };
     y += layout.height;
     return layout;
   });

@@ -172,7 +172,10 @@ const RULES: Rule[] = [
           s,
           changes,
           own,
-          (change) => (change.field === 'dueDate' ? `move the due date of ${s.label} ${fromTo(change)}` : repeatChange(s, change)),
+          (change) => {
+            if (change.field === 'startDate') return `move the start of ${s.label} ${fromTo(change)}`;
+            return change.field === 'dueDate' ? `move the due date of ${s.label} ${fromTo(change)}` : repeatChange(s, change);
+          },
           (change) => firmTaskChange(s, change)
         ),
     }),

@@ -80,6 +80,7 @@ describe('settingsSchema and taskSchema', () => {
       outcomeId: null,
       mustShipId: null,
       scheduledDate: null,
+      startDate: null,
       dueDate: null,
       ownerName: null,
       expectedOutput: null,

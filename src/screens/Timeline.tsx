@@ -4,7 +4,7 @@ import { ScreenShell } from '../components/ScreenShell';
 import { LoadError } from '../components/LoadError';
 import { TimelineChart } from '../components/timeline/TimelineChart';
 import { ZoomPicker } from '../components/timeline/ZoomPicker';
-import { SECONDARY } from '../components/ui';
+import { SECONDARY, LINK } from '../components/ui';
 import { useTimeline } from '../api/record';
 import { useToday } from '../lib/useToday';
 import { formatDay } from '../shared/exec/dates';
@@ -25,7 +25,7 @@ export default function Timeline() {
   };
   return (
     <ScreenShell title="Timeline" wide>
-      <Link to="/projects" className="text-sm underline">All projects</Link>
+      <Link to="/projects" className={`${LINK} text-sm`}>All projects</Link>
       <div className="flex flex-wrap items-center gap-3">
         <ZoomPicker zoom={zoom} onZoom={changeZoom} />
         <div className="flex gap-1">

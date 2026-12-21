@@ -13,6 +13,7 @@ import { useToday } from '../lib/useToday';
 import { MUST_SHIP_STATUS_LABELS } from '../lib/labels';
 import { dayLabel, nextWorkDay } from '../shared/exec/today';
 import type { DayView } from '../shared/exec/todaySchemas';
+import { LINK } from '../components/ui';
 
 type After = 'open' | 'tomorrow' | 'secondaries';
 const WAIT = 'text-ink-muted';
@@ -27,7 +28,7 @@ function Ready({ tomorrow }: { tomorrow: DayView }) {
           {tomorrow.secondaries.map(({ task }) => <li key={task.id}>{task.title}</li>)}
         </ul>
       )}
-      <Link to="/" className="underline">Back to Today</Link>
+      <Link to="/" className={LINK}>Back to Today</Link>
     </div>
   );
 }

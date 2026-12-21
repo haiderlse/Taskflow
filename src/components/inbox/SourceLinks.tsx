@@ -1,5 +1,6 @@
 import { useTaskDetail } from '../../api/tasks';
 import type { Source } from '../../shared/exec/captureSchemas';
+import { LINK } from '../ui';
 
 const WEB = /^https?:\/\//i;
 
@@ -26,7 +27,7 @@ export function SourceLinks({ taskId }: { taskId: string }) {
       {sources.map((source) => (
         <li key={source.id}>
           {source.url && WEB.test(source.url) ? (
-            <a href={source.url} target="_blank" rel="noreferrer noopener" className="underline" onClick={(event) => event.stopPropagation()}>
+            <a href={source.url} target="_blank" rel="noreferrer noopener" className={LINK} onClick={(event) => event.stopPropagation()}>
               {describe(source)}
             </a>
           ) : (

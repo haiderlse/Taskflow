@@ -8,10 +8,11 @@ import type { FocusSubject } from '../../shared/exec/focus';
 import type { DeepWorkBlock } from '../../shared/exec/todaySchemas';
 import { BlockerForm } from './BlockerForm';
 import { FocusTimer } from './FocusTimer';
+import { SECONDARY } from '../ui';
 
 type Props = { block: DeepWorkBlock; subject: FocusSubject; onLeaving: (leaving: boolean) => void };
 
-const EXIT = 'rounded border border-line px-4 py-2 disabled:opacity-40 dark:border-ink-muted';
+const EXIT = `${SECONDARY} px-4 py-2 text-base`;
 
 /** The whole screen of a live session: the subject, the timer, Pause, and three exits. Nothing else (spec C "Deep Work"). */
 export function FocusSession({ block, subject, onLeaving }: Props) {

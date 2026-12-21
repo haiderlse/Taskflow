@@ -3,7 +3,7 @@ import { ProgressBar } from '../ProgressBar';
 import { TaskRows } from './TaskRows';
 import { AddTaskForm } from './AddTaskForm';
 import { MilestoneForm } from './MilestoneForm';
-import { CARD, QUIET, SMALL_FIELD } from '../ui';
+import { CARD, QUIET, SMALL_FIELD, DANGER_SOLID } from '../ui';
 import { useDeleteMilestone, useUpdateMilestone } from '../../api/record';
 import { useReportError } from '../../api/errors';
 import { MILESTONE_STATUS_LABELS } from '../../lib/labels';
@@ -98,7 +98,7 @@ export function MilestoneSection({ entry, project, today, position, count, movin
         <div role="alertdialog" aria-label={`Delete ${milestone.title}?`} className="space-y-2 text-sm">
           <p>Delete this milestone? Its tasks stay in the project, and the deletion can be undone from the history.</p>
           <div className="flex gap-2">
-            <button type="button" disabled={remove.isPending} onClick={() => remove.mutate(milestone.id, { onError: report('delete the milestone') })} className="rounded bg-red-700 px-3 py-1.5 text-sm text-white disabled:opacity-40">
+            <button type="button" disabled={remove.isPending} onClick={() => remove.mutate(milestone.id, { onError: report('delete the milestone') })} className={DANGER_SOLID}>
               Delete milestone
             </button>
             <button type="button" onClick={() => setMode('view')} className={QUIET}>Keep it</button>

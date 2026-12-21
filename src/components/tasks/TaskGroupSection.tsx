@@ -2,17 +2,24 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { TaskGroup } from '../../shared/exec/allTasks';
 import type { Source } from '../../shared/exec/captureSchemas';
+import type { Context } from '../../shared/exec/schemas';
+import { AddTaskForm } from '../project/AddTaskForm';
 import { Icon } from '../Icon';
 import { TaskLine } from './TaskLine';
 
-type Props = { group: TaskGroup; today: string; marksOf: (taskId: string) => readonly Source['kind'][]; openId: string | null; onToggle: (taskId: string) => void };
+type Props = {
+  group: TaskGroup;
+  /** The project's kind of work, when new tasks can be added to this group in place. */
+  addContext?: Context | null;
+  today: string; marksOf: (taskId: string) => readonly Source['kind'][]; openId: string | null; onToggle: (taskId: string) => void;
+};
 
 /** "3 · 1 overdue · 1 today": how many are open here, and how many of them press. */
 const counts = (group: TaskGroup): string =>
   [String(group.tasks.length), group.overdue > 0 ? `${group.overdue} overdue` : null, group.dueToday > 0 ? `${group.dueToday} today` : null].filter(Boolean).join(' · ');
 
 /** One project's open tasks under a heading that carries the counts. The arrow folds the rows away. */
-export function TaskGroupSection({ group, today, marksOf, openId, onToggle }: Props) {
+export function TaskGroupSection({ group, addContext = null, today, marksOf, openId, onToggle }: Props) {
   const [shown, setShown] = useState(true);
   const project = group.projectId ? { id: group.projectId, name: group.name } : null;
   return (
@@ -33,6 +40,7 @@ export function TaskGroupSection({ group, today, marksOf, openId, onToggle }: Pr
           ))}
         </ul>
       )}
+      {shown && group.projectId && addContext && <AddTaskForm project={{ id: group.projectId, context: addContext }} milestoneId={null} label={`New task in ${group.name}`} />}
     </section>
   );
 }

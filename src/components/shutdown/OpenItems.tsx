@@ -6,11 +6,11 @@ import type { Task, TaskPatch } from '../../shared/exec/schemas';
 import type { DayView } from '../../shared/exec/todaySchemas';
 import { LoadError } from '../LoadError';
 import { OpenRow } from './OpenRow';
+import { LINK, PRIMARY, SECTION_TITLE, SMALL_BUTTON } from '../ui';
 
 type Props = { today: string; next: string; weekStartDay: number; view: DayView; onNext: () => void };
 
-const SMALL = 'rounded border border-line px-2 py-1 text-xs text-ink-muted hover:text-ink disabled:opacity-40 dark:border-ink-muted dark:hover:text-paper';
-const PRIMARY = 'rounded bg-ink px-3 py-1.5 text-paper disabled:opacity-40 dark:bg-paper dark:text-ink';
+const SMALL = SMALL_BUTTON;
 
 /** A delegated or waiting item due for follow-up: follow up tomorrow, mark it received, or kill it. */
 function WaitingRow({ task, next }: { task: Task; next: string }) {
@@ -37,7 +37,7 @@ export function OpenItems({ today, next, weekStartDay, view, onNext }: Props) {
   const remaining = open.tasks.length + open.waiting.length;
   return (
     <section aria-label="What remains open?" className="space-y-3">
-      <h2 className="text-xl font-medium">What remains open?</h2>
+      <h2 className={SECTION_TITLE}>What remains open?</h2>
       {week.isError && <LoadError what="today's tasks" error={week.error} onRetry={() => void week.refetch()} />}
       {week.isPending && <p className="text-ink-muted">Loading today's tasks…</p>}
       {week.isSuccess && remaining === 0 && <p className="text-ink-muted">Nothing left open today.</p>}
@@ -53,7 +53,7 @@ export function OpenItems({ today, next, weekStartDay, view, onNext }: Props) {
       )}
       {view.inboxCount > 0 && (
         <p>
-          {captured(view.inboxCount)} in the Inbox. <Link to="/inbox" className="underline">Process now</Link>, or leave them for tomorrow.
+          {captured(view.inboxCount)} in the Inbox. <Link to="/inbox" className={LINK}>Process now</Link>, or leave them for tomorrow.
         </p>
       )}
       <div className="flex items-center gap-3">

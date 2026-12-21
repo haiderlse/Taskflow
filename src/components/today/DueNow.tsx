@@ -6,7 +6,7 @@ import { useSourceMarks } from '../../lib/useSourceMarks';
 import { dueNow } from '../../shared/exec/allTasks';
 import { LoadError } from '../LoadError';
 import { TaskLine } from '../tasks/TaskLine';
-import { QUIET } from '../ui';
+import { QUIET, OVERLINE } from '../ui';
 
 /** Enough to see the day without the list taking Today over; the rest is one click away. */
 const SHOWN = 8;
@@ -23,7 +23,7 @@ export function DueNow({ today }: { today: string }) {
   const counts = [overdue > 0 ? `${overdue} overdue` : null, due.length > overdue ? `${due.length - overdue} today` : null].filter(Boolean).join(' · ');
   return (
     <section aria-label="Due today and overdue" className="space-y-2">
-      <h2 className="flex items-baseline gap-2 text-sm uppercase tracking-wide text-ink-muted">
+      <h2 className={`${OVERLINE} flex items-baseline gap-2`}>
         <span>Due today and overdue</span>
         <span className={overdue > 0 ? 'text-red-700 dark:text-red-400' : undefined}>{counts}</span>
       </h2>

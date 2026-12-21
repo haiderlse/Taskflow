@@ -6,6 +6,7 @@ import { dayLabel } from '../../shared/exec/today';
 import type { Blocker } from '../../shared/exec/deepWorkSchemas';
 import type { MustShip } from '../../shared/exec/todaySchemas';
 import { BlockerForm } from '../focus/BlockerForm';
+import { HERO_TITLE, PRIMARY, SECTION_TITLE } from '../ui';
 
 type Props = { next: string; mustShip: MustShip; tomorrowMustShip: MustShip | null };
 type Grade = 'shipped' | 'partial' | 'missed' | 'blocked';
@@ -18,7 +19,6 @@ const GRADES: { grade: Grade; label: string }[] = [
 ];
 const CHOICE =
   'rounded border border-line px-3 py-1.5 aria-pressed:bg-ink aria-pressed:text-paper dark:border-ink-muted dark:aria-pressed:bg-paper dark:aria-pressed:text-ink';
-const PRIMARY = 'rounded bg-ink px-3 py-1.5 text-paper disabled:opacity-40 dark:bg-paper dark:text-ink';
 
 /** Shutdown step 1 (spec C): grade today's Must Ship. Partial and Missed roll it to the next work day unless unticked. */
 export function GradeToday({ next, mustShip, tomorrowMustShip }: Props) {
@@ -42,8 +42,8 @@ export function GradeToday({ next, mustShip, tomorrowMustShip }: Props) {
 
   return (
     <section aria-label="What shipped today?" className="space-y-3">
-      <h2 className="text-xl font-medium">What shipped today?</h2>
-      <p className="text-2xl font-semibold">{mustShip.title}</p>
+      <h2 className={SECTION_TITLE}>What shipped today?</h2>
+      <p className={HERO_TITLE}>{mustShip.title}</p>
       {mustShip.definitionOfDone && <p className="text-ink-muted">{mustShip.definitionOfDone}</p>}
       <div role="group" aria-label="Grade" className="flex flex-wrap gap-2">
         {GRADES.map((choice) => (

@@ -2,6 +2,7 @@ import { useWeekHistory } from '../../api/review';
 import { scoreLine } from '../../shared/exec/scoreboard';
 import { weekNumber, weekRangeLabel } from '../../shared/exec/week';
 import { LoadError } from '../LoadError';
+import { SECTION_TITLE } from '../ui';
 
 type Props = { before: string; enabled: boolean; selected: string | null; onSelect: (weekId: string) => void };
 
@@ -12,7 +13,7 @@ export function WeekHistory({ before, enabled, selected, onSelect }: Props) {
   const history = useWeekHistory(before, { enabled });
   return (
     <section aria-label="Earlier weeks" className="space-y-2">
-      <h2 className="text-xl font-medium">Earlier weeks</h2>
+      <h2 className={SECTION_TITLE}>Earlier weeks</h2>
       {history.isError && <LoadError what="earlier weeks" error={history.error} onRetry={() => void history.refetch()} />}
       {history.isPending && <p className="text-ink-muted">Loading earlier weeks…</p>}
       {history.isSuccess && history.data.length === 0 && <p className="text-ink-muted">No earlier weeks yet.</p>}

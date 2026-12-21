@@ -5,6 +5,7 @@ import { CATEGORY_LABELS } from '../../lib/labels';
 import { useProjects } from '../../api/projects';
 import { contextOf } from '../../shared/exec/week';
 import { NudgeLine } from './NudgeLine';
+import { CARD, FIELD as BASE_FIELD, PRIMARY, QUIET } from '../ui';
 
 type Props = {
   initial?: Partial<OutcomeInput>;
@@ -16,7 +17,7 @@ type Props = {
   onCancel?: () => void;
 };
 
-const FIELD = 'w-full rounded border border-line px-3 py-2 dark:border-ink-muted dark:bg-ink';
+const FIELD = `${BASE_FIELD} w-full`;
 
 function useOutcomeFields(initial: Partial<OutcomeInput>, defaultTargetDate: string) {
   const [title, setTitle] = useState(initial.title ?? '');
@@ -48,7 +49,7 @@ export function OutcomeForm({ initial = {}, defaultTargetDate, submitLabel, requ
     if (!blocked && !pending) onSubmit(f.value);
   };
   return (
-    <form aria-label={submitLabel} onSubmit={submit} className="space-y-2 rounded-lg border border-line p-4 dark:border-ink-muted">
+    <form aria-label={submitLabel} onSubmit={submit} className={`${CARD} space-y-2`}>
       <label htmlFor={`${id}-title`} className="block text-sm">Outcome</label>
       <input id={`${id}-title`} value={f.title} onChange={(e) => f.setTitle(e.target.value)} onBlur={(e) => e.relatedTarget === null && isActivityTitle(f.title) && f.definition.trim() === '' && definitionRef.current?.focus()} placeholder="What will exist when this is finished?" className={FIELD} />
       <NudgeLine show={needsNudge(f.title, f.definition)} />
@@ -66,8 +67,8 @@ export function OutcomeForm({ initial = {}, defaultTargetDate, submitLabel, requ
         {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
       </select>
       <div className="flex gap-2 pt-2">
-        <button type="submit" disabled={blocked || pending} className="rounded bg-ink px-3 py-1.5 text-paper disabled:opacity-40 dark:bg-paper dark:text-ink">{submitLabel}</button>
-        {onCancel && <button type="button" onClick={onCancel} className="rounded px-3 py-1.5 text-ink-muted">Cancel</button>}
+        <button type="submit" disabled={blocked || pending} className={PRIMARY}>{submitLabel}</button>
+        {onCancel && <button type="button" onClick={onCancel} className={QUIET}>Cancel</button>}
       </div>
     </form>
   );

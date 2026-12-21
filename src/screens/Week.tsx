@@ -8,6 +8,7 @@ import { useWeekLookup } from '../api/weeks';
 import { useToday } from '../lib/useToday';
 import { weekNumber, weekRangeLabel } from '../shared/exec/week';
 import { weekStartOf } from '../shared/exec/time';
+import { LINK } from '../components/ui';
 
 /** Spec C "Week": the three outcomes, how far they are, and what is committed or waiting. */
 export default function Week() {
@@ -20,7 +21,7 @@ export default function Week() {
     <ScreenShell title="Week">
       <div className="flex items-baseline justify-between gap-3">
         <p className="text-ink-muted">Week {weekNumber(startDate)} · {weekRangeLabel(startDate)}</p>
-        {planned ? <span className="text-sm text-ink-muted">Planned</span> : <Link to="/plan" className="text-sm underline">Plan this week</Link>}
+        {planned ? <span className="text-sm text-ink-muted">Planned</span> : <Link to="/plan" className={`${LINK} text-sm`}>Plan this week</Link>}
       </div>
       {lookup.isError && <LoadError what="the week" error={lookup.error} onRetry={() => void lookup.refetch()} />}
       <WeekSlots view={view} today={today} weekStartDate={startDate} />

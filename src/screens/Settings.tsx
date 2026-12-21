@@ -9,8 +9,9 @@ import { useReportError } from '../api/errors';
 import { WEEKDAY_NAMES } from '../lib/labels';
 import type { Settings } from '../shared/exec/schemas';
 import type { SettingsUpdate } from '../shared/exec/todaySchemas';
+import { PRIMARY, SMALL_FIELD } from '../components/ui';
 
-const FIELD = 'rounded border border-line px-2 py-1 dark:border-ink-muted dark:bg-ink';
+const FIELD = SMALL_FIELD;
 
 const scheduleOf = (settings: Settings): SettingsUpdate => ({
   workDays: settings.workDays,
@@ -64,7 +65,7 @@ function ScheduleForm({ initial, pending, onSave }: { initial: SettingsUpdate; p
       <TimeField label="Office closes" value={schedule.officeEnd} onChange={(officeEnd) => set({ officeEnd })} />
       {reversed && <p className="text-sm">Office hours must start before they end.</p>}
       <BuildBlocksField value={schedule.buildBlocks} onChange={(buildBlocks) => set({ buildBlocks })} />
-      <button type="submit" disabled={reversed || pending} className="rounded bg-ink px-3 py-1.5 text-paper disabled:opacity-40 dark:bg-paper dark:text-ink">
+      <button type="submit" disabled={reversed || pending} className={PRIMARY}>
         Save settings
       </button>
     </form>

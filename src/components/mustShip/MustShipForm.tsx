@@ -2,6 +2,7 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 import type { Outcome } from '../../shared/exec/schemas';
 import { isActivityTitle, needsNudge } from '../../shared/exec/nudge';
 import { NudgeLine } from '../outcomes/NudgeLine';
+import { FIELD as BASE_FIELD, PRIMARY, QUIET } from '../ui';
 
 export type MustShipFields = { title: string; definitionOfDone: string; outcomeId: string | null };
 
@@ -14,7 +15,7 @@ type Props = {
   onCancel?: () => void;
 };
 
-const FIELD = 'w-full rounded border border-line px-3 py-2 dark:border-ink-muted dark:bg-ink';
+const FIELD = `${BASE_FIELD} w-full`;
 
 /** One output that must exist by the end of the day (§6). The nudge coaches an activity title (§9); it never blocks. */
 export function MustShipForm({ outcomes, submitLabel, initial = {}, pending = false, onSubmit, onCancel }: Props) {
@@ -41,8 +42,8 @@ export function MustShipForm({ outcomes, submitLabel, initial = {}, pending = fa
         {outcomes.map((outcome) => <option key={outcome.id} value={outcome.id}>{outcome.title}</option>)}
       </select>
       <div className="flex gap-2 pt-1">
-        <button type="submit" disabled={!trimmed || pending} className="rounded bg-ink px-3 py-1.5 text-paper disabled:opacity-40 dark:bg-paper dark:text-ink">{submitLabel}</button>
-        {onCancel && <button type="button" onClick={onCancel} className="rounded px-3 py-1.5 text-ink-muted">Cancel</button>}
+        <button type="submit" disabled={!trimmed || pending} className={PRIMARY}>{submitLabel}</button>
+        {onCancel && <button type="button" onClick={onCancel} className={QUIET}>Cancel</button>}
       </div>
     </form>
   );

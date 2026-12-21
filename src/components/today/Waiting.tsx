@@ -3,10 +3,11 @@ import { useUpdateTask } from '../../api/tasks';
 import { useReportError } from '../../api/errors';
 import { nextWorkDay } from '../../shared/exec/today';
 import type { Task, TaskPatch } from '../../shared/exec/schemas';
+import { OVERLINE, SMALL_BUTTON } from '../ui';
 
 type Props = { today: string; workDays: readonly number[]; waiting: Task[] };
 
-const SMALL = 'rounded border border-line px-2 py-1 text-xs text-ink-muted dark:border-ink-muted';
+const SMALL = SMALL_BUTTON;
 
 /** Spec C "Today" item 4: delegated and waiting items due for follow-up; "Followed up" moves the date on, "Received" closes it. */
 export function Waiting({ today, workDays, waiting }: Props) {
@@ -17,7 +18,7 @@ export function Waiting({ today, workDays, waiting }: Props) {
   const summary = waiting.length === 1 ? '1 delegated item needs follow-up' : `${waiting.length} delegated items need follow-up`;
   return (
     <section aria-label="Waiting" className="space-y-2">
-      <h2 className="text-sm uppercase tracking-wide text-ink-muted">Waiting</h2>
+      <h2 className={OVERLINE}>Waiting</h2>
       {waiting.length === 0 ? (
         <p className="text-sm text-ink-muted">Nothing to follow up today.</p>
       ) : (

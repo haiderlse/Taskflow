@@ -13,6 +13,7 @@ import type { ApiError } from '../api/client';
 import { useToday } from '../lib/useToday';
 import { weekNumber, weekRangeLabel } from '../shared/exec/week';
 import type { Scoreboard } from '../shared/exec/reviewSchemas';
+import { LINK, SECTION_TITLE } from '../components/ui';
 
 const WAIT = 'text-ink-muted';
 
@@ -24,7 +25,7 @@ function Board({ board }: { board: UseQueryResult<Scoreboard, ApiError> }) {
   if (!board.isSuccess) return <p className={WAIT}>Loading the scoreboard…</p>;
   return (
     <div className="space-y-3">
-      <h2 className="text-xl font-medium">Week {weekNumber(board.data.startDate)} · {weekRangeLabel(board.data.startDate)}</h2>
+      <h2 className={SECTION_TITLE}>Week {weekNumber(board.data.startDate)} · {weekRangeLabel(board.data.startDate)}</h2>
       <ScoreboardCard board={board.data} />
     </div>
   );
@@ -34,7 +35,7 @@ function Board({ board }: { board: UseQueryResult<Scoreboard, ApiError> }) {
 function SelectedWeek({ board, current, onBack }: SelectedProps) {
   return (
     <div className="space-y-3">
-      {!current && <button type="button" onClick={onBack} className="text-sm underline">Back to this week</button>}
+      {!current && <button type="button" onClick={onBack} className={`${LINK} text-sm`}>Back to this week</button>}
       <Board board={board} />
     </div>
   );
@@ -56,7 +57,7 @@ export default function Review() {
       {!lookup.isSuccess && !lookup.isError && !settings.isError && <p className={WAIT}>Loading the week…</p>}
       {lookup.isSuccess && weekId === null && (
         <p>
-          This week has no plan yet. <Link to="/plan" className="underline">Plan this week</Link>
+          This week has no plan yet. <Link to="/plan" className={LINK}>Plan this week</Link>
         </p>
       )}
       {weekId !== null && <SelectedWeek board={board} current={weekId === currentId} onBack={() => setPicked(null)} />}

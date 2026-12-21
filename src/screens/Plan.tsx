@@ -16,6 +16,7 @@ import { dayLabel, nextWorkDay } from '../shared/exec/today';
 import { weekStartOf } from '../shared/exec/time';
 import { carryCandidates } from '../shared/exec/review';
 import type { Outcome, Settings } from '../shared/exec/schemas';
+import { LINK, SECTION_TITLE } from '../components/ui';
 
 type Step = 'carry' | 'choose' | 'time' | 'done';
 
@@ -37,11 +38,11 @@ function NextMustShip({ today, settings, outcomes }: { today: string; settings: 
 function Planned({ startDate, outcomes, today, settings }: { startDate: string; outcomes: Outcome[]; today: string; settings: Settings | undefined }) {
   return (
     <section className="space-y-3">
-      <h2 className="text-xl font-medium">Week {weekNumber(startDate)} is planned.</h2>
+      <h2 className={SECTION_TITLE}>Week {weekNumber(startDate)} is planned.</h2>
       <ol className="list-decimal space-y-1 pl-5">{outcomes.map((outcome) => <li key={outcome.id}>{outcome.title}</li>)}</ol>
       <div className="flex gap-4">
-        <Link to="/week" className="underline">Open the week</Link>
-        <Link to="/" className="underline">Back to Today</Link>
+        <Link to="/week" className={LINK}>Open the week</Link>
+        <Link to="/" className={LINK}>Back to Today</Link>
       </div>
       {settings && <NextMustShip today={today} settings={settings} outcomes={outcomes} />}
     </section>

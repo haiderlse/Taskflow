@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import type { Task } from '../../shared/exec/schemas';
+import { ERROR_TEXT, FIELD, LABEL, PRIMARY, QUIET } from '../ui';
 
 export type DelegateFields = { ownerName: string; expectedOutput: string | null; followUpDate: string };
 type Props = { task: Task; defaultFollowUp: string; onSubmit: (fields: DelegateFields) => void; onCancel: () => void };
@@ -26,17 +27,25 @@ export function DelegatePanel({ task, defaultFollowUp, onSubmit, onCancel }: Pro
   };
 
   return (
-    <form aria-label={`Delegate ${task.title}`} onSubmit={submit} className="space-y-3 rounded-md border border-line p-4 dark:border-ink-muted">
-      <label className="block text-sm" htmlFor="delegate-owner">Owner</label>
-      <input id="delegate-owner" autoFocus value={ownerName} onChange={(e) => { setOwnerName(e.target.value); setError(null); }} className="w-full rounded border border-line px-2 py-1 dark:border-ink-muted dark:bg-ink" />
-      <label className="block text-sm" htmlFor="delegate-output">Expected output</label>
-      <input id="delegate-output" value={expectedOutput} onChange={(e) => setExpectedOutput(e.target.value)} className="w-full rounded border border-line px-2 py-1 dark:border-ink-muted dark:bg-ink" />
-      <label className="block text-sm" htmlFor="delegate-follow-up">Follow up on</label>
-      <input id="delegate-follow-up" type="date" value={followUpDate} onChange={(e) => { setFollowUpDate(e.target.value); setError(null); }} className="rounded border border-line px-2 py-1 dark:border-ink-muted dark:bg-ink" />
-      {error && <p role="alert" className="text-sm text-ink-muted">{error}</p>}
-      <div className="flex gap-2">
-        <button type="submit" className="rounded bg-ink px-3 py-1.5 text-paper dark:bg-paper dark:text-ink">Delegate</button>
-        <button type="button" onClick={onCancel} className="rounded px-3 py-1.5 text-ink-muted">Cancel</button>
+    <form aria-label={`Delegate ${task.title}`} onSubmit={submit} onKeyDown={(event) => event.key === 'Escape' && onCancel()} className="space-y-3 rounded-xl border border-line bg-paper-raised p-4 dark:border-ink-muted dark:bg-ink">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="space-y-1">
+          <label className={LABEL} htmlFor="delegate-owner">Owner</label>
+          <input id="delegate-owner" autoFocus value={ownerName} placeholder="Who has it now?" onChange={(e) => { setOwnerName(e.target.value); setError(null); }} className={`${FIELD} w-full`} />
+        </div>
+        <div className="space-y-1">
+          <label className={LABEL} htmlFor="delegate-follow-up">Follow up on</label>
+          <input id="delegate-follow-up" type="date" value={followUpDate} onChange={(e) => { setFollowUpDate(e.target.value); setError(null); }} className={FIELD} />
+        </div>
+      </div>
+      <div className="space-y-1">
+        <label className={LABEL} htmlFor="delegate-output">Expected output</label>
+        <input id="delegate-output" value={expectedOutput} placeholder="What comes back, if you know" onChange={(e) => setExpectedOutput(e.target.value)} className={`${FIELD} w-full`} />
+      </div>
+      {error && <p role="alert" className={ERROR_TEXT}>{error}</p>}
+      <div className="flex items-center gap-2">
+        <button type="submit" className={PRIMARY}>Delegate</button>
+        <button type="button" onClick={onCancel} className={QUIET}>Cancel</button>
       </div>
     </form>
   );

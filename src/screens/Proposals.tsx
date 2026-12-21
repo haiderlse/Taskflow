@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { ScreenShell } from '../components/ScreenShell';
 import { LoadError } from '../components/LoadError';
 import { useToast } from '../components/Toast';
-import { CARD, PRIMARY, QUIET, SECONDARY, SMALL_FIELD } from '../components/ui';
+import { CARD, PRIMARY, QUIET, SECONDARY, SMALL_FIELD, SECTION_TITLE } from '../components/ui';
 import { useApproveProposal, useProposals, useRejectProposal } from '../api/access';
 import { useSettings } from '../api/settings';
 import { useReportError } from '../api/errors';
@@ -124,7 +124,7 @@ export default function Proposals() {
       {proposals.isSuccess && (
         <>
           <section aria-label="Waiting" className="space-y-3">
-            <h2 className="text-xl font-medium">Waiting</h2>
+            <h2 className={SECTION_TITLE}>Waiting</h2>
             {pending.length === 0 ? (
               <p className="text-ink-muted">Nothing is waiting for you.</p>
             ) : (
@@ -133,7 +133,7 @@ export default function Proposals() {
           </section>
           {decided.length > 0 && (
             <section aria-label="Decided" className="space-y-2">
-              <h2 className="text-xl font-medium">Decided</h2>
+              <h2 className={SECTION_TITLE}>Decided</h2>
               <ul className="divide-y divide-line dark:divide-ink-muted">
                 {decided.map((proposal) => <DecidedRow key={proposal.id} proposal={proposal} timeZone={timeZone} />)}
               </ul>

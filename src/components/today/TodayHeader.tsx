@@ -3,6 +3,7 @@ import { dayLabel } from '../../shared/exec/today';
 import { weekNumber } from '../../shared/exec/week';
 import { weekStartOf } from '../../shared/exec/time';
 import type { WeekView } from '../../shared/exec/schemas';
+import { LINK } from '../ui';
 
 type Props = { date: string; weekStartDay: number; week: WeekView | null };
 
@@ -14,7 +15,7 @@ export function TodayHeader({ date, weekStartDay, week }: Props) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-2 text-ink-muted">
       <p>{dayLabel(date)} · Week {weekNumber(startDate)}</p>
-      <Link to="/week" className="text-sm underline">
+      <Link to="/week" className={`${LINK} text-sm`}>
         {slotted.length > 0 ? `${done} of ${slotted.length} outcomes done` : 'No outcomes yet'}
       </Link>
     </div>

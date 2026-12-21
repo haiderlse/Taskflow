@@ -265,6 +265,59 @@ describe('/inbox', () => {
     await userEvent.click(screen.getByRole('button', { name: 'This week (T)' }));
     await waitFor(() => expect(patches(api.calls)[0]?.body).toEqual({ status: 'this_week' }));
   });
+  it('offers Undo after a one-press decision and after a delete, reversing it through the history', async () => {
+    const task = makeTask({ title: 'Mistake' });
+    let store = [task];
+    const calls = stubFetch((url, init) => {
+      const method = init?.method ?? 'GET';
+      const path = new URL(url, 'http://local').pathname;
+      if (path.endsWith('/settings')) return json(SETTINGS);
+      if (path.endsWith('/events')) return json([{ id: 'event-gone', kind: 'deleted', before: task, after: null }, { id: 'event-made', kind: 'created', after: { title: task.title } }]);
+      if (path.endsWith('/undo')) {
+        store = [task];
+        return json({ id: 'event-back', kind: 'undone' }, 201);
+      }
+      if (method === 'DELETE') {
+        store = [];
+        return json({ id: task.id });
+      }
+      if (method === 'GET' && DETAIL.test(path)) return json({ task, sources: [] });
+      return json(store);
+    });
+    renderRoute('/inbox');
+    await screen.findByText('1 to process');
+    await userEvent.keyboard('x');
+    expect(await screen.findByRole('status')).toHaveTextContent('Deleted: "Mistake"');
+    await screen.findByText('Inbox zero.');
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(calls.some((call) => call.method === 'POST' && call.url === '/api/exec/events/event-gone/undo')).toBe(true));
+    expect(await screen.findByText('1 to process')).toBeInTheDocument();
+    expect(await screen.findByText('Back in the Inbox: "Mistake"')).toBeInTheDocument();
+  });
+
+  it('opens a decision form inside the row it is about, closes it with Escape, and makes This week the one primary action', async () => {
+    fakeApi([makeTask({ title: 'First' }), makeTask({ title: 'Second' })]);
+    renderRoute('/inbox');
+    await screen.findByText('2 to process');
+    const decide = within(rows()[0]).getByRole('group', { name: 'Decide' });
+    expect(within(decide).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['This week (T)', 'Later (L)', 'Schedule (S)', 'Delegate (D)', 'Project (P)', 'Delete (X)']);
+    expect(within(rows()[1]).queryByRole('group', { name: 'Decide' })).toBeNull();
+    await userEvent.keyboard('s');
+    const form = await within(rows()[0]).findByRole('form', { name: 'Schedule First' });
+    expect(within(rows()[0]).queryByRole('group', { name: 'Decide' })).toBeNull();
+    await userEvent.type(within(form).getByLabelText('On'), '{Escape}');
+    await waitFor(() => expect(screen.queryByRole('form')).toBeNull());
+    expect(within(rows()[0]).getByRole('group', { name: 'Decide' })).toBeInTheDocument();
+  });
+
+  it('says what went wrong when the inbox cannot be read, and offers to try again', async () => {
+    stubFetch((url) => (url.endsWith('/settings') ? json(SETTINGS) : failure(500, 'INTERNAL', 'boom')));
+    renderRoute('/inbox');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the inbox: boom');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.queryByText('Inbox zero.')).toBeNull();
+  });
+
   it('starts the selection at the first row when the tab changes', async () => {
     fakeApi([makeTask({ title: 'A' }), makeTask({ title: 'B' }), makeTask({ title: 'P1', status: 'later' }), makeTask({ title: 'P2', status: 'later' })]);
     renderRoute('/inbox');

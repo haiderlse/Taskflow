@@ -6,6 +6,16 @@ export const SECONDARY = 'inline-flex items-center justify-center gap-1.5 rounde
 export const QUIET = 'rounded px-2 py-1 text-sm text-ink-muted underline-offset-2 hover:text-ink hover:underline disabled:opacity-40 dark:hover:text-paper';
 /** For the one action on a view that cannot be taken back. */
 export const DANGER = 'inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-paper-raised px-3 py-1.5 text-sm text-red-700 transition-colors hover:bg-red-50 disabled:opacity-40 dark:border-red-900 dark:bg-ink dark:text-red-300 dark:hover:bg-red-950';
+/** A small button beside a row: an action that is there when wanted and quiet until then. */
+export const SMALL_BUTTON = 'inline-flex items-center justify-center gap-1 rounded-md border border-line bg-paper-raised px-2 py-1 text-xs text-ink-muted transition-colors hover:bg-paper hover:text-ink disabled:opacity-40 dark:border-ink-muted dark:bg-ink dark:hover:bg-ink-muted/25 dark:hover:text-paper';
+/** The confirming press of something that cannot be taken back. */
+export const DANGER_SOLID = 'inline-flex items-center justify-center gap-1.5 rounded-lg bg-red-700 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-red-800 disabled:opacity-40';
+/** A link in running text. */
+export const LINK = 'rounded-sm text-brand-strong underline decoration-brand/40 underline-offset-2 hover:decoration-brand dark:text-[#a9c1f5] dark:decoration-[#a9c1f5]/40';
+/** A state named on a card: shipped, blocked, done. */
+export const BADGE = 'inline-flex items-center rounded-md bg-ink px-1.5 py-0.5 text-[11px] font-medium normal-case tracking-normal text-paper dark:bg-paper dark:text-ink';
+/** The title of the one thing a screen is about. */
+export const HERO_TITLE = 'text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]';
 /** A square button that holds one icon; it always carries an aria-label. */
 export const ICON_BUTTON = 'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-paper hover:text-ink disabled:opacity-40 dark:hover:bg-ink-muted/30 dark:hover:text-paper';
 /** The name above a field. */

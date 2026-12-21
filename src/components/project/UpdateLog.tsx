@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { LoadError } from '../LoadError';
-import { FIELD, PRIMARY } from '../ui';
+import { FIELD, PRIMARY, SECTION_TITLE } from '../ui';
 import { useAddUpdate, useUpdates } from '../../api/record';
 import { useReportError } from '../../api/errors';
 import { UPDATE_KIND_LABELS } from '../../lib/labels';
@@ -39,7 +39,7 @@ export function UpdateLog({ projectId, timeZone, today }: { projectId: string; t
   const list = updates.data ?? [];
   return (
     <section aria-label="Updates" className="space-y-3">
-      <h2 className="text-xl font-medium">Updates</h2>
+      <h2 className={SECTION_TITLE}>Updates</h2>
       <AddUpdate projectId={projectId} />
       {updates.isError && <LoadError what="updates" error={updates.error} onRetry={() => void updates.refetch()} />}
       {updates.isSuccess && list.length === 0 && <p className="text-ink-muted">No updates yet.</p>}

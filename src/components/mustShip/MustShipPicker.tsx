@@ -3,6 +3,7 @@ import { useReportError } from '../../api/errors';
 import type { Context, Outcome } from '../../shared/exec/schemas';
 import { LoadError } from '../LoadError';
 import { MustShipForm } from './MustShipForm';
+import { SECONDARY } from '../ui';
 
 type Props = { date: string; context: Context; outcomes: Outcome[]; onDone?: () => void };
 
@@ -28,7 +29,7 @@ export function MustShipPicker({ date, context, outcomes, onDone }: Props) {
                 aria-label={`Use "${candidate.title}"`}
                 disabled={update.isPending}
                 onClick={() => update.mutate({ id: candidate.id, patch: { date } }, settle)}
-                className="rounded border border-line px-2 py-1 text-sm dark:border-ink-muted"
+                className={SECONDARY}
               >
                 Use this
               </button>

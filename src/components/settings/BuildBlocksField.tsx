@@ -1,10 +1,11 @@
 import type { Settings } from '../../shared/exec/schemas';
 import { WEEKDAY_NAMES } from '../../lib/labels';
+import { SECONDARY, SMALL_FIELD } from '../ui';
 
 type Block = Settings['buildBlocks'][number];
 type Props = { value: Block[]; onChange: (blocks: Block[]) => void };
 
-const FIELD = 'rounded border border-line px-2 py-1 dark:border-ink-muted dark:bg-ink';
+const FIELD = SMALL_FIELD;
 
 /** The build blocks (§16): a weekday, a start and a length each. Saturday 09:00 for two hours is the default for a new one. */
 export function BuildBlocksField({ value, onChange }: Props) {
@@ -23,7 +24,7 @@ export function BuildBlocksField({ value, onChange }: Props) {
           <button type="button" aria-label={`Remove build block ${index + 1}`} onClick={() => onChange(value.filter((_, at) => at !== index))} className="text-sm text-ink-muted">Remove</button>
         </div>
       ))}
-      <button type="button" onClick={() => onChange([...value, { weekday: 6, start: '09:00', minutes: 120 }])} className="rounded border border-line px-2 py-1 text-sm dark:border-ink-muted">
+      <button type="button" onClick={() => onChange([...value, { weekday: 6, start: '09:00', minutes: 120 }])} className={SECONDARY}>
         Add a build block
       </button>
     </fieldset>

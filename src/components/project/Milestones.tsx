@@ -3,7 +3,7 @@ import { MilestoneSection } from './MilestoneSection';
 import { MilestoneForm } from './MilestoneForm';
 import { TaskRows } from './TaskRows';
 import { AddTaskForm } from './AddTaskForm';
-import { CARD, SECONDARY } from '../ui';
+import { CARD, SECONDARY, SECTION_TITLE } from '../ui';
 import { useCreateMilestone, useReorderMilestone } from '../../api/record';
 import { useReportError } from '../../api/errors';
 import type { Brief } from '../../shared/exec/recordViews';
@@ -19,7 +19,7 @@ export function Milestones({ brief }: { brief: Brief }) {
   return (
     <section aria-label="Milestones" className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xl font-medium">Milestones</h2>
+        <h2 className={SECTION_TITLE}>Milestones</h2>
         {!adding && <button type="button" onClick={() => setAdding(true)} className={SECONDARY}>Add milestone</button>}
       </div>
       {adding && (

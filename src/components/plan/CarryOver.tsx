@@ -2,6 +2,7 @@ import { useRollOutcome } from '../../api/weeks';
 import { useReportError } from '../../api/errors';
 import type { Outcome } from '../../shared/exec/schemas';
 import { LastWeekGlance } from './LastWeekGlance';
+import { PRIMARY, SECONDARY, SECTION_TITLE } from '../ui';
 
 type Props = { outcomes: Outcome[]; today: string; weekId?: string; previousWeekId: string; reviewed: boolean; onNext: () => void };
 
@@ -11,7 +12,7 @@ export function CarryOver({ outcomes, today, weekId, previousWeekId, reviewed, o
   const report = useReportError();
   return (
     <section className="space-y-3">
-      <h2 className="text-xl font-medium">Last week</h2>
+      <h2 className={SECTION_TITLE}>Last week</h2>
       <LastWeekGlance weekId={previousWeekId} />
       <p className="text-ink-muted">
         {reviewed ? "Friday's review rolled these forward. Carry the ones that still matter." : 'These were still open. Carry the ones that still matter.'}
@@ -25,14 +26,14 @@ export function CarryOver({ outcomes, today, weekId, previousWeekId, reviewed, o
               aria-label={`Carry "${outcome.title}" into this week`}
               disabled={roll.isPending}
               onClick={() => roll.mutate({ id: outcome.id, date: today, weekId }, { onError: report('carry the outcome') })}
-              className="rounded border border-line px-2 py-1 text-sm dark:border-ink-muted"
+              className={SECONDARY}
             >
               Carry into this week
             </button>
           </li>
         ))}
       </ul>
-      <button type="button" onClick={onNext} className="rounded bg-ink px-3 py-1.5 text-paper dark:bg-paper dark:text-ink">
+      <button type="button" onClick={onNext} className={PRIMARY}>
         Next: choose this week's outcomes
       </button>
     </section>

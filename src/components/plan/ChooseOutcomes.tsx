@@ -4,6 +4,7 @@ import { useReportError } from '../../api/errors';
 import { fridayOf } from '../../shared/exec/week';
 import type { WeekView } from '../../shared/exec/schemas';
 import { OutcomeForm } from '../outcomes/OutcomeForm';
+import { SECONDARY, SECTION_TITLE } from '../ui';
 
 type Props = { view: WeekView | null; today: string; weekStartDate: string; onDone: () => void };
 
@@ -15,7 +16,7 @@ export function ChooseOutcomes({ view, today, weekStartDate, onDone }: Props) {
   const chosen = (view?.outcomes ?? []).filter((outcome) => outcome.slot !== null);
   return (
     <section className="space-y-3">
-      <h2 className="text-xl font-medium">This week's outcomes</h2>
+      <h2 className={SECTION_TITLE}>This week's outcomes</h2>
       <p className="text-ink-muted">Up to three. Results, not activities.</p>
       {chosen.length > 0 && (
         <ol aria-label="Chosen outcomes" className="list-decimal space-y-1 pl-5">
@@ -33,7 +34,7 @@ export function ChooseOutcomes({ view, today, weekStartDate, onDone }: Props) {
         }
       />
       {chosen.length > 0 && (
-        <button type="button" onClick={onDone} className="rounded border border-line px-3 py-1.5 text-sm dark:border-ink-muted">
+        <button type="button" onClick={onDone} className={SECONDARY}>
           Done choosing
         </button>
       )}

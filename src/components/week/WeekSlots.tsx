@@ -10,6 +10,7 @@ import type { MustShip } from '../../shared/exec/todaySchemas';
 import { OutcomeCard, type UpdateOptions } from '../outcomes/OutcomeCard';
 import { OutcomeForm } from '../outcomes/OutcomeForm';
 import { ReplacePicker } from '../outcomes/ReplacePicker';
+import { SECONDARY } from '../ui';
 
 type Props = { view: WeekView | null; today: string; weekStartDate: string };
 type PendingReplace = { input: OutcomeInput; outcomes: Outcome[] };
@@ -98,7 +99,7 @@ export function WeekSlots({ view, today, weekStartDate }: Props) {
       ) : full && replaceable.length === 0 ? (
         <p className="text-sm text-ink-muted">All three outcomes are done.</p>
       ) : (
-        <button type="button" onClick={() => setAdding(true)} className="rounded border border-line px-3 py-1.5 text-sm dark:border-ink-muted">
+        <button type="button" onClick={() => setAdding(true)} className={SECONDARY}>
           {full ? 'Replace an outcome' : 'Add an outcome'}
         </button>
       )}

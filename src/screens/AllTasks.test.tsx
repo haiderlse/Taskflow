@@ -287,6 +287,96 @@ describe('All tasks', () => {
     await waitFor(() => expect(screen.queryByText('Approve the logo')).not.toBeInTheDocument());
   });
 
+  it('finishes a task from the circle on its row, and Undo in the toast takes it back through the history', async () => {
+    friday();
+    let store = [...TASKS];
+    const calls = stubFetch((url, init) => {
+      const method = init?.method ?? 'GET';
+      const path = new URL(url, 'http://local').pathname;
+      if (path.endsWith('/settings')) return json(SETTINGS);
+      if (path.endsWith('/projects')) return json([supply, eluvo, old]);
+      if (path.endsWith('/tasks/sources')) return json([]);
+      if (path.endsWith('/tasks') && method === 'GET') return json(store);
+      if (method === 'PATCH') {
+        store = store.filter((task) => task.id !== logo.id);
+        return json({ ...logo, status: 'done' });
+      }
+      if (path.endsWith(`/tasks/${logo.id}/events`)) return json([{ id: 'event-done', kind: 'status_changed', after: { status: 'done' } }, { id: 'event-made', kind: 'created', after: { title: logo.title } }]);
+      if (path.endsWith('/events/event-done/undo')) {
+        store = [...TASKS];
+        return json({ id: 'event-undone', kind: 'undone' }, 201);
+      }
+      return json([]);
+    });
+    renderRoute('/tasks');
+    const row = within(await group('Eluvo')).getByText('Approve the logo').closest('li') as HTMLElement;
+    const circle = within(row).getByRole('button', { name: 'Mark done' });
+    expect(circle).toHaveAccessibleDescription('Approve the logo');
+    await userEvent.click(circle);
+    await waitFor(() => expect(calls.find((call) => call.method === 'PATCH')).toMatchObject({ url: `/api/exec/tasks/${logo.id}`, body: { status: 'done' } }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Done: "Approve the logo"');
+    await waitFor(() => expect(screen.queryByText('Approve the logo')).not.toBeInTheDocument());
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(calls.some((call) => call.method === 'POST' && call.url === '/api/exec/events/event-done/undo')).toBe(true));
+    expect(await screen.findByText('Approve the logo')).toBeInTheDocument();
+    expect(await screen.findByText('Back on the list: "Approve the logo"')).toBeInTheDocument();
+  });
+
+  it('moves a task between This week and Later and sets its due date from the opened row', async () => {
+    friday();
+    const calls = api();
+    renderRoute('/tasks');
+    await userEvent.click(within(await group('Eluvo')).getByRole('button', { name: /Approve the logo/ }));
+    const detail = screen.getByRole('region', { name: 'Approve the logo' });
+    const moves = within(detail).getByRole('group', { name: 'Move to' });
+    expect(within(moves).getByRole('button', { name: 'Later' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(within(moves).getByRole('button', { name: 'This week' }));
+    await waitFor(() => expect(calls.filter((call) => call.method === 'PATCH').at(-1)).toMatchObject({ url: `/api/exec/tasks/${logo.id}`, body: { status: 'this_week' } }));
+    await userEvent.click(within(detail).getByRole('button', { name: 'Tomorrow' }));
+    await waitFor(() => expect(calls.filter((call) => call.method === 'PATCH').at(-1)?.body).toEqual({ dueDate: '2026-12-19' }));
+    fireEvent.change(within(detail).getByLabelText('Due date'), { target: { value: '2027-01-05' } });
+    expect(calls.filter((call) => call.method === 'PATCH')).toHaveLength(2);
+    fireEvent.blur(within(detail).getByLabelText('Due date'));
+    await waitFor(() => expect(calls.filter((call) => call.method === 'PATCH').at(-1)?.body).toEqual({ dueDate: '2027-01-05' }));
+  });
+
+  it('does not offer to move a task that is in someone else\'s hands, and says who has it', async () => {
+    friday();
+    api();
+    renderRoute('/tasks');
+    await userEvent.click(within(await group('Supply Chain')).getByRole('button', { name: /Sell-out data/ }));
+    const detail = screen.getByRole('region', { name: 'Sell-out data from M&P' });
+    expect(within(detail).queryByRole('group', { name: 'Move to' })).toBeNull();
+    expect(within(detail).getByText('With')).toBeInTheDocument();
+    expect(within(detail).getByText('Umair')).toBeInTheDocument();
+  });
+
+  it('adds a task at the end of a project\'s section, filed there as Later, and offers no such row for archived projects', async () => {
+    friday();
+    const created = makeTask({ title: 'Order the labels' });
+    const calls = stubFetch((url, init) => {
+      const method = init?.method ?? 'GET';
+      const path = new URL(url, 'http://local').pathname;
+      if (path.endsWith('/settings')) return json(SETTINGS);
+      if (path.endsWith('/projects')) return json([supply, eluvo, old]);
+      if (path.endsWith('/tasks') && method === 'GET') return json(TASKS);
+      if (method === 'POST' || method === 'PATCH') return json(created, method === 'POST' ? 201 : 200);
+      return json([]);
+    });
+    renderRoute('/tasks');
+    const field = within(await group('Eluvo')).getByRole('textbox', { name: 'New task in Eluvo' });
+    await userEvent.type(field, 'Order the labels{enter}');
+    await waitFor(() => expect(calls.filter((call) => call.method !== 'GET')).toHaveLength(2));
+    expect(calls.filter((call) => call.method !== 'GET')).toEqual([
+      { url: '/api/exec/tasks', method: 'POST', body: { title: 'Order the labels', context: eluvo.context } },
+      { url: `/api/exec/tasks/${created.id}`, method: 'PATCH', body: { projectId: eluvo.id, milestoneId: null, status: 'later' } },
+    ]);
+    await waitFor(() => expect(field).toHaveValue(''));
+    expect(field).toHaveFocus();
+    expect(screen.queryByRole('textbox', { name: 'New task in Weekly Tasklist' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'New task in Inbox' })).toBeNull();
+  });
+
   it('says so when there is nothing open, and when the list cannot be read', async () => {
     friday();
     api([]);

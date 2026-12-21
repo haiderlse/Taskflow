@@ -1,6 +1,7 @@
 import { ScreenShell } from '../components/ScreenShell';
 import { CaptureBar } from '../components/CaptureBar';
 import { LoadError } from '../components/LoadError';
+import { Loading } from '../components/Loading';
 import { TodayHeader } from '../components/today/TodayHeader';
 import { Banners } from '../components/today/Banners';
 import { PrimaryCard } from '../components/today/PrimaryCard';
@@ -27,7 +28,7 @@ export default function Today() {
       {settings.isError && <LoadError what="the schedule" error={settings.error} onRetry={() => void settings.refetch()} />}
       {day.isError && <LoadError what="today" error={day.error} onRetry={() => void day.refetch()} />}
       {tomorrow.isError && <LoadError what="tomorrow" error={tomorrow.error} onRetry={() => void tomorrow.refetch()} />}
-      {!loaded && !settings.isError && !day.isError && <p className="text-ink-muted">Loading today…</p>}
+      {!loaded && !settings.isError && !day.isError && <Loading what="today" lines={4} />}
       {loaded && mode && (
         <>
           <TodayHeader date={today} weekStartDay={loaded.settings.weekStartDay} week={loaded.view.week} />
@@ -39,7 +40,7 @@ export default function Today() {
           <NoticePrompt />
         </>
       )}
-      <div className="sticky bottom-[calc(3.75rem+env(safe-area-inset-bottom))] -mx-4 border-t border-line bg-paper px-4 py-3 md:bottom-0 md:mx-0 md:px-0 dark:border-ink-muted dark:bg-ink">
+      <div className="sticky bottom-0 hidden rounded-t-xl border border-b-0 border-line bg-paper-raised/95 px-4 py-3 shadow-[0_-4px_16px_rgba(30,31,33,0.06)] backdrop-blur md:block dark:border-ink-muted dark:bg-ink/95">
         <CaptureBar />
       </div>
     </ScreenShell>

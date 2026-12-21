@@ -5,10 +5,11 @@ import { scheduleStatus } from '../../lib/inboxRules';
 import type { Task, TaskPatch } from '../../shared/exec/schemas';
 import { DelegatePanel } from '../inbox/DelegatePanel';
 import { SchedulePanel } from '../inbox/SchedulePanel';
+import { SMALL_BUTTON } from '../ui';
 
 type Props = { task: Task; today: string; next: string; weekStartDay: number };
 
-const SMALL = 'rounded border border-line px-2 py-1 text-xs text-ink-muted hover:text-ink disabled:opacity-40 dark:border-ink-muted dark:hover:text-paper';
+const SMALL = SMALL_BUTTON;
 
 /** One open task at shutdown (spec C step 2): Tomorrow, Schedule, Delegate, Later or Kill. */
 export function OpenRow({ task, today, next, weekStartDay }: Props) {

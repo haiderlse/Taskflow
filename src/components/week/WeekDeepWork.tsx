@@ -7,6 +7,7 @@ import type { Outcome } from '../../shared/exec/schemas';
 import { LoadError } from '../LoadError';
 import { BlockPanel, type PanelFields, type PanelTarget } from './BlockPanel';
 import { WeekGrid, type GridTarget } from './WeekGrid';
+import { SECTION_TITLE } from '../ui';
 
 type Props = { weekStartDate: string; today: string; outcomes: Outcome[]; flagMissing?: boolean };
 
@@ -43,7 +44,7 @@ export function WeekDeepWork({ weekStartDate, today, outcomes, flagMissing = fal
 
   return (
     <section aria-label="Deep work" className="space-y-3">
-      <h2 className="text-xl font-medium">Deep work</h2>
+      <h2 className={SECTION_TITLE}>Deep work</h2>
       <WeekGrid weekStartDate={weekStartDate} blocks={blocks.data} proposals={proposals} outcomes={outcomes} onSelect={pick} onAdd={(date) => open({ kind: 'new', date })} />
       {panel && <BlockPanel key={panel.key} target={panel.target} outcomes={outcomes} pending={create.isPending || update.isPending} onSave={save} onClose={() => setPanel(null)} />}
       {flagMissing && active.length > 0 && <p className="text-sm text-ink-muted">{flagged.length > 0 ? `No time yet: ${flagged.map((outcome) => outcome.title).join(', ')}` : 'Every outcome has time.'}</p>}

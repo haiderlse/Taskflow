@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { readStorage, writeStorage } from '../../lib/safeStorage';
+import { SECONDARY } from '../ui';
 
 export const NOTICE_ASKED_KEY = 'taskflow.noticeAsked';
 
@@ -15,8 +16,8 @@ export function NoticePrompt() {
   return (
     <section aria-label="Deep work notice" className="flex flex-wrap items-center gap-3 text-sm text-ink-muted">
       <p className="flex-1">Get a notice 5 minutes before deep work?</p>
-      <button type="button" onClick={() => answer(true)} className="rounded border border-line px-2 py-1 dark:border-ink-muted">Turn on</button>
-      <button type="button" onClick={() => answer(false)} className="rounded border border-line px-2 py-1 dark:border-ink-muted">Not now</button>
+      <button type="button" onClick={() => answer(true)} className={SECONDARY}>Turn on</button>
+      <button type="button" onClick={() => answer(false)} className={SECONDARY}>Not now</button>
     </section>
   );
 }

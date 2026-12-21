@@ -88,7 +88,7 @@ export default function AllTasks() {
   const archived = groups.filter((group) => group.archived);
   const toggle = (taskId: string) => setOpenId(openId === taskId ? null : taskId);
   const narrowed = filter !== 'all' || query.trim() !== '' || area !== '' || type !== '';
-  const section = (group: TaskGroup) => <TaskGroupSection key={group.key} group={group} today={today} marksOf={marksOf} openId={openId} onToggle={toggle} />;
+  const section = (group: TaskGroup) => <TaskGroupSection key={group.key} group={group} addContext={group.archived || !group.projectId ? null : (byId.get(group.projectId)?.context ?? null)} today={today} marksOf={marksOf} openId={openId} onToggle={toggle} />;
 
   return (
     <ScreenShell title="All tasks" wide>
@@ -108,12 +108,14 @@ export default function AllTasks() {
           )}
           {groups.length > 0 && (
             <div aria-hidden="true" className="@container sticky top-0 z-[1] bg-paper-raised dark:bg-ink">
-              <div className={`hidden gap-x-4 border-y border-line px-2 py-2 text-xs font-medium text-ink-muted @4xl:grid [&>span+span]:border-l [&>span+span]:border-line [&>span+span]:pl-3 dark:[&>span+span]:border-ink-muted dark:border-ink-muted ${TASK_COLUMNS}`}>
-                <span className="pl-7">Task name</span>
+              <div className="hidden border-y border-line pl-[2.375rem] @4xl:block dark:border-ink-muted">
+              <div className={`grid gap-x-4 py-2 pl-1 pr-2 text-xs font-medium text-ink-muted [&>span+span]:border-l [&>span+span]:border-line [&>span+span]:pl-3 dark:[&>span+span]:border-ink-muted ${TASK_COLUMNS}`}>
+                <span>Task name</span>
                 <span>Status</span>
                 <span>Type</span>
                 <span>Asked by</span>
                 <span>Due</span>
+              </div>
               </div>
             </div>
           )}

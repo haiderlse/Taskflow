@@ -7,15 +7,15 @@ import { REVIEW_DISPOSITIONS, REVIEW_GRADES } from '../../shared/exec/schemas';
 import type { Outcome, ReviewReason } from '../../shared/exec/schemas';
 import type { OutcomeReview } from '../../shared/exec/reviewSchemas';
 import { ReasonSelect } from '../outcomes/ReasonSelect';
+import { CARD, PRIMARY, SMALL_FIELD } from '../ui';
 
 type Grade = OutcomeReview['grade'];
 type Disposition = NonNullable<OutcomeReview['disposition']>;
 type Slip = { reason: ReviewReason; disposition: Disposition | null; date: string; owner: string; followUpDate: string };
 type Props = { outcome: Outcome; weekStartDate: string; today: string; position: string };
 
-const FIELD = 'rounded border border-line px-2 py-1 dark:border-ink-muted dark:bg-ink';
+const FIELD = SMALL_FIELD;
 const CHOICE = 'mr-4 inline-flex items-center gap-1';
-const PRIMARY = 'rounded bg-ink px-3 py-1.5 text-paper disabled:opacity-40 dark:bg-paper dark:text-ink';
 
 /** The body this form would send, or null while it is incomplete. A reschedule must land in a later week. */
 function toReview(grade: Grade | null, slip: Slip, nextWeek: string): OutcomeReview | null {
@@ -78,7 +78,7 @@ export function OutcomeReviewForm({ outcome, weekStartDate, today, position }: P
     if (input && !review.isPending) review.mutate({ id: outcome.id, input }, { onError: report('save the grade') });
   };
   return (
-    <form aria-label={`Review "${outcome.title}"`} onSubmit={submit} className="space-y-3 rounded-lg border border-line p-5 dark:border-ink-muted">
+    <form aria-label={`Review "${outcome.title}"`} onSubmit={submit} className={`${CARD} space-y-3 md:p-6`}>
       <p className="text-sm text-ink-muted">{position} · {CATEGORY_LABELS[outcome.category]}</p>
       <h3 className="text-xl font-semibold">{outcome.title}</h3>
       {outcome.definitionOfDone && <p className="text-ink-muted">Done means: {outcome.definitionOfDone}</p>}

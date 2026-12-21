@@ -7,6 +7,7 @@ import { BuildCard } from './BuildCard';
 import { ChooseMustShip } from './ChooseMustShip';
 import { MustShipCard } from './MustShipCard';
 import { TomorrowCard } from './TomorrowCard';
+import { CARD, HERO_TITLE, OVERLINE, PRIMARY } from '../ui';
 
 type Props = { mode: TodayMode; view: DayView; settings: Settings; tomorrow: { date: string; mustShip: MustShip | null } | null };
 
@@ -32,10 +33,10 @@ export function PrimaryCard({ mode, view, settings, tomorrow }: Props) {
   if (primary.kind === 'choose') return <ChooseMustShip date={view.date} outcomes={work} />;
   if (primary.kind === 'resume') {
     return (
-      <section aria-label="Focus" className="space-y-2 rounded-lg border border-line p-5 dark:border-ink-muted">
-        <p className="text-xs uppercase tracking-wide text-ink-muted">Deep work in progress</p>
-        {view.mustShip && <h2 className="text-2xl font-semibold">{view.mustShip.title}</h2>}
-        <Link to="/focus" className="inline-block rounded bg-ink px-3 py-1.5 text-paper dark:bg-paper dark:text-ink">Resume focus</Link>
+      <section aria-label="Focus" className={`${CARD} space-y-2 md:p-6`}>
+        <p className={OVERLINE}>Deep work in progress</p>
+        {view.mustShip && <h2 className={HERO_TITLE}>{view.mustShip.title}</h2>}
+        <Link to="/focus" className={PRIMARY}>Resume focus</Link>
       </section>
     );
   }

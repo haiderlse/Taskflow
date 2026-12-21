@@ -1,6 +1,8 @@
 import type { DeepWorkBlock, MustShipStatus } from '../shared/exec/todaySchemas';
-import type { Area, Outcome, OutcomeCategory, ProjectStatus, Rag, ReviewReason } from '../shared/exec/schemas';
+import type { Area, Context, Outcome, OutcomeCategory, ProjectStatus, Rag, ReviewReason } from '../shared/exec/schemas';
 import type { MilestoneStatus, UpdateKind } from '../shared/exec/projectSchemas';
+
+export const CONTEXT_LABELS: Record<Context, string> = { work: 'Work', build: 'Build' };
 
 export const CATEGORY_LABELS: Record<OutcomeCategory, string> = {
   office: 'Office',

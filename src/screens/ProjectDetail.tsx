@@ -8,7 +8,7 @@ import { OwedToMe } from '../components/project/OwedToMe';
 import { UpdateLog } from '../components/project/UpdateLog';
 import { HistoryTimeline } from '../components/project/HistoryTimeline';
 import { Candidates } from '../components/project/Candidates';
-import { FIELD } from '../components/ui';
+import { FIELD, LINK, SECTION_TITLE } from '../components/ui';
 import { useProject } from '../api/projects';
 import { useBrief, useSaveProject } from '../api/record';
 import { errorMessage, useReportError } from '../api/errors';
@@ -21,7 +21,7 @@ function Context({ notes, onSave }: { notes: string; onSave: (notes: string) => 
   useEffect(() => setDraft(notes), [notes]);
   return (
     <section aria-label="Context" className="space-y-2">
-      <h2 className="text-xl font-medium">Context</h2>
+      <h2 className={SECTION_TITLE}>Context</h2>
       <textarea aria-label="Context" rows={4} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={() => draft !== notes && onSave(draft)} maxLength={20000} className={`${FIELD} w-full`} />
     </section>
   );
@@ -43,7 +43,7 @@ export default function ProjectDetail() {
         <p className="text-ink-muted">
           {detail.error.code === 'NOT_FOUND' ? 'That project does not exist.' : `Could not load the project: ${errorMessage(detail.error)}`}
         </p>
-        <Link to="/projects" className="underline">All projects</Link>
+        <Link to="/projects" className={LINK}>All projects</Link>
       </ScreenShell>
     );
   }
@@ -51,7 +51,7 @@ export default function ProjectDetail() {
   const { project, outcomes } = detail.data;
   return (
     <ScreenShell title={project.name}>
-      <Link to="/projects" className="text-sm underline">All projects</Link>
+      <Link to="/projects" className={`${LINK} text-sm`}>All projects</Link>
       <BriefHeader
         project={project}
         pending={save.isPending}
@@ -68,7 +68,7 @@ export default function ProjectDetail() {
       <UpdateLog projectId={id} timeZone={timeZone} today={today} />
       <Context notes={project.notes} onSave={(notes) => save.mutate({ id, patch: { notes } }, { onError: report('save the context') })} />
       <section aria-label="Outcomes" className="space-y-1">
-        <h2 className="text-xl font-medium">Outcomes</h2>
+        <h2 className={SECTION_TITLE}>Outcomes</h2>
         {outcomes.length === 0 && <p className="text-ink-muted">No outcomes yet. Link one from the week.</p>}
         <ul>{outcomes.map((outcome) => <li key={outcome.id}>Week {weekNumber(outcome.weekStartDate)} · {outcome.title}</li>)}</ul>
       </section>

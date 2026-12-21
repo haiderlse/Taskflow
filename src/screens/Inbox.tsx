@@ -3,11 +3,16 @@ import { useDeleteTask, useTasks, useUpdateTask } from '../api/tasks';
 import { useSettings } from '../api/settings';
 import { useToast } from '../components/Toast';
 import { useReportError } from '../api/errors';
+import { ScreenShell } from '../components/ScreenShell';
+import { LoadError } from '../components/LoadError';
+import { Loading } from '../components/Loading';
+import { EmptyState } from '../components/EmptyState';
 import { InboxList } from '../components/inbox/InboxList';
 import { DelegatePanel } from '../components/inbox/DelegatePanel';
 import { SchedulePanel } from '../components/inbox/SchedulePanel';
 import { ProjectPicker } from '../components/inbox/ProjectPicker';
 import { useInboxKeys, type InboxAction } from '../components/inbox/useInboxKeys';
+import { movedTo, useTakeBack, wasDeleted } from '../components/tasks/useTakeBack';
 import { scheduleStatus, tomorrowFrom } from '../lib/inboxRules';
 import { toCalendarDate } from '../shared/exec/dates';
 import { localClock } from '../shared/exec/time';
@@ -21,7 +26,10 @@ const TABS: { id: Tab; label: 'Inbox' | 'Later' }[] = [
   { id: 'later', label: 'Later' },
 ];
 
-/** Everything captured but not decided about (§10). Keyboard first; the row buttons mirror the keys. */
+const tabClass = (on: boolean): string =>
+  `-mb-px border-b-2 px-3 py-2 text-sm transition-colors ${on ? 'border-brand font-semibold text-ink dark:border-paper dark:text-paper' : 'border-transparent text-ink-muted hover:text-ink dark:hover:text-paper'}`;
+
+/** Everything captured but not decided about (§10). Keyboard first; the row buttons mirror the keys, and a one-press decision can be undone from its toast. */
 export default function Inbox() {
   const [tab, setTab] = useState<Tab>('inbox');
   const [panel, setPanel] = useState<Panel>(null);
@@ -30,6 +38,7 @@ export default function Inbox() {
   const update = useUpdateTask();
   const remove = useDeleteTask();
   const toast = useToast();
+  const undoOf = useTakeBack();
 
   const items = tasks.data ?? [];
   const now = new Date();
@@ -43,16 +52,18 @@ export default function Inbox() {
     (action: InboxAction, index: number) => {
       const task = items[index];
       if (!task) return;
-      if (action === 'this_week') update.mutate({ id: task.id, patch: { status: 'this_week' } }, { onError: report('update') });
-      else if (action === 'later') {
+      const backTo = parked ? 'Back in Later' : 'Back in the Inbox';
+      if (action === 'this_week') {
+        update.mutate({ id: task.id, patch: { status: 'this_week' } }, { onSuccess: () => toast.show(`This week: "${task.title}"`, undoOf(task, movedTo('this_week'), backTo)), onError: report('update') });
+      } else if (action === 'later') {
         if (parked) toast.show('This item is already parked.');
-        else update.mutate({ id: task.id, patch: { status: 'later' } }, { onError: report('update') });
+        else update.mutate({ id: task.id, patch: { status: 'later' } }, { onSuccess: () => toast.show(`Later: "${task.title}"`, undoOf(task, movedTo('later'), backTo)), onError: report('update') });
       } else if (action === 'delete') {
         if (parked) toast.show('Only an inbox item can be deleted.');
-        else remove.mutate(task.id, { onError: report('delete') });
+        else remove.mutate(task.id, { onSuccess: () => toast.show(`Deleted: "${task.title}"`, undoOf(task, wasDeleted, backTo)), onError: report('delete') });
       } else if (action === 'delegate' || action === 'schedule' || action === 'project') setPanel({ kind: action, task });
     },
-    [items, parked, update, remove, toast]
+    [items, parked, update, remove, toast, undoOf, report]
   );
 
   const { selected, setSelected } = useInboxKeys(items.length, act, panel === null);
@@ -60,36 +71,39 @@ export default function Inbox() {
   const patchAndClose = (id: string, patch: Parameters<typeof update.mutate>[0]['patch']) =>
     update.mutate({ id, patch }, { onSuccess: close, onError: report('update') });
 
+  const form =
+    panel?.kind === 'delegate' ? (
+      <DelegatePanel task={panel.task} defaultFollowUp={tomorrowFrom(today)} onCancel={close} onSubmit={(fields) => patchAndClose(panel.task.id, { status: 'delegated', ...fields })} />
+    ) : panel?.kind === 'schedule' ? (
+      <SchedulePanel task={panel.task} defaultDate={tomorrowFrom(today)} onCancel={close} onSubmit={(date) => patchAndClose(panel.task.id, { status: scheduleStatus(date, today, weekStartDay), scheduledDate: date })} />
+    ) : panel?.kind === 'project' ? (
+      <ProjectPicker task={panel.task} onCancel={close} onPick={(projectId) => patchAndClose(panel.task.id, { projectId, status: 'later' })} />
+    ) : null;
+
   return (
-    <section className="mx-auto max-w-3xl space-y-6">
-      <h1 className="text-3xl font-semibold tracking-tight">Inbox</h1>
-      <div role="tablist" className="flex gap-2">
+    <ScreenShell title="Inbox">
+      <div role="tablist" aria-label="Which list" className="flex gap-1 border-b border-line dark:border-ink-muted">
         {TABS.map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => { setTab(t.id); setPanel(null); setSelected(0); }} className={`rounded-md px-3 py-1.5 text-sm ${tab === t.id ? 'bg-ink text-paper dark:bg-paper dark:text-ink' : 'text-ink-muted'}`}>
+          <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => { setTab(t.id); setPanel(null); setSelected(0); }} className={tabClass(tab === t.id)}>
             {t.label}
           </button>
         ))}
       </div>
-      <p className="text-ink-muted">{parked ? `${items.length} parked` : `${items.length} to process`}</p>
-      <InboxList
-        label={parked ? 'Later' : 'Inbox'}
-        tasks={items}
-        selected={selected}
-        now={now}
-        emptyText={parked ? 'Nothing parked for later.' : 'Inbox zero.'}
-        onSelect={setSelected}
-        onAction={act}
-      />
-      {panel?.kind === 'delegate' && (
-        <DelegatePanel task={panel.task} defaultFollowUp={tomorrowFrom(today)} onCancel={close} onSubmit={(fields) => patchAndClose(panel.task.id, { status: 'delegated', ...fields })} />
-      )}
-      {panel?.kind === 'schedule' && (
-        <SchedulePanel task={panel.task} defaultDate={tomorrowFrom(today)} onCancel={close} onSubmit={(date) => patchAndClose(panel.task.id, { status: scheduleStatus(date, today, weekStartDay), scheduledDate: date })} />
-      )}
-      {panel?.kind === 'project' && (
-        <ProjectPicker task={panel.task} onCancel={close} onPick={(projectId) => patchAndClose(panel.task.id, { projectId, status: 'later' })} />
+      {tasks.isError && <LoadError what={parked ? 'the parked items' : 'the inbox'} error={tasks.error} onRetry={() => void tasks.refetch()} />}
+      {!tasks.data && !tasks.isError && <Loading what={parked ? 'the parked items' : 'the inbox'} lines={4} />}
+      {tasks.data && (
+        <>
+          <p className="text-ink-muted">{parked ? `${items.length} parked` : `${items.length} to process`}</p>
+          {items.length === 0 ? (
+            <EmptyState title={parked ? 'Nothing parked for later.' : 'Inbox zero.'}>
+              {parked ? 'Items you park with Later, or schedule beyond this week, wait here.' : 'Everything captured has been decided. Add task (or the C key) captures the next one.'}
+            </EmptyState>
+          ) : (
+            <InboxList label={parked ? 'Later' : 'Inbox'} tasks={items} selected={selected} now={now} panel={panel && form ? { taskId: panel.task.id, node: form } : null} onSelect={(index) => { if (index !== selected) setPanel(null); setSelected(index); }} onAction={act} />
+          )}
+        </>
       )}
       <p className="hidden text-xs text-ink-muted md:block">T this week · L later · D delegate · S schedule · P project · X delete · j/k move</p>
-    </section>
+    </ScreenShell>
   );
 }

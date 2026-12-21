@@ -4,6 +4,7 @@ import { MustShipForm } from '../mustShip/MustShipForm';
 import { useCreateMustShip, useMustShips } from '../../api/mustShips';
 import { useReportError } from '../../api/errors';
 import type { Outcome, Project } from '../../shared/exec/schemas';
+import { SECTION_TITLE } from '../ui';
 
 /** Spec C "Projects" (§17): planned outputs with no date yet, waiting to become a day's Must Ship. */
 export function Candidates({ project, outcomes }: { project: Project; outcomes: Outcome[] }) {
@@ -14,7 +15,7 @@ export function Candidates({ project, outcomes }: { project: Project; outcomes: 
   const list = candidates.data ?? [];
   return (
     <section aria-label="Must Ship candidates" className="space-y-2">
-      <h2 className="text-xl font-medium">Must Ship candidates</h2>
+      <h2 className={SECTION_TITLE}>Must Ship candidates</h2>
       {candidates.isError ? (
         <LoadError what="candidates" error={candidates.error} onRetry={() => void candidates.refetch()} />
       ) : !candidates.isSuccess ? (

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { RagBadge } from '../RagBadge';
 import { BriefForm } from './BriefForm';
-import { SECONDARY } from '../ui';
+import { SECONDARY, LINK } from '../ui';
 import { AREA_LABELS, PROJECT_STATUS_LABELS } from '../../lib/labels';
 import { briefMarkdownHref, type WithReason } from '../../api/record';
 import type { Link as ProjectLink, Project, ProjectPatch } from '../../shared/exec/schemas';
@@ -13,7 +13,7 @@ const isWeb = (url: string) => /^https?:\/\//i.test(url);
 /** A web address opens in a new tab; a folder on this machine is shown as text, since a browser cannot open it. */
 function LinkItem({ link }: { link: ProjectLink }) {
   return isWeb(link.url) ? (
-    <a href={link.url} target="_blank" rel="noreferrer noopener" className="underline">{link.label}</a>
+    <a href={link.url} target="_blank" rel="noreferrer noopener" className={LINK}>{link.label}</a>
   ) : (
     <span>{link.label} <code className="text-sm text-ink-muted">{link.url}</code></span>
   );
@@ -47,7 +47,7 @@ export function BriefHeader({ project, pending, onSave }: Props) {
         <span className="text-sm">{AREA_LABELS[project.area]}</span>
         {project.status !== 'active' && <span className="text-sm text-ink-muted">{PROJECT_STATUS_LABELS[project.status]}</span>}
         <span className="flex-1" />
-        <a href={briefMarkdownHref(project.id)} target="_blank" rel="noreferrer" className="text-sm underline">Brief as markdown</a>
+        <a href={briefMarkdownHref(project.id)} target="_blank" rel="noreferrer" className={`${LINK} text-sm`}>Brief as markdown</a>
         <button type="button" onClick={() => setEditing(true)} className={SECONDARY}>Edit brief</button>
       </div>
       <dl className="space-y-1.5">

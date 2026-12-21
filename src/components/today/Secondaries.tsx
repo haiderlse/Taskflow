@@ -5,11 +5,12 @@ import { useReportError } from '../../api/errors';
 import { LoadError } from '../LoadError';
 import type { Task, TaskStatus } from '../../shared/exec/schemas';
 import type { Secondary } from '../../shared/exec/todaySchemas';
+import { CARD, OVERLINE, SMALL_BUTTON } from '../ui';
 
 type Props = { date: string; secondaries: Secondary[] };
 
 const CHOOSABLE: readonly TaskStatus[] = ['inbox', 'this_week', 'later'];
-const SMALL = 'rounded border border-line px-2 py-1 text-xs text-ink-muted dark:border-ink-muted';
+const SMALL = SMALL_BUTTON;
 
 function Chooser({ date, taken, onPick, onClose }: { date: string; taken: string[]; onPick: (task: Task) => void; onClose: () => void }) {
   const committed = useTasks({ week: date });
@@ -22,7 +23,7 @@ function Chooser({ date, taken, onPick, onClose }: { date: string; taken: string
     void inbox.refetch();
   };
   return (
-    <div className="space-y-2 rounded-lg border border-line p-3 dark:border-ink-muted">
+    <div className={`${CARD} space-y-2`}>
       {failed ? (
         <LoadError what="your tasks" error={failed} onRetry={retry} />
       ) : !committed.isSuccess || !inbox.isSuccess ? (
@@ -54,7 +55,7 @@ export function Secondaries({ date, secondaries }: Props) {
   const toggle = (task: Task, done: boolean) => update.mutate({ id: task.id, patch: { status: done ? 'done' : 'this_week' } }, { onError: report('update the task') });
   return (
     <section aria-label="Secondary" className="space-y-2">
-      <h2 className="text-sm uppercase tracking-wide text-ink-muted">Secondary</h2>
+      <h2 className={OVERLINE}>Secondary</h2>
       <ul className="space-y-1">
         {secondaries.map(({ task }) => (
           <li key={task.id} className="flex items-center gap-2">

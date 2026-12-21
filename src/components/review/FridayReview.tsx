@@ -6,10 +6,10 @@ import { reviewedOutcomes, reviewQueue } from '../../shared/exec/review';
 import type { Outcome } from '../../shared/exec/schemas';
 import { LoadError } from '../LoadError';
 import { OutcomeReviewForm } from './OutcomeReviewForm';
+import { PRIMARY, SECTION_TITLE } from '../ui';
 
 type Props = { weekId: string; today: string };
 
-const PRIMARY = 'rounded bg-ink px-3 py-1.5 text-paper disabled:opacity-40 dark:bg-paper dark:text-ink';
 
 const verdict = (outcome: Outcome): string => {
   const grade = outcome.reviewGrade ? GRADE_LABELS[outcome.reviewGrade] : 'Not graded';
@@ -54,7 +54,7 @@ export function FridayReview({ weekId, today }: Props) {
   const next = queue.length > 0 ? queue[0] : null;
   return (
     <section aria-label="Friday review" className="space-y-3">
-      <h2 className="text-xl font-medium">Friday review</h2>
+      <h2 className={SECTION_TITLE}>Friday review</h2>
       {week.reviewedAt !== null ? (
         <>
           <p>Reviewed.</p>

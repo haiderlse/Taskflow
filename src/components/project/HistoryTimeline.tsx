@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { LoadError } from '../LoadError';
-import { QUIET, SECONDARY } from '../ui';
+import { QUIET, SECONDARY, SECTION_TITLE } from '../ui';
 import { HISTORY_LIMIT, useProjectHistory, useUndoEvent } from '../../api/record';
 import { useReportError } from '../../api/errors';
 import { useToast } from '../Toast';
@@ -23,7 +23,7 @@ export function HistoryTimeline({ projectId, timeZone, today }: Props) {
   const shown = all ? list : list.slice(0, FIRST);
   return (
     <section aria-label="History" className="space-y-2">
-      <h2 className="text-xl font-medium">History</h2>
+      <h2 className={SECTION_TITLE}>History</h2>
       {events.isError && <LoadError what="the history" error={events.error} onRetry={() => void events.refetch()} />}
       {events.isSuccess && list.length === 0 && <p className="text-ink-muted">Nothing has changed yet.</p>}
       <ol className="divide-y divide-line dark:divide-ink-muted">

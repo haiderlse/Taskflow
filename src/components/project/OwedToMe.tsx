@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChaseForm } from './ChaseForm';
-import { SECONDARY } from '../ui';
+import { SECONDARY, SECTION_TITLE } from '../ui';
 import { useChaseTask, useReceiveTask } from '../../api/record';
 import { useReportError } from '../../api/errors';
 import { formatDay } from '../../shared/exec/dates';
@@ -22,7 +22,7 @@ export function OwedToMe({ tasks, today }: { tasks: Task[]; today: string }) {
   const report = useReportError();
   return (
     <section aria-label="Owed to me" className="space-y-2">
-      <h2 className="text-xl font-medium">Owed to me</h2>
+      <h2 className={SECTION_TITLE}>Owed to me</h2>
       {tasks.length === 0 && <p className="text-ink-muted">Nothing is owed on this project.</p>}
       <ul className="divide-y divide-line dark:divide-ink-muted">
         {tasks.map((task) => {

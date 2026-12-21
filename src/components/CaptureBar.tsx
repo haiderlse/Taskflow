@@ -5,6 +5,7 @@ import { defaultContext } from '../shared/exec/time';
 import type { Context, Task } from '../shared/exec/schemas';
 import { ContextToggle } from './ContextToggle';
 import { useToast } from './Toast';
+import { ERROR_TEXT, FIELD, PRIMARY } from './ui';
 
 type Props = { inputId?: string; autoFocus?: boolean; large?: boolean; onCaptured?: (task: Task) => void };
 
@@ -53,19 +54,22 @@ export function CaptureBar({ inputId = 'capture-input', autoFocus = false, large
           onChange={(event) => setTitle(event.target.value)}
           onKeyDown={onKeyDown}
           placeholder="Capture anything. It goes to the Inbox."
-          className={`min-w-0 flex-1 rounded-md border border-line bg-paper-raised px-3 ${large ? 'py-3 text-lg' : 'py-2'} dark:border-ink-muted dark:bg-ink`}
+          className={`${FIELD} min-w-0 flex-1 ${large ? 'py-3 text-lg' : ''}`}
         />
         <button
           type="submit"
           disabled={!trimmed || capture.isPending}
-          className={`rounded-md bg-ink text-paper disabled:opacity-40 dark:bg-paper dark:text-ink ${large ? 'px-5 py-3 text-lg' : 'px-4 py-2'}`}
+          className={`${PRIMARY} ${large ? 'px-5 py-3 text-lg' : ''}`}
         >
           Capture
         </button>
       </div>
-      <ContextToggle value={context} onChange={setChosen} />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <ContextToggle value={context} onChange={setChosen} />
+        <span className="hidden text-xs text-ink-muted md:inline">Press C to jump here · Enter saves</span>
+      </div>
       {capture.isError && (
-        <p role="alert" className="text-sm text-ink-muted">
+        <p role="alert" className={ERROR_TEXT}>
           Could not capture: {capture.error.message}
         </p>
       )}

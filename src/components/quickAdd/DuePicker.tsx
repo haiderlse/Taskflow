@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { chip, SMALL_FIELD } from '../ui';
 import { formatDay } from '../../shared/exec/dates';
 import type { Settings } from '../../shared/exec/schemas';
@@ -10,11 +11,15 @@ type Props = {
   disabled?: boolean;
   /** Names the group and the date field, so two pickers on one screen can be told apart. */
   label?: string;
+  /** The calendar field reports when focus leaves it, not on every keystroke: for a picker that saves as it changes. */
+  commitOnBlur?: boolean;
   onChange: (date: string | null) => void;
 };
 
 /** A due date in one press: today, tomorrow, next week, or any day from the calendar. Pressing the chosen one again clears it. */
-export function DuePicker({ value, today, settings, disabled = false, label = 'Due', onChange }: Props) {
+export function DuePicker({ value, today, settings, disabled = false, label = 'Due', commitOnBlur = false, onChange }: Props) {
+  const [draft, setDraft] = useState(value ?? '');
+  useEffect(() => setDraft(value ?? ''), [value]);
   const choices = dueChoices(today, settings);
   const custom = value !== null && !choices.some((choice) => choice.date === value);
   return (
@@ -28,8 +33,9 @@ export function DuePicker({ value, today, settings, disabled = false, label = 'D
         type="date"
         aria-label={`${label} date`}
         disabled={disabled}
-        value={value ?? ''}
-        onChange={(event) => onChange(event.target.value || null)}
+        value={commitOnBlur ? draft : (value ?? '')}
+        onChange={(event) => (commitOnBlur ? setDraft(event.target.value) : onChange(event.target.value || null))}
+        onBlur={() => commitOnBlur && draft !== (value ?? '') && onChange(draft || null)}
         className={`${SMALL_FIELD} ${custom ? 'border-brand text-brand-strong dark:border-paper dark:text-paper' : 'text-ink-muted'}`}
       />
       {value !== null && (

@@ -1,3 +1,4 @@
+import { useEffect, useRef, type ReactNode } from 'react';
 import type { Task } from '../../shared/exec/schemas';
 import { InboxRow } from './InboxRow';
 import type { InboxAction } from './useInboxKeys';
@@ -7,15 +8,21 @@ type Props = {
   tasks: Task[];
   selected: number;
   now: Date;
-  emptyText: string;
+  /** The open decision form, drawn inside the row it belongs to. */
+  panel?: { taskId: string; node: ReactNode } | null;
   onSelect: (index: number) => void;
   onAction: (action: InboxAction, index: number) => void;
 };
 
-export function InboxList({ label, tasks, selected, now, emptyText, onSelect, onAction }: Props) {
-  if (tasks.length === 0) return <p className="text-ink-muted">{emptyText}</p>;
+/** The items to decide about, one after the other. The selected one is kept in view as the keys move through the list. */
+export function InboxList({ label, tasks, selected, now, panel = null, onSelect, onAction }: Props) {
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const row = list.current?.children[selected];
+    if (row instanceof HTMLElement && typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'nearest' });
+  }, [selected]);
   return (
-    <ul role="listbox" aria-label={label} className="space-y-1">
+    <ul ref={list} role="listbox" aria-label={label} className="divide-y divide-line overflow-hidden rounded-xl border border-line dark:divide-ink-muted dark:border-ink-muted">
       {tasks.map((task, index) => (
         <InboxRow
           key={task.id}
@@ -23,6 +30,7 @@ export function InboxList({ label, tasks, selected, now, emptyText, onSelect, on
           selected={index === selected}
           parked={label === 'Later'}
           now={now}
+          panel={panel?.taskId === task.id ? panel.node : null}
           onSelect={() => onSelect(index)}
           onAction={(action) => onAction(action, index)}
         />

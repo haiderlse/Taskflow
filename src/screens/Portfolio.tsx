@@ -8,6 +8,7 @@ import { ProjectCard } from '../components/portfolio/ProjectCard';
 import { usePortfolio } from '../api/record';
 import { AREA_LABELS } from '../lib/labels';
 import type { Area } from '../shared/exec/schemas';
+import { LINK, OVERLINE } from '../components/ui';
 
 /** Every project that is not archived, as cards grouped by area: the one page that says where everything stands. */
 export default function Portfolio() {
@@ -27,11 +28,11 @@ export default function Portfolio() {
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <AreaFilter areas={areas.map((group) => ({ area: group.area, count: group.cards.length }))} value={active} onChange={setFilter} />
-            <Link to="/projects/timeline" className="text-sm underline">Timeline</Link>
+            <Link to="/projects/timeline" className={`${LINK} text-sm`}>Timeline</Link>
           </div>
           {shown.map((group) => (
             <section key={group.area} aria-label={AREA_LABELS[group.area]} className="space-y-3">
-              <h2 className="text-sm uppercase tracking-wide text-ink-muted">{AREA_LABELS[group.area]}</h2>
+              <h2 className={OVERLINE}>{AREA_LABELS[group.area]}</h2>
               <div className="grid gap-3 md:grid-cols-2">
                 {group.cards.map((card) => <ProjectCard key={card.project.id} card={card} today={query.data.today} />)}
               </div>

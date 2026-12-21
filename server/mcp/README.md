@@ -160,9 +160,11 @@ TASKFLOW_WEB_URL=https://taskflow.theclarus.org          # the web app, behind y
 ```
 
 Set both in the `taskflow-api` service and restart it. With neither set,
-`/oauth/*` and `/.well-known/*` answer 404 and `/mcp` takes keys only. Set
-`TASKFLOW_OWNER_EMAIL` as well, so that the approval page takes only your
-account even if the login in front of the web app were ever opened to others.
+`/oauth/*` and `/.well-known/*` answer 404 and `/mcp` takes keys only. The
+approval page is yours alone: through the public web address it needs
+`TASKFLOW_OWNER_EMAIL`, `TASKFLOW_ACCESS_TEAM_DOMAIN` and `TASKFLOW_ACCESS_AUD`
+(`docs/public-api-hostname.md`), and takes only a request whose signed Access
+token names your address.
 `TASKFLOW_OAUTH_REDIRECTS` (comma-separated https addresses) allows a return
 address for an assistant not built in. Keys made by hand keep working as before.
 

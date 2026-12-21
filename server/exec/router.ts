@@ -21,19 +21,23 @@ import { keysRouter } from './routes/keys';
 import { proposalGate, proposalsRouter } from './routes/proposals';
 import { createRunner } from './proposals/run';
 import { authenticate, enforceScope, isRead, type AuthOptions } from './auth/caller';
+import { verifyAccess } from './auth/access';
 import { buildOpenApi } from './openapi/document';
 import { ROUTES } from './openapi/registry';
 
 export type ExecRouterOptions = AuthOptions & { extend?: (router: Router) => void };
 
 /**
- * A browser says where a request came from in Sec-Fetch-Site. A write that
- * another website asked the browser to send (a hidden form, a script) is
- * refused before anything reads its body. The app's own pages send
- * same-origin; a client that is not a browser sends no such header.
+ * A browser says where a request came from in Sec-Fetch-Site. A write is taken
+ * only from the app's own pages (`same-origin`) or from a client that is not a
+ * browser, which sends no such header. Everything else a browser can say is
+ * refused before anything reads the body: `cross-site`, and also `same-site`,
+ * because a page on a sibling subdomain shares Ali's login cookie and is no
+ * more trusted than any other website.
  */
-const refuseCrossSiteWrites: RequestHandler = (req, _res, next) => {
-  if (!isRead(req.method) && req.get('Sec-Fetch-Site') === 'cross-site') {
+export const refuseCrossSiteWrites: RequestHandler = (req, _res, next) => {
+  const site = req.get('Sec-Fetch-Site');
+  if (!isRead(req.method) && site !== undefined && site !== 'same-origin') {
     next(new ApiError(403, 'FORBIDDEN', 'this request came from another website'));
     return;
   }
@@ -80,6 +84,7 @@ export function createExecRouter(db: Database.Database, options: ExecRouterOptio
     res.json(openApi);
   });
   // From here on every request has a caller: Ali, or the app whose key it carries.
+  router.use(verifyAccess(options.access));
   router.use(authenticate(db, options));
   // This router owns its own body parsing so a malformed or oversized body
   // to any /api/exec/* path stays inside the envelope, even if it is mounted

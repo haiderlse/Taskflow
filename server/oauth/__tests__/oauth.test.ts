@@ -14,6 +14,7 @@ import { createRateLimiter } from '../../exec/auth/rateLimit';
 import { TOOLS } from '../../mcp/tools';
 import type { ApiKey } from '../../../src/shared/exec/accessSchemas';
 import { MAX_UNAPPROVED_CLIENTS } from '../store';
+import { accessToken, newSigner, testVerifier } from '../../exec/__tests__/accessHelper';
 
 // Sign-in for the remote connector (2026-12-20): a hosted assistant registers,
 // sends Ali to approve it once, and from then on holds its own propose-scoped,
@@ -329,12 +330,16 @@ describe("Ali's approval", () => {
     expect((await request(app).post(path).type('form').send({ csrf, decision: 'approve' })).status).toBe(303);
   });
 
-  it('holds Ali to the address in TASKFLOW_OWNER_EMAIL when one is set', async () => {
+  it('holds Ali to the address in TASKFLOW_OWNER_EMAIL, read from his signed Access token', async () => {
     await new Promise((resolve) => http.close(resolve));
-    await start({ ownerEmail: 'ali@example.org' });
+    const signer = newSigner('key-1');
+    await start({ ownerEmail: 'ali@example.org', access: testVerifier(signer) });
     const path = await begin(await clientId());
-    expect((await request(app).get(path).set('Cf-Access-Authenticated-User-Email', 'someone@example.org')).status).toBe(401);
-    expect((await request(app).get(path).set('Cf-Access-Authenticated-User-Email', 'ali@example.org')).status).toBe(200);
+    const through = (headers: Record<string, string>) => request(app).get(path).set('Cf-Connecting-Ip', '203.0.113.9').set(headers);
+    expect((await through({ 'Cf-Access-Jwt-Assertion': accessToken(signer, 'someone@example.org') })).status).toBe(401);
+    expect((await through({ 'Cf-Access-Authenticated-User-Email': 'ali@example.org' })).status).toBe(401);
+    expect((await through({ 'Cf-Access-Jwt-Assertion': accessToken(newSigner('key-1'), 'ali@example.org') })).status).toBe(401);
+    expect((await through({ 'Cf-Access-Jwt-Assertion': accessToken(signer, 'ali@example.org') })).status).toBe(200);
   });
 
   it('refuses a form from another website, or without the page’s own token', async () => {

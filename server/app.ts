@@ -7,9 +7,11 @@ import { projectsRouter } from './routes/projects';
 import { tasksRouter } from './routes/tasks';
 import { BadRequestError } from './db/sql';
 import { prepareExecDb } from './exec/db/prepare';
-import { createExecRouter } from './exec/router';
+import { createExecRouter, refuseCrossSiteWrites } from './exec/router';
+import { accessConfig, createAccessVerifier } from './exec/auth/access';
 import { backupDir, backupSameDiskAllowed, execDbPath, isLoopback, ownerEmail } from './config';
 import { hostName } from './exec/auth/caller';
+import { ApiError } from './exec/http';
 import type { ExecRouterOptions } from './exec/router';
 import { mcpHttpRouter } from './mcp/http';
 import { oauthConfig, type OAuthConfig } from './oauth/config';
@@ -82,10 +84,13 @@ export function createApp(injected?: Database.Database, execInjected?: Database.
   // Mounted before the app-level parser so the exec router's own express.json()
   // handles every /api/exec/* body; legacy routes still get the parser below.
   // Under the test runner the owner address comes from the test, never from the machine's environment.
-  app.use('/api/exec', createExecRouter(execDb, execOptions ?? { ownerEmail: underTestRunner() ? undefined : ownerEmail(process.env) }));
+  // The same holds for the check of Cloudflare Access's signed token.
+  const owner = execOptions?.ownerEmail ?? (underTestRunner() ? undefined : ownerEmail(process.env));
+  const accessSettings = underTestRunner() ? undefined : accessConfig(process.env);
+  const access = execOptions?.access ?? (accessSettings ? createAccessVerifier(accessSettings) : undefined);
+  app.use('/api/exec', createExecRouter(execDb, { ...execOptions, ownerEmail: owner, access }));
   // Under the test runner sign-in comes from the test, never from the machine's environment.
   const oauth = execOptions?.oauth ?? (underTestRunner() ? undefined : oauthConfig(process.env));
-  const owner = execOptions?.ownerEmail ?? (underTestRunner() ? undefined : ownerEmail(process.env));
   // The connector for AIs that are not on this machine. Always needs a key or an approved app's token; see server/mcp/http.ts.
   app.use(
     '/mcp',
@@ -99,7 +104,7 @@ export function createApp(injected?: Database.Database, execInjected?: Database.
   if (oauth) {
     // What an assistant's servers call to sign in (public), and the page where Ali approves (owner only).
     app.use(oauthRouter(execDb, oauth, { clock: execOptions?.clock, registerLimiter: execOptions?.oauthRegisterLimiter, limiter: execOptions?.oauthLimiter }));
-    app.use('/api/oauth/consent', consentRouter(execDb, oauth, { clock: execOptions?.clock, ownerEmail: owner }));
+    app.use('/api/oauth/consent', consentRouter(execDb, oauth, { clock: execOptions?.clock, ownerEmail: owner, access }));
   }
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
   // The old workspace's routes have no login of their own. They answer only a
@@ -108,6 +113,13 @@ export function createApp(injected?: Database.Database, execInjected?: Database.
   app.use('/api', (req, res, next) => {
     if (isLoopback(hostName(req.get('host')))) return next();
     res.status(404).json({ error: 'not found' });
+  });
+  // Nor do they take a write a browser sent on another website's behalf.
+  app.use('/api', (req, res, next) => {
+    refuseCrossSiteWrites(req, res, (refused?: unknown) => {
+      if (refused instanceof ApiError) return void res.status(refused.status).json({ error: refused.message });
+      next(refused);
+    });
   });
   app.use(express.json({ limit: '5mb' }));
   app.use('/api/users', usersRouter(db));

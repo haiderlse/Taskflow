@@ -7,6 +7,7 @@ import { widestScope, type Scope } from '../../../src/shared/exec/accessSchemas'
 import { findKey } from './keys';
 import { TOKEN_PREFIX, findAccessToken } from '../../oauth/store';
 import { createRateLimiter, type RateLimiter } from './rateLimit';
+import { accessEmailOf, type AccessVerifier } from './access';
 
 export const OWNER = 'ali';
 
@@ -33,8 +34,10 @@ export function callerOf(req: Request): Caller {
 }
 
 export type AuthOptions = {
-  /** The address Cloudflare Access reports for Ali; undefined accepts whoever Access let in. */
+  /** The address Cloudflare Access signs in for Ali. Without it nobody is Ali through Access. */
   ownerEmail?: string;
+  /** Checks the signed token Cloudflare Access puts on a request. Without it nobody is Ali through Access. */
+  access?: AccessVerifier;
   clock?: () => string;
   limiter?: RateLimiter;
 };
@@ -52,6 +55,9 @@ export function hostName(header: string | undefined): string {
   return host.split(':')[0];
 }
 
+/** Headers only a request that came in through Cloudflare carries. One of them is enough to stop treating it as local. */
+const TUNNEL_HEADERS = ['cf-connecting-ip', 'x-forwarded-for', 'cf-ray', 'cf-access-jwt-assertion', 'cf-access-authenticated-user-email'];
+
 const fromLoopback = (address: string | undefined): boolean =>
   address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
 
@@ -65,10 +71,14 @@ const fromLoopback = (address: string | undefined): boolean =>
  *    proxy sends it. A request that arrived under a public hostname must carry
  *    a key, whatever other headers it has: headers can be forged, the hostname
  *    Cloudflare routed by cannot.
- * 3. With Cloudflare Access's email header, it is Ali when the address matches
- *    the owner's (or when no owner address is configured: Access decided).
- * 4. With no sign of having crossed the tunnel (`Cf-Connecting-Ip`,
- *    `X-Forwarded-For`), it is Ali at this machine or on the home network.
+ * 3. With no sign of having crossed the tunnel (`Cf-Connecting-Ip`,
+ *    `X-Forwarded-For`, `Cf-Ray`, any Access header), it is Ali at this machine.
+ * 4. Having crossed the tunnel, it is Ali only when Cloudflare Access signed a
+ *    token for it (checked by `verifyAccess`, which must run first) and the
+ *    address in that token is the configured owner's. The plain
+ *    `Cf-Access-Authenticated-User-Email` header is never read: anyone can
+ *    type it. Without an owner address or without token checking configured,
+ *    nobody gets in this way.
  */
 export function resolveCaller(req: Request, db: Database.Database, options: AuthOptions, now: string): Caller {
   const internal = (req as Internal)[INTERNAL_CALLER];
@@ -93,14 +103,11 @@ export function resolveCaller(req: Request, db: Database.Database, options: Auth
 
   if (!isLoopback(hostName(req.get('host'))) || !fromLoopback(req.socket?.remoteAddress)) throw unauthorized(NO_KEY);
 
-  const email = req.get('cf-access-authenticated-user-email');
-  if (email !== undefined) {
-    if (options.ownerEmail !== undefined && email.trim().toLowerCase() !== options.ownerEmail) {
-      throw unauthorized('this account is not the owner of this Taskflow');
-    }
-    return OWNER_CALLER;
-  }
-  if (req.get('cf-connecting-ip') !== undefined || req.get('x-forwarded-for') !== undefined) throw unauthorized(NO_KEY);
+  if (!TUNNEL_HEADERS.some((header) => req.get(header) !== undefined)) return OWNER_CALLER;
+
+  const email = accessEmailOf(req);
+  if (email === undefined || options.ownerEmail === undefined) throw unauthorized(NO_KEY);
+  if (email !== options.ownerEmail) throw unauthorized('this account is not the owner of this Taskflow');
   return OWNER_CALLER;
 }
 

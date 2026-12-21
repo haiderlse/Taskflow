@@ -39,12 +39,31 @@ describe('cross-site requests to /api/exec', () => {
     expect(list.body.data).toEqual([]);
   });
 
-  it.each(['same-origin', 'same-site', 'none'])('lets a %s write through', async (site) => {
+  it('lets the app’s own pages write (same-origin)', async () => {
     const res = await request(app())
       .post('/api/exec/projects')
-      .set('Sec-Fetch-Site', site)
+      .set('Sec-Fetch-Site', 'same-origin')
       .send({ name: 'Mine', context: 'work' });
     expect(res.status).toBe(201);
+  });
+
+  // A page on a sibling subdomain is `same-site`: it shares Ali's login cookie, so it is refused like any other website.
+  it.each(['same-site', 'none', 'cross-site', 'SAME-ORIGIN ', 'anything-else', ''])('refuses a write whose browser says "%s"', async (site) => {
+    const server = app();
+    const res = await request(server)
+      .post('/api/exec/projects')
+      .set('Sec-Fetch-Site', site)
+      .send({ name: 'Planted', context: 'work' });
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('FORBIDDEN');
+    expect((await request(server).get('/api/exec/projects')).body.data).toEqual([]);
+  });
+
+  it('refuses it with a key too: a key is never sent by a browser on another site’s behalf', async () => {
+    const server = app();
+    const key = (await request(server).post('/api/exec/keys').send({ name: 'hermes', scopes: ['write'] })).body.data.key as string;
+    const res = await request(server).post('/api/exec/projects').set('Authorization', `Bearer ${key}`).set('Sec-Fetch-Site', 'same-site').send({ name: 'Planted', context: 'work' });
+    expect(res.status).toBe(403);
   });
 
   it('lets a client that is not a browser write (no Sec-Fetch-Site header)', async () => {
@@ -55,5 +74,23 @@ describe('cross-site requests to /api/exec', () => {
   it('still answers a cross-site read', async () => {
     const res = await request(app()).get('/api/exec/health').set('Sec-Fetch-Site', 'cross-site');
     expect(res.status).toBe(200);
+  });
+});
+
+describe('cross-site requests to the old workspace’s routes', () => {
+  it.each(['same-site', 'cross-site', 'none'])('refuses a "%s" write', async (site) => {
+    const server = app();
+    const before = (await request(server).get('/api/projects')).body;
+    const res = await request(server).post('/api/projects').set('Sec-Fetch-Site', site).send({ name: 'Planted' });
+    expect(res.status).toBe(403);
+    expect((await request(server).get('/api/projects')).body).toEqual(before);
+  });
+
+  it('still takes a same-origin write and a write from a client that is not a browser', async () => {
+    const server = app();
+    const sameOrigin = await request(server).post('/api/projects').set('Sec-Fetch-Site', 'same-origin').send({});
+    const noBrowser = await request(server).post('/api/projects').send({});
+    expect(sameOrigin.status).not.toBe(403);
+    expect(noBrowser.status).not.toBe(403);
   });
 });

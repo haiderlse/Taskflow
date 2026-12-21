@@ -9,6 +9,7 @@ import { createRateLimiter } from '../auth/rateLimit';
 import { hashKey } from '../auth/keys';
 import { ownerEmail } from '../../config';
 import type { ExecRouterOptions } from '../router';
+import { accessToken, newSigner, testVerifier } from './accessHelper';
 import type { ApiKey, CreatedApiKey } from '../../../src/shared/exec/accessSchemas';
 import type { Event } from '../../../src/shared/exec/eventSchemas';
 
@@ -17,7 +18,10 @@ const OWNER_EMAIL = 'owner@example.com';
 let app: Express;
 let db: Database.Database;
 
-function start(options: ExecRouterOptions = { ownerEmail: OWNER_EMAIL }) {
+const signer = newSigner('key-1');
+const access = testVerifier(signer);
+
+function start(options: ExecRouterOptions = { ownerEmail: OWNER_EMAIL, access }) {
   const legacy = openDb(':memory:');
   initSchema(legacy);
   db = prepareExecDb(':memory:');
@@ -38,22 +42,53 @@ describe('who is calling', () => {
     expect(events[0].actor).toBe('ali');
   });
 
-  it('takes the owner address from Cloudflare Access as Ali, and refuses another account', async () => {
-    const through = (email: string) => request(app).get(`${API}/portfolio`).set('Cf-Connecting-Ip', '203.0.113.9').set('Cf-Access-Authenticated-User-Email', email);
-    expect((await through('Owner@Example.com')).status).toBe(200);
-    const other = await through('someone@example.com');
+  const throughAccess = (headers: Record<string, string>) => request(app).get(`${API}/portfolio`).set('Cf-Connecting-Ip', '203.0.113.9').set(headers);
+  const signed = (email: string, from = signer) => ({ 'Cf-Access-Jwt-Assertion': accessToken(from, email), 'Cf-Access-Authenticated-User-Email': email });
+
+  it('takes the owner address from a signed Cloudflare Access token as Ali, and refuses another account', async () => {
+    expect((await throughAccess(signed('Owner@Example.com'))).status).toBe(200);
+    const other = await throughAccess(signed('someone@example.com'));
     expect(other.status).toBe(401);
     expect(other.body).toMatchObject({ success: false, code: 'UNAUTHORIZED' });
+    expect(other.body.error).toContain('not the owner');
   });
 
-  it('accepts whoever Access let in while no owner address is configured', async () => {
-    start({});
-    const res = await request(app).get(`${API}/portfolio`).set('Cf-Connecting-Ip', '203.0.113.9').set('Cf-Access-Authenticated-User-Email', 'anyone@example.com');
-    expect(res.status).toBe(200);
+  it('does not take the plain Access address header as proof of anything', async () => {
+    const plain = await throughAccess({ 'Cf-Access-Authenticated-User-Email': OWNER_EMAIL });
+    expect(plain.status).toBe(401);
+    // Even with nothing else to say it crossed the tunnel, the header alone marks the request as not local.
+    expect((await request(app).get(`${API}/portfolio`).set('Cf-Access-Authenticated-User-Email', OWNER_EMAIL)).status).toBe(401);
+  });
+
+  it('refuses a token nobody at Cloudflare signed, whatever the plain header says', async () => {
+    const forged = await throughAccess(signed(OWNER_EMAIL, newSigner('key-1')));
+    expect(forged.status).toBe(401);
+    // The address comes from the token: a stranger's real token with the owner's address in the plain header is still the stranger.
+    const mixed = await throughAccess({ 'Cf-Access-Jwt-Assertion': accessToken(signer, 'someone@example.com'), 'Cf-Access-Authenticated-User-Email': OWNER_EMAIL });
+    expect(mixed.status).toBe(401);
+    expect((await request(app).get(`${API}/portfolio`).set('Cf-Access-Jwt-Assertion', accessToken(signer, 'someone@example.com'))).status).toBe(401);
+  });
+
+  it('lets nobody in through Access while no owner address is configured', async () => {
+    start({ access });
+    expect((await throughAccess(signed('anyone@example.com'))).status).toBe(401);
+    expect((await throughAccess(signed(OWNER_EMAIL))).status).toBe(401);
+  });
+
+  it('lets nobody in through Access while token checking is not configured', async () => {
+    start({ ownerEmail: OWNER_EMAIL });
+    expect((await throughAccess(signed(OWNER_EMAIL))).status).toBe(401);
+    // This machine itself still gets in.
+    expect((await request(app).get(`${API}/portfolio`)).status).toBe(200);
+  });
+
+  it('does not let an Access login stand in for a key under a public hostname', async () => {
+    const res = await throughAccess(signed(OWNER_EMAIL)).set('Host', 'api.taskflow.example.org');
+    expect(res.status).toBe(401);
   });
 
   it('refuses a request that crossed the tunnel with neither a key nor Access', async () => {
-    for (const header of ['Cf-Connecting-Ip', 'X-Forwarded-For']) {
+    for (const header of ['Cf-Connecting-Ip', 'X-Forwarded-For', 'Cf-Ray']) {
       const res = await request(app).get(`${API}/portfolio`).set(header, '203.0.113.9');
       expect([header, res.status]).toEqual([header, 401]);
       expect(res.body.error).toContain('Authorization: Bearer tf_');

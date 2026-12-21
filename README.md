@@ -217,11 +217,15 @@ the weekly system at all.
 | GET `/openapi.json` | the whole API as OpenAPI 3.1, built from the same schemas the routes check with |
 
 Without a key, a request counts as you only when it was addressed to this
-machine (the web app's proxy does that) and either carries Cloudflare Access's
-sign-in or shows no sign of having come through the tunnel. Set
-`TASKFLOW_OWNER_EMAIL` in the API's service file to the address you sign in to
-Access with, and only that account is you. Each key is limited to 300 requests
-a minute.
+machine (the web app's proxy does that) and either shows no sign of having come
+through the tunnel, or carries a token Cloudflare Access signed for your
+address. Three values in the API's service file switch that on:
+`TASKFLOW_OWNER_EMAIL` (the address you sign in to Access with),
+`TASKFLOW_ACCESS_TEAM_DOMAIN` (`<team>.cloudflareaccess.com`) and
+`TASKFLOW_ACCESS_AUD` (the Access application's audience tag). While any of
+them is missing, nobody is you through the public web address; this machine
+still is. A browser write is taken only from the app's own pages. Each key is
+limited to 300 requests a minute.
 
 - **AI agents (MCP):** `npm run mcp` is a connector for Hermes and Claude Code.
   How to register it, and its twelve tools: `server/mcp/README.md`.

@@ -24,8 +24,8 @@ Access login. The API process still listens only on `127.0.0.1:4100`.
 | Request | Who it is |
 |---|---|
 | Carries `Authorization: Bearer tf_…` | That key's app. An unknown or revoked key is refused (401) |
-| No key, addressed to `127.0.0.1` or `localhost` (the web app's proxy), with Cloudflare Access's email header | Ali. If `TASKFLOW_OWNER_EMAIL` is set, the address must match it |
-| No key, addressed to `127.0.0.1` or `localhost`, with no sign of the tunnel | Ali, at this machine or on the home network |
+| No key, addressed to `127.0.0.1` or `localhost` (the web app's proxy), having come through the tunnel | Ali, only if it carries a token Cloudflare Access signed (`Cf-Access-Jwt-Assertion`) and the address in the token is `TASKFLOW_OWNER_EMAIL`. Otherwise refused (401) |
+| No key, addressed to `127.0.0.1` or `localhost`, with no sign of the tunnel | Ali, at this machine (or on a network the web app has been bound to with `TASKFLOW_BIND`) |
 | No key, addressed to any other hostname | Refused (401), whatever headers it carries |
 
 The last row is what makes the public hostname safe. A request that comes in
@@ -34,20 +34,37 @@ API refuses every keyless request that is not addressed to the machine itself.
 A stranger who invents an Access header gets nowhere, because the header is
 never consulted for that hostname.
 
+The plain `Cf-Access-Authenticated-User-Email` header is never consulted at
+all. The API checks the signed token instead: its signature against the keys
+your Access team publishes, its audience against your Access application, its
+issuer and its expiry. So if the login in front of the web app were ever
+removed or misconfigured, a request naming your address would still be refused.
+
+A write from a browser is taken only when the browser says it came from the
+app's own pages (`Sec-Fetch-Site: same-origin`). A page on any other site,
+including another `theclarus.org` subdomain, cannot make your browser change
+anything. Clients that are not browsers send no such header and are unaffected.
+
 ## Before you start
 
-1. **Set the owner address.** Add one line to the API's service file
-   (`~/.config/systemd/user/taskflow-api.service`), in `[Service]`, with the
-   address you sign in to Cloudflare Access with:
+1. **Set the owner address and the Access values.** Add three lines to the
+   API's service file (`~/.config/systemd/user/taskflow-api.service`), in
+   `[Service]`: the address you sign in to Cloudflare Access with, your Access
+   team hostname, and the audience tag of the Access application in front of
+   the web app (Zero Trust → Access → Applications → the app → Overview →
+   "Application Audience (AUD) Tag"):
 
    ```
    Environment=TASKFLOW_OWNER_EMAIL=you@example.com
+   Environment=TASKFLOW_ACCESS_TEAM_DOMAIN=myteam.cloudflareaccess.com
+   Environment=TASKFLOW_ACCESS_AUD=<the audience tag>
    ```
 
    Then `systemctl --user daemon-reload && systemctl --user restart taskflow-api`.
-   Until it is set, anyone the Access policy lets into the web app counts as
-   you (which is how it has worked so far). Open the web app through its public
-   address afterwards to check you are still let in.
+   Until all three are set, nobody counts as you through the public web
+   address (the API answers 401 there); the app on this machine itself keeps
+   working. A wrong team hostname or audience tag has the same effect. Open the
+   web app through its public address afterwards to check you are let in.
 
 2. **Make a key** to test with: Settings → API keys, scope `read`.
 

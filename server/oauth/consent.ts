@@ -3,6 +3,7 @@ import type Database from 'better-sqlite3';
 import { timingSafeEqual } from 'node:crypto';
 import { nowIso } from '../exec/clock';
 import { resolveCaller, type AuthOptions } from '../exec/auth/caller';
+import { verifyAccess } from '../exec/auth/access';
 import type { OAuthConfig } from './config';
 import { redirectShown } from './redirects';
 import { approveRequest, denyRequest, getClient, pendingRequest, signInOpenUntil, type AuthRequest, type OAuthClient } from './store';
@@ -85,6 +86,7 @@ export function consentRouter(db: Database.Database, config: OAuthConfig, option
     }
     next();
   };
+  router.use(verifyAccess(options.access));
   router.use(ownerOnly);
 
   router.get('/:id', (req, res) => {

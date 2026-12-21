@@ -12,6 +12,7 @@ import * as st from '../../../src/shared/exec/sharedTextSchemas';
 import * as dep from '../../../src/shared/exec/dependencySchemas';
 import * as pe from '../../../src/shared/exec/peopleSchemas';
 import * as n from '../../../src/shared/exec/noteSchemas';
+import * as g from '../../../src/shared/exec/goalSchemas';
 import * as cal from '../../../src/shared/exec/calendarSchemas';
 
 export type RouteDoc = {
@@ -48,12 +49,12 @@ export const ROUTES: RouteDoc[] = [
   { method: 'get', path: '/openapi.json', tag: 'meta', summary: 'This document', open: true },
 
   // ---- The project record ----
-  { method: 'get', path: '/portfolio', tag: 'record', summary: 'Every project that is not archived, grouped by area, with its counts. Read this first to see everything', query: v.portfolioQuerySchema, response: v.portfolioSchema },
+  { method: 'get', path: '/portfolio', tag: 'record', summary: 'Every project that is not archived, grouped by area, with its counts and the goals it supports. Read this first to see everything', query: v.portfolioQuerySchema, response: v.portfolioSchema },
   { method: 'get', path: '/projects', tag: 'record', summary: 'Every project with its open-task counts', response: z.array(s.projectSummarySchema) },
   { method: 'post', path: '/projects', tag: 'record', summary: 'Create a project', body: s.projectCreateSchema, response: s.projectSchema, status: 201 },
   { method: 'get', path: '/projects/:id', tag: 'record', summary: 'A project with its outcomes and tasks', response: s.projectDetailSchema },
   { method: 'patch', path: '/projects/:id', tag: 'record', summary: 'Change a project. Send only the fields that change', body: s.projectPatchSchema, response: s.projectSchema, proposes: NOT_OWN },
-  { method: 'get', path: '/projects/:id/brief', tag: 'record', summary: 'The one document to read first about a project: goal, milestones with open tasks, what is owed, latest updates, linked notes, context. `format=md` answers markdown', query: v.briefQuerySchema, response: v.briefSchema, alsoAnswers: 'text/markdown' },
+  { method: 'get', path: '/projects/:id/brief', tag: 'record', summary: 'The one document to read first about a project: goal, milestones with open tasks, what is owed, latest updates, linked notes, the goals it supports, context. `format=md` answers markdown', query: v.briefQuerySchema, response: v.briefSchema, alsoAnswers: 'text/markdown' },
   { method: 'get', path: '/projects/:id/milestones', tag: 'record', summary: "A project's milestones in order", response: z.array(p.milestoneSchema) },
   { method: 'post', path: '/projects/:id/milestones', tag: 'record', summary: 'Add a milestone at the end', body: p.milestoneCreateSchema, response: p.milestoneSchema, status: 201 },
   { method: 'get', path: '/projects/:id/updates', tag: 'record', summary: "A project's update log, newest first", query: p.updateListQuerySchema, response: z.array(p.updateSchema) },
@@ -65,7 +66,7 @@ export const ROUTES: RouteDoc[] = [
   { method: 'delete', path: '/milestones/:id', tag: 'record', summary: 'Delete a milestone; its tasks stay in the project', response: id, proposes: 'always' },
   { method: 'patch', path: '/updates/:id', tag: 'record', summary: 'Correct the text or kind of an update', body: p.updatePatchSchema, response: p.updateSchema, proposes: NOT_OWN },
   { method: 'get', path: '/timeline', tag: 'record', summary: 'Milestone bars and due tasks between two dates, one row per project', query: v.timelineQuerySchema, response: v.timelineSchema },
-  { method: 'get', path: '/search', tag: 'record', summary: 'Full-text search over projects, milestones, tasks, updates, people and notes; each result says which it is', query: v.searchQuerySchema, response: z.array(v.searchResultSchema) },
+  { method: 'get', path: '/search', tag: 'record', summary: 'Full-text search over projects, milestones, tasks, updates, people, notes and goals; each result says which it is', query: v.searchQuerySchema, response: z.array(v.searchResultSchema) },
 
   // ---- Tasks ----
   { method: 'post', path: '/capture', tag: 'tasks', summary: 'The one door in: file an ask into the inbox with where it came from. A source (kind + externalId) is never filed twice: a repeat answers 200 with the task it already made, recording `update` as its latest news; `task` is null when Ali deleted it', body: c.captureSchema, response: c.captureResultSchema, status: 201 },
@@ -99,6 +100,14 @@ export const ROUTES: RouteDoc[] = [
   { method: 'patch', path: '/notes/:id', tag: 'notes', summary: 'Change a note: kind, title, body or date. Links are changed at /notes/{id}/links', body: n.notePatchSchema, response: n.noteSchema, proposes: NOT_OWN },
   { method: 'post', path: '/notes/:id/links', tag: 'notes', summary: 'Tie a note to a task, a person or a project. Linking twice changes nothing', body: n.noteLinkSchema, response: n.noteSchema, proposes: NOT_OWN },
   { method: 'delete', path: '/notes/:id/links/:entityType/:entityId', tag: 'notes', summary: 'Untie a note from a task, a person or a project', response: n.noteSchema, proposes: NOT_OWN },
+
+  // ---- Goals ----
+  { method: 'get', path: '/goals', tag: 'goals', summary: 'Every goal, soonest end of period first, each with its progress (0 to 100) and the projects linked to it with theirs. Filter by status, area and projectId', query: g.goalListQuerySchema, response: z.array(g.goalSchema) },
+  { method: 'post', path: '/goals', tag: 'goals', summary: 'Add a goal: an objective above projects, with an area, an optional period, a status and a progress mode (`manual`: the percent sent; `projects`: worked out from the linked projects). Every project in projectIds must exist', body: g.goalCreateSchema, response: g.goalSchema, status: 201 },
+  { method: 'get', path: '/goals/:id', tag: 'goals', summary: 'One goal with its progress and its linked projects', response: g.goalSchema },
+  { method: 'patch', path: '/goals/:id', tag: 'goals', summary: 'Change a goal. Send only the fields that change. There is no delete: end a goal with status achieved or dropped. Projects are linked at /goals/{id}/projects', body: g.goalPatchSchema, response: g.goalSchema, proposes: `always when status becomes achieved or dropped; otherwise ${NOT_OWN}` },
+  { method: 'post', path: '/goals/:id/projects', tag: 'goals', summary: 'Link a project that supports the goal. A project may support several goals. Linking twice changes nothing', body: g.goalProjectLinkSchema, response: g.goalSchema, proposes: NOT_OWN },
+  { method: 'delete', path: '/goals/:id/projects/:projectId', tag: 'goals', summary: 'Unlink a project from a goal', response: g.goalSchema, proposes: NOT_OWN },
 
   // ---- History ----
   { method: 'get', path: '/events', tag: 'history', summary: 'The change history, newest first', query: e.eventListQuerySchema, response: z.array(e.eventSchema) },

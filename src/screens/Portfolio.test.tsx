@@ -19,6 +19,7 @@ const card = (overrides: Partial<PortfolioCard> = {}): PortfolioCard => ({
   lastUpdateDate: null,
   daysSinceUpdate: null,
   stale: true,
+  goals: [],
   ...overrides,
 });
 

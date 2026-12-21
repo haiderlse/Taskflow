@@ -104,6 +104,16 @@ you with Chased and Received, the update log, the long context, and the history
 of every change, each with an Undo. "Brief as markdown" opens the same brief as
 a text document for an AI to read.
 
+`/goals` (linked from the Portfolio) lists your goals: objectives that sit above
+projects. A goal has an area, an optional period, a status (on track, at risk,
+off track, achieved, dropped) and a progress bar. Progress is either set by hand
+or worked out from the linked projects: each project is as far as the share of
+its milestones that are done (dropped ones left out), or of its tasks when it
+has no milestones (killed ones left out); a project marked done counts as 100;
+the goal is the average of its linked projects, archived ones left out. A goal
+is never deleted: end it by setting it to achieved or dropped. A project's page
+says which goals it supports.
+
 `/projects/timeline` draws one row per project: a bar for each dated milestone,
 a dot for each due task (red when overdue) and a line for today, over two
 weeks, six weeks or a quarter.
@@ -170,7 +180,9 @@ belong to one milestone of its own project. The API under `/api/exec`:
 | GET `/projects/:id/brief` (`?format=md` for markdown) | the one document to read first about a project |
 | GET `/projects/:id/history?limit=` | the project's changes, with a title for everything they mention |
 | GET `/timeline?from=&to=&projects=` | milestone bars and due tasks between two dates (at most 800 days) |
-| GET `/search?q=` | full-text search over projects, milestones, tasks and updates (50 results) |
+| GET `/search?q=` | full-text search over projects, milestones, tasks, updates, people, notes and goals (50 results) |
+| GET/POST `/goals`, GET/PATCH `/goals/:id` | goals: objectives above projects, each with a period, a status and its progress |
+| POST `/goals/:id/projects` `{ projectId }`, DELETE `/goals/:id/projects/:projectId` | link a project to a goal, and unlink it |
 | POST `/capture/text` `{ text, url?, app? }` or a `text/plain` body (64 KB at most) | file shared text into the inbox: first line is the title, a link in it the source; the same share twice is a duplicate. Answers with `message`, one line to show. For the iPhone share sheet: `docs/iphone-shortcut.md` |
 | GET/POST `/projects/:id/milestones` | list in order, add at the end |
 | PATCH/DELETE `/milestones/:id`, POST `/milestones/:id/reorder` `{ position }` | change, remove (its tasks stay in the project), move |

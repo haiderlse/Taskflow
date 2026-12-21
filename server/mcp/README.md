@@ -14,7 +14,7 @@ In Taskflow open **Settings → API keys**, give the app a name (`hermes`,
 | Scope | What the agent can do |
 |---|---|
 | `read` | Read everything; change nothing |
-| `propose` (the one to use for an agent) | Read; capture into the inbox; create projects, milestones and tasks; add people and notes; add updates; chase; change and link the items it created in the last 24 hours. Closing or killing a task, moving a due date, changing a milestone's dates, status or place, changing a project's RAG, goal or status, linking or unlinking a task it did not just create, changing a person it did not just add, changing or relinking a note it did not just add, deleting and undoing all become proposals that wait for Ali |
+| `propose` (the one to use for an agent) | Read; capture into the inbox; create projects, milestones and tasks; add people, notes and goals; add updates; chase; change and link the items it created in the last 24 hours. Closing or killing a task, moving a due date, changing a milestone's dates, status or place, changing a project's RAG, goal or status, linking or unlinking a task it did not just create, changing a person it did not just add, changing or relinking a note or a goal it did not just add, ending a goal (achieved or dropped), deleting and undoing all become proposals that wait for Ali |
 | `write` | Everything Ali can do, except hand out keys and decide proposals |
 
 The key is shown once. One key per app: the name is how the app appears in the
@@ -82,7 +82,7 @@ mcp_servers:
       TASKFLOW_API_KEY: tf_your_key_here
 ```
 
-Restart Hermes and its tool list should show the twenty-six tools below, prefixed
+Restart Hermes and its tool list should show the twenty-nine tools below, prefixed
 with the server name. If your Hermes version names the section differently,
 the three values are what matter.
 
@@ -173,8 +173,8 @@ address for an assistant not built in. Keys made by hand keep working as before.
 | Tool | Does | Waits for Ali? |
 |---|---|---|
 | `get_portfolio` | Every project by area, with RAG, next move, current milestone and counts | no |
-| `get_project_brief` | One project in full, the notes linked to it included: markdown, or JSON with ids | no |
-| `search` | Full-text search over projects, milestones, tasks, updates, people and notes; each result says which it is | no |
+| `get_project_brief` | One project in full, the notes linked to it and the goals it supports included: markdown, or JSON with ids | no |
+| `search` | Full-text search over projects, milestones, tasks, updates, people, notes and goals; each result says which it is | no |
 | `list_tasks` | Tasks by project, milestone, status, overdue, owed to Ali | no |
 | `list_projects` | Every project with id, area, status, RAG and open tasks; filter by area, status or part of the name | no |
 | `get_timeline` | Dated milestones and due tasks between two dates | no |
@@ -198,6 +198,9 @@ address for an assistant not built in. Keys made by hand keep working as before.
 | `get_person` | One person by id, name or alias: their details, the open tasks they asked for, the tasks waiting on them and the notes linked to them | no |
 | `upsert_person` | Adds a person, or updates the one who already goes by the name: aliases are added, role, organisation and notes replace | no to add; yes to change a person this key did not add in the last 24 hours |
 | `add_note` | A note that belongs to no single project (decision, person, meeting, reference), in markdown, linked to tasks, people (by id, name or alias) and projects | no |
+| `list_goals` | Every goal with its id, area, status, progress as a percent and period; filter by status or area | no |
+| `get_goal` | One goal in full: why, status, period, progress and how it was arrived at, and each linked project with its own progress | no |
+| `upsert_goal` | Adds a goal, or changes the one named by `goalId` or by its title: fields, progress by hand, linking and unlinking projects | no to add; yes to end a goal (achieved or dropped), and for any change or link on a goal this key did not add in the last 24 hours |
 
 When a change waits, the tool answers `Waiting for Ali's approval: <what>` and
 nothing has changed. Ali sees it under **Proposals** (a count appears in the
@@ -261,6 +264,23 @@ projects; every link must exist when it is made. `add_note` files one. A linked 
 date) by `get_task`, `get_person` and `get_project_brief`, and `search` finds notes by title and body. Changing
 a note or its links is done through the HTTP API (`/api/exec/notes`); there is no tool for it, nor one that
 reads a note's body. A project's own dated log is still `add_update`.
+
+## Goals
+
+A goal is an objective that sits above projects: a title, why it matters, an area, an optional period (a start
+and an end day, either may be left open), a status (`on_track`, `at_risk`, `off_track`, `achieved`, `dropped`,
+`none`) and its progress as a percent. Any number of projects can be linked to a goal, and a project may support
+several goals. A goal is never deleted: it is ended with the status `achieved` or `dropped`.
+
+Progress has two modes. In `projects` mode (the default) it is worked out: each linked project is as far as the
+share of its milestones that are done (dropped ones left out), or the share of its tasks that are done (killed
+ones left out) when it has no milestone; a project marked done is 100 and one with nothing in it is 0. The goal
+is the average of its linked projects, each counting the same, archived ones left out; 0 with none. In `manual`
+mode it is the percent Ali (or `upsert_goal` with `percent`) sets; that number is kept when the mode changes.
+
+`list_goals` and `get_goal` read; `upsert_goal` adds and changes, one call per goal, and each change that needs
+Ali waits on its own. `get_project_brief` names the goals a project supports (`Supports:` in the markdown,
+`goals` in the JSON), `get_portfolio` carries them on each card, and `search` finds goals by title and why.
 
 ## Categories
 

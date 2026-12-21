@@ -213,6 +213,25 @@ describe('/projects/:id', () => {
     expect(within(region).queryByText(/No candidates yet/)).toBeNull();
   });
 
+  it('says which goals the project supports, each linking to Goals, and nothing when it supports none', async () => {
+    const project = eluvo();
+    const goals = [
+      { id: 'c0000000-0000-4000-8000-000000000001', title: 'Launch the Harbour range', status: 'on_track' as const },
+      { id: 'c0000000-0000-4000-8000-000000000002', title: 'Ship the app', status: 'none' as const },
+    ];
+    servePage({ project, brief: makeBrief({ project, goals }) });
+    const first = renderRoute(`/projects/${project.id}`);
+    const line = await screen.findByLabelText('Goals this project supports');
+    expect(line).toHaveTextContent('Supports: Launch the Harbour range (on track) · Ship the app');
+    expect(within(line).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/goals', '/goals']);
+    first.unmount();
+    vi.unstubAllGlobals();
+    servePage({ project });
+    renderRoute(`/projects/${project.id}`);
+    await screen.findByRole('region', { name: 'Linked notes' });
+    expect(screen.queryByLabelText('Goals this project supports')).toBeNull();
+  });
+
   it('lists the notes tied to the project, each opening on the Notes screen', async () => {
     const project = eluvo();
     const note = { id: 'b0000000-0000-4000-8000-0000000000aa', kind: 'decision' as const, title: 'Go with Orchard', date: '2026-12-10' };

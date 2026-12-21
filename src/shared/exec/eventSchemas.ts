@@ -1,11 +1,11 @@
 import { z } from 'zod';
 import { fields } from './schemas';
 
-/** The change history: one row per change to a project, milestone, task, update, person or note. */
+/** The change history: one row per change to a project, milestone, task, update, person, note or goal. */
 
 const { uuid, timestamp } = fields;
 
-export const ENTITY_TYPES = ['project', 'milestone', 'task', 'update', 'person', 'note'] as const;
+export const ENTITY_TYPES = ['project', 'milestone', 'task', 'update', 'person', 'note', 'goal'] as const;
 export const entityTypeSchema = z.enum(ENTITY_TYPES);
 export type EntityType = z.infer<typeof entityTypeSchema>;
 

@@ -217,6 +217,17 @@ describe('/goals', () => {
     expect(screen.queryByRole('form', { name: 'Edit goal' })).toBeNull();
   });
 
+  it('puts the saved percent back when the new one is refused', async () => {
+    api(undefined, failure(409, 'CONFLICT', 'that conflicts'));
+    renderRoute('/goals');
+    const percent = within(await card('Launch the Harbour range')).getByLabelText('Percent done of Launch the Harbour range');
+    await userEvent.clear(percent);
+    await userEvent.type(percent, '60');
+    await userEvent.tab();
+    expect(await screen.findByText('Could not update the goal: that conflicts')).toBeInTheDocument();
+    await waitFor(() => expect(percent).toHaveValue(35));
+  });
+
   it('says what went wrong when a change is refused, and leaves the goal as it was', async () => {
     api(undefined, failure(409, 'CONFLICT', 'that conflicts'));
     renderRoute('/goals');

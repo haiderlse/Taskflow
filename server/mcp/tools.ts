@@ -139,7 +139,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: 'search',
-    description: 'Full-text search over project names, goals and context, milestones, tasks, updates, people, notes and goals (the objectives above projects). Matches the start of words. Answers up to 50 results with the entity type (project, milestone, task, update, person or note), its id and its project id.',
+    description: 'Full-text search over project names, goals and context, milestones, tasks, updates, people, notes and goals (the objectives above projects). Matches the start of words. Answers up to 50 results with the entity type (project, milestone, task, update, person, note or goal), its id and its project id.',
     input: { query: z.string().min(1).max(200) },
     run: async (args, api) => answer(await api('GET', `/search${query({ q: String(args.query) })}`)),
   },

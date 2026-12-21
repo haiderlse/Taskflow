@@ -163,6 +163,20 @@ describe('upsert_goal', () => {
     expect(await goals()).toMatchObject([{ id: goal.id, title: 'Ship the app', status: 'at_risk', progressMode: 'manual', manualPercent: 20, percent: 20 }]);
   });
 
+  it('never finds an ended goal by title, and refuses when several open goals share it', async () => {
+    const old = await addGoal({ title: 'Ten paying customers', area: 'business', status: 'achieved', periodEnd: '2026-03-31' });
+    const added = await call('upsert_goal', { title: 'Ten paying customers', area: 'business', periodEnd: '2026-12-31' });
+    expect(added.text).toMatch(/^Added goal “Ten paying customers”/);
+    const current = (await goals()).find((goal) => goal.id !== old.id) as Goal;
+    expect((await call('upsert_goal', { title: 'ten paying customers', status: 'at_risk' })).text).toContain(`(id ${current.id})`);
+    expect((await goals()).find((goal) => goal.id === old.id)).toEqual(old);
+    const twin = await addGoal({ title: 'Ten paying customers', area: 'job' });
+    const res = await call('upsert_goal', { title: 'Ten paying customers', status: 'on_track' });
+    expect(res.isError).toBe(true);
+    expect(res.text).toBe(`Several open goals are called “Ten paying customers”: ${[current.id, twin.id].join(', ')}. Nothing was changed. Send goalId.`);
+    expect((await goals()).find((goal) => goal.id === twin.id)?.status).toBe('none');
+  });
+
   it('changes a goal by id, renames it, clears a date and links and unlinks projects', async () => {
     const { eluvo, taskflow } = await record();
     const writer = await connect(await newKey('importer', ['write']));

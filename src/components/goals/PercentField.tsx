@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { SMALL_FIELD } from '../ui';
 
-type Props = { label: string; value: number; disabled: boolean; onSave: (percent: number) => void };
+type Props = { label: string; value: number; disabled: boolean; /** `refused` is called when the save fails, so the field can show the saved value again. */ onSave: (percent: number, refused: () => void) => void };
 
 const toPercent = (text: string): number | null => (/^\d{1,3}$/.test(text.trim()) && Number(text) <= 100 ? Number(text) : null);
 
@@ -12,7 +12,7 @@ export function PercentField({ label, value, disabled, onSave }: Props) {
   const leave = () => {
     const percent = toPercent(draft);
     if (percent === null) return setDraft(String(value));
-    if (percent !== value) onSave(percent);
+    if (percent !== value) onSave(percent, () => setDraft(String(value)));
   };
   return (
     <label className="flex items-center gap-1.5 text-sm">

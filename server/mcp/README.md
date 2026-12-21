@@ -200,7 +200,7 @@ address for an assistant not built in. Keys made by hand keep working as before.
 | `add_note` | A note that belongs to no single project (decision, person, meeting, reference), in markdown, linked to tasks, people (by id, name or alias) and projects | no |
 | `list_goals` | Every goal with its id, area, status, progress as a percent and period; filter by status or area | no |
 | `get_goal` | One goal in full: why, status, period, progress and how it was arrived at, and each linked project with its own progress | no |
-| `upsert_goal` | Adds a goal, or changes the one named by `goalId` or by its title: fields, progress by hand, linking and unlinking projects | no to add, unless it is added already ended; yes to end a goal (achieved or dropped), and for any change or link on a goal this key did not add in the last 24 hours |
+| `upsert_goal` | Adds a goal, or changes the one named by `goalId` or, among goals not yet ended, by its title: fields, progress by hand, linking and unlinking projects | no to add, unless it is added already ended; yes to end a goal (achieved or dropped), and for any change or link on a goal this key did not add in the last 24 hours |
 
 When a change waits, the tool answers `Waiting for Ali's approval: <what>` and
 nothing has changed. Ali sees it under **Proposals** (a count appears in the

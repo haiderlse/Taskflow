@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { AREAS } from '../../src/shared/exec/schemas';
-import { GOAL_PROGRESS_MODES, GOAL_STATUSES, GOAL_STATUS_LABELS, type Goal, type GoalProject } from '../../src/shared/exec/goalSchemas';
+import { GOAL_ENDED, GOAL_PROGRESS_MODES, GOAL_STATUSES, GOAL_STATUS_LABELS, type Goal, type GoalProject } from '../../src/shared/exec/goalSchemas';
 import type { Api, ApiResult } from './client';
 import { PROPOSALS, answer, id, pick, query, reason, segment, type Tool, type ToolAnswer } from './toolKit';
 
@@ -52,12 +52,20 @@ const fieldsOf = (args: Record<string, unknown>): Record<string, unknown> => ({ 
 
 const idsOf = (value: unknown): string[] => (Array.isArray(value) ? (value as string[]) : []);
 
-/** The goal that already has this title, whatever the case; null when none has. */
+/**
+ * The goal still being worked towards that has this title, whatever the case; null when none has.
+ * An ended goal (achieved or dropped) is never found this way, and two open goals with the same
+ * title are refused: changing the wrong one is worse than asking for the id.
+ */
 async function findByTitle(title: string, api: Api): Promise<{ goal: Goal | null } | { refused: ToolAnswer }> {
   const all = await api('GET', '/goals');
   if (all.kind !== 'ok') return { refused: answer(all) };
   const wanted = title.trim().toLowerCase();
-  return { goal: (all.data as Goal[]).find((goal) => goal.title.trim().toLowerCase() === wanted) ?? null };
+  const matches = (all.data as Goal[]).filter((goal) => !GOAL_ENDED.includes(goal.status) && goal.title.trim().toLowerCase() === wanted);
+  if (matches.length > 1) {
+    return { refused: { text: `Several open goals are called “${title.trim()}”: ${matches.map((goal) => goal.id).join(', ')}. Nothing was changed. Send goalId.`, isError: true } };
+  }
+  return { goal: matches[0] ?? null };
 }
 
 /** One change after another, each answered in a line of its own; when a link changed, a last line says where the goal now stands. */
@@ -109,7 +117,7 @@ export const GOAL_TOOLS: Tool[] = [
   },
   {
     name: 'upsert_goal',
-    description: `Add a goal, or change one. With \`goalId\` it changes that goal. Without it, the goal that already has this \`title\` (in any case) is changed, and when there is none a new goal is added, which needs \`area\` and is done at once. Send only the fields that change. Link the projects that work towards the goal with \`linkProjectIds\` (a project may support several goals) and take one off with \`unlinkProjectIds\`. A goal is never deleted: end it with status achieved or dropped. ${PROPOSALS} For a goal: ending it (achieved or dropped) always, adding one that is already ended, and any change or link on a goal this key did not add in the last 24 hours; each waits on its own.`,
+    description: `Add a goal, or change one. With \`goalId\` it changes that goal. Without it, the goal still open (not achieved or dropped) that already has this \`title\` (in any case) is changed, and when there is none a new goal is added, which needs \`area\` and is done at once; an ended goal is changed only by \`goalId\`. Send only the fields that change. Link the projects that work towards the goal with \`linkProjectIds\` (a project may support several goals) and take one off with \`unlinkProjectIds\`. A goal is never deleted: end it with status achieved or dropped. ${PROPOSALS} For a goal: ending it (achieved or dropped) always, adding one that is already ended, and any change or link on a goal this key did not add in the last 24 hours; each waits on its own.`,
     input: {
       goalId: id.optional().describe('From list_goals or search. Leave out to find the goal by title, or to add one'),
       title: z.string().min(1).max(200).optional().describe('The objective in a line: "Ten paying customers by March"'),

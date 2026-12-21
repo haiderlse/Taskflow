@@ -18,7 +18,17 @@ export function GoalCard({ goal, projects }: Props) {
   const [editing, setEditing] = useState(false);
   const update = useUpdateGoal();
   const report = useReportError();
-  const save = (patch: GoalPatch, done?: () => void) => update.mutate({ id: goal.id, patch }, { onSuccess: done, onError: report('update the goal') });
+  const save = (patch: GoalPatch, done?: () => void, refused?: () => void) =>
+    update.mutate(
+      { id: goal.id, patch },
+      {
+        onSuccess: done,
+        onError: (error) => {
+          refused?.();
+          report('update the goal')(error);
+        },
+      }
+    );
   return (
     <article aria-label={goal.title} className={`${CARD} space-y-3`}>
       {editing ? (
@@ -45,7 +55,7 @@ export function GoalCard({ goal, projects }: Props) {
           {GOAL_PROGRESS_MODES.map((mode) => <option key={mode} value={mode}>{MODE_LABELS[mode]}</option>)}
         </select>
         {goal.progressMode === 'manual' && (
-          <PercentField label={`Percent done of ${goal.title}`} value={goal.manualPercent} disabled={update.isPending} onSave={(manualPercent) => save({ manualPercent })} />
+          <PercentField label={`Percent done of ${goal.title}`} value={goal.manualPercent} disabled={update.isPending} onSave={(manualPercent, refused) => save({ manualPercent }, undefined, refused)} />
         )}
       </div>
       <GoalProjects goal={goal} projects={projects} />

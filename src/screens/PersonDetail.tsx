@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ScreenShell } from '../components/ScreenShell';
 import { PersonForm } from '../components/people/PersonForm';
 import { PersonTasks } from '../components/people/PersonTasks';
+import { LinkedNotes } from '../components/notes/LinkedNotes';
 import { useToast } from '../components/Toast';
 import { usePerson, useUpdatePerson } from '../api/people';
 import { useProjects } from '../api/projects';
@@ -11,7 +12,7 @@ import { useToday } from '../lib/useToday';
 import { useSourceMarks } from '../lib/useSourceMarks';
 import type { Task } from '../shared/exec/schemas';
 
-/** One person: who they are, the open tasks they asked for, and the tasks waiting on them. */
+/** One person: who they are, the open tasks they asked for, the tasks waiting on them, and the notes tied to them. */
 export default function PersonDetail() {
   const { id = '' } = useParams();
   const detail = usePerson(id);
@@ -36,7 +37,7 @@ export default function PersonDetail() {
     );
   }
   if (!detail.data) return <ScreenShell title="Person"><p className="text-ink-muted">Loading…</p></ScreenShell>;
-  const { person, asked, waitingOn } = detail.data;
+  const { person, asked, waitingOn, linkedNotes } = detail.data;
   return (
     <ScreenShell title={person.name}>
       <Link to="/people" className="text-sm underline">All people</Link>
@@ -47,6 +48,7 @@ export default function PersonDetail() {
       />
       <PersonTasks title="Asked by them" empty="No open task was asked for by them." tasks={asked} today={today} marksOf={marksOf} projectOf={projectOf} />
       <PersonTasks title="Waiting on them" empty="Nothing is waiting on them." tasks={waitingOn} today={today} marksOf={marksOf} projectOf={projectOf} />
+      <LinkedNotes notes={linkedNotes} today={today} />
     </ScreenShell>
   );
 }

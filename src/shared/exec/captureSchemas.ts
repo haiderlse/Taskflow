@@ -3,6 +3,7 @@ import { tagsSchema, taskTypeSchema } from './categories';
 import { z } from 'zod';
 import { areaSchema, calendarDateSchema, contextSchema, fields, taskSchema } from './schemas';
 import { taskRefSchema } from './dependencySchemas';
+import { noteRefSchema } from './noteSchemas';
 
 /** Where an ask came from. `other` is anything not listed; it still dedupes by its id. */
 export const SOURCE_KINDS = ['gmail', 'asana', 'calendar', 'meeting', 'whatsapp', 'chat', 'claude-duet', 'other'] as const;
@@ -98,5 +99,7 @@ export const taskDetailSchema = z.object({
   /** The tasks this one waits on, and the tasks that wait on it. */
   blockedBy: z.array(taskRefSchema).default([]),
   blocks: z.array(taskRefSchema).default([]),
+  /** The standalone notes tied to this task, newest first. Not the task's own `notes` text. */
+  linkedNotes: z.array(noteRefSchema).default([]),
 });
 export type TaskDetail = z.infer<typeof taskDetailSchema>;

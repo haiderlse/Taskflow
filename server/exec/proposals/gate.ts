@@ -8,11 +8,12 @@ import type { ProposalChange } from '../../../src/shared/exec/accessSchemas';
 import { taskDependencyCreateSchema } from '../../../src/shared/exec/dependencySchemas';
 import { personPatchSchema, personUpsertSchema, type PersonRecord } from '../../../src/shared/exec/peopleSchemas';
 import { upsertPatch } from '../../../src/shared/exec/people';
+import { linkKey, noteLinkSchema, notePatchSchema, type Note } from '../../../src/shared/exec/noteSchemas';
 
 /**
  * What a key with the `propose` scope may do at once, and what waits for Ali.
  *
- * At once: capture an ask, create a project, milestone, task or person, add an update
+ * At once: capture an ask, create a project, milestone, task, person or note, add an update
  * (to a project's log, or the one line of latest news on any task), chase, and change
  * an item the same key created in the last 24 hours ("its own fresh items"),
  * which is how it files a new task and gives it a first due date.
@@ -20,7 +21,8 @@ import { upsertPatch } from '../../../src/shared/exec/people';
  * Waits for Ali on an item the key did not just create: any change at all
  * (making a task wait on another, or stop waiting, included), named by its sensitive part (a due date, a milestone's dates or status, a
  * project's RAG, goal or status). A person the key did not just add is changed
- * the same way, by a patch or by an upsert that finds them.
+ * the same way, by a patch or by an upsert that finds them; so is a note, its
+ * links included.
  *
  * Waits for Ali always, the key's own items included: closing or killing a
  * task, tying a task to a weekly outcome, a Must Ship or a day, deleting,
@@ -39,6 +41,7 @@ export type Lookup = {
   milestone: (id: string) => Milestone | null;
   update: (id: string) => Update | null;
   person: (id: string) => PersonRecord | null;
+  note: (id: string) => Note | null;
   /** Whoever goes by this name, as a name or an alias. */
   personNamed: (name: string) => PersonRecord | null;
   event: (id: string) => Event | null;
@@ -91,6 +94,10 @@ function subjectOf(type: EntityType, id: string, lookup: Lookup): Subject | null
   if (type === 'person') {
     const person = lookup.person(id);
     return person && { type, id, label: `person ${quote(person.name)}`, row: person };
+  }
+  if (type === 'note') {
+    const note = lookup.note(id);
+    return note && { type, id, label: `note ${quote(note.title)}`, row: note };
   }
   const update = lookup.update(id);
   return update && { type, id, label: `an update of ${update.occurredAt.slice(0, 10)}`, row: update };
@@ -301,6 +308,35 @@ const RULES: Rule[] = [
       summary: (s, changes, own) => summarise(s, changes, own, () => null),
     }),
   },
+  {
+    method: 'PATCH',
+    pattern: /^\/notes\/([^/]+)$/,
+    type: 'note',
+    read: (body, subject) => ({
+      changes: changesOf(notePatchSchema.parse(body), subject.row),
+      summary: (s, changes, own) => summarise(s, changes, own, () => null),
+    }),
+  },
+  {
+    method: 'POST',
+    pattern: /^\/notes\/([^/]+)\/links$/,
+    type: 'note',
+    read: (body, _subject, _params, lookup) => {
+      const link = noteLinkSchema.parse(body);
+      const to = subjectOf(link.entityType, link.entityId, lookup)?.label ?? `a ${link.entityType}`;
+      return { changes: [{ field: 'links', before: null, after: linkKey(link) }], summary: (s, _changes, own) => (own ? null : `Link ${s.label} to ${to}`) };
+    },
+  },
+  {
+    method: 'DELETE',
+    pattern: /^\/notes\/([^/]+)\/links\/([^/]+)\/([^/]+)$/,
+    type: 'note',
+    read: (_body, _subject, params, lookup) => {
+      const link = noteLinkSchema.parse({ entityType: params[0], entityId: params[1] });
+      const from = subjectOf(link.entityType, link.entityId, lookup)?.label ?? `a ${link.entityType}`;
+      return { changes: [{ field: 'links', before: linkKey(link), after: null }], summary: (s, _changes, own) => (own ? null : `Unlink ${s.label} from ${from}`) };
+    },
+  },
 ];
 
 /** Creating is always the app's to do; the item it creates is then its own for a day. */
@@ -308,6 +344,7 @@ const CREATES: { method: string; pattern: RegExp; under?: EntityType }[] = [
   { method: 'POST', pattern: /^\/projects$/ },
   { method: 'POST', pattern: /^\/tasks$/ },
   { method: 'POST', pattern: /^\/people$/ },
+  { method: 'POST', pattern: /^\/notes$/ },
   // Capture only ever makes an inbox item, and news on a task is the app's to report.
   { method: 'POST', pattern: /^\/capture$/ },
   { method: 'POST', pattern: /^\/tasks\/([^/]+)\/updates$/, under: 'task' },
@@ -375,7 +412,7 @@ export function judge(request: GateRequest, lookup: Lookup): Verdict {
   if (!found) {
     return {
       kind: 'forbidden',
-      message: 'a key with the propose scope can change only projects, milestones, tasks, updates and people; this needs Ali or a key with the write scope',
+      message: 'a key with the propose scope can change only projects, milestones, tasks, updates, people and notes; this needs Ali or a key with the write scope',
     };
   }
   const subject = subjectOf(found.rule.type, found.id, lookup);

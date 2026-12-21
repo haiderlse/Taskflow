@@ -14,7 +14,7 @@ const slab = makeTask({ title: 'Confirm the slab', status: 'later', askedBy: 'sa
 const form = makeTask({ title: 'Send the signed form', status: 'waiting', ownerName: 'Sara Example' });
 
 /** One person's page over a record that a PATCH changes. */
-function api(detail: PersonDetail = { person: sara, asked: [slab], waitingOn: [form] }, refuse?: Response) {
+function api(detail: PersonDetail = { person: sara, asked: [slab], waitingOn: [form], linkedNotes: [] }, refuse?: Response) {
   let person: PersonRecord = detail.person;
   return stubFetch((url, init) => {
     const path = new URL(url, 'http://local').pathname;
@@ -58,7 +58,7 @@ describe('/people/:id', () => {
   });
 
   it('says so when nothing is open either way', async () => {
-    api({ person: sara, asked: [], waitingOn: [] });
+    api({ person: sara, asked: [], waitingOn: [], linkedNotes: [] });
     renderRoute(`/people/${sara.id}`);
     expect(await screen.findByText('No open task was asked for by them.')).toBeInTheDocument();
     expect(screen.getByText('Nothing is waiting on them.')).toBeInTheDocument();
@@ -103,6 +103,23 @@ describe('/people/:id', () => {
     await userEvent.type(within(details).getByLabelText('Name'), 'x');
     await userEvent.click(within(details).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/Could not save the person: Kiran Example already goes by that name or alias/)).toBeInTheDocument();
+  });
+
+  it('lists the notes tied to them, each opening on the Notes screen', async () => {
+    const note = { id: 'b0000000-0000-4000-8000-0000000000aa', kind: 'meeting' as const, title: 'Terms call with Sara', date: '2026-12-10' };
+    api({ person: sara, asked: [], waitingOn: [], linkedNotes: [note, { id: 'b0000000-0000-4000-8000-0000000000ab', kind: 'person', title: 'About Sara', date: null }] });
+    renderRoute(`/people/${sara.id}`);
+    const notes = await screen.findByRole('region', { name: 'Linked notes' });
+    expect(within(notes).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Terms call with Sara · Meeting · Thu 10 Dec', 'About Sara · Person']);
+    expect(within(notes).getByRole('link', { name: 'Terms call with Sara' })).toHaveAttribute('href', `/notes?note=${note.id}`);
+  });
+
+  it('says so when no note is tied to them, with the way to add one', async () => {
+    api();
+    renderRoute(`/people/${sara.id}`);
+    const notes = await screen.findByRole('region', { name: 'Linked notes' });
+    expect(notes).toHaveTextContent('No notes linked.');
+    expect(within(notes).getByRole('link', { name: 'Add one under Notes' })).toHaveAttribute('href', '/notes');
   });
 
   it('says so for an id that is nobody’s', async () => {

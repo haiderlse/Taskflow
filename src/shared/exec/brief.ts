@@ -4,6 +4,7 @@ import { isOpen, isOwed, milestoneProgress } from './portfolio';
 import type { Project, Task } from './schemas';
 import type { Milestone, Update } from './projectSchemas';
 import type { Brief } from './recordViews';
+import type { NoteRef } from './noteSchemas';
 
 export const BRIEF_UPDATES = 10;
 
@@ -15,6 +16,8 @@ export type BriefInput = {
   /** Newest first. */
   updates: Update[];
   timeZone: string;
+  /** The standalone notes tied to the project, newest first. */
+  notes?: NoteRef[];
 };
 
 const LAST = '9999-12-31';
@@ -40,6 +43,7 @@ export function buildBrief(input: BriefInput, today: string): Brief {
       .slice(0, BRIEF_UPDATES)
       .map((update) => ({ ...update, date: localClock(new Date(update.occurredAt), input.timeZone).date })),
     context: input.project.notes,
+    linkedNotes: input.notes ?? [],
   };
 }
 
@@ -64,6 +68,8 @@ function owedLine(task: Task, today: string): string {
   ].filter(Boolean);
   return `- ${inline(task.ownerName ?? 'Someone')}: ${inline(task.title)}${dates.length > 0 ? ` (${dates.join(', ')})` : ''}`;
 }
+
+const noteLine = (note: NoteRef): string => `- ${note.date ? `${note.date} ` : ''}${note.kind}: ${inline(note.title)} (note ${note.id})`;
 
 function milestoneLines(entry: Brief['milestones'][number], index: number, today: string): string[] {
   const { milestone, done, total, openTasks } = entry;
@@ -104,6 +110,8 @@ export function briefToMarkdown(brief: Brief): string {
     '',
     `## Latest updates (last ${BRIEF_UPDATES})`,
     ...(brief.updates.length > 0 ? brief.updates.map((update) => `${update.date} ${update.kind} (${inline(update.actor)}): ${block(update.body)}`) : ['No updates yet.']),
+    // Left out when there are none: most projects have no standalone notes.
+    ...(brief.linkedNotes.length > 0 ? ['', '## Notes', ...brief.linkedNotes.map(noteLine)] : []),
     '',
     '## Context',
     brief.context.trim() || '(none)',

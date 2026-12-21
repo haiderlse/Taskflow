@@ -9,8 +9,9 @@ import { TASK_TYPES, TYPE_LABELS } from '../../src/shared/exec/categories';
 import { SOURCE_KINDS, type CaptureResult, type Source, type TaskDetail } from '../../src/shared/exec/captureSchemas';
 import { localClock } from '../../src/shared/exec/time';
 import type { Api } from './client';
-import { PROPOSALS, answer, id, pick, query, reason, segment, taskLine, type Tool } from './toolKit';
+import { PROPOSALS, answer, id, linkedNoteLines, pick, query, reason, segment, taskLine, type Tool } from './toolKit';
 import { PEOPLE_TOOLS } from './peopleTools';
+import { NOTE_TOOLS } from './noteTools';
 
 export { answer, type Tool, type ToolAnswer } from './toolKit';
 
@@ -68,7 +69,7 @@ function categoryLine(task: Task): string[] {
 }
 
 function detail(data: unknown): string {
-  const { task, sources, blockedBy, blocks } = data as TaskDetail;
+  const { task, sources, blockedBy, blocks, linkedNotes } = data as TaskDetail;
   const lines = [
     `${task.title} (id ${task.id})`,
     `Status: ${task.status}${task.dueDate ? ` · due ${task.dueDate}` : ''}${task.askedBy ? ` · asked by ${task.askedBy}` : ''}${task.ownerName ? ` · with ${task.ownerName}` : ''}${task.followUpDate ? ` · chase on ${task.followUpDate}` : ''}`,
@@ -81,6 +82,7 @@ function detail(data: unknown): string {
     ...(blockedBy && blockedBy.length > 0 ? [`Blocked by: ${blockedBy.map(refLine).join('; ')}`] : []),
     ...(blocks && blocks.length > 0 ? [`Blocks: ${blocks.map(refLine).join('; ')}`] : []),
     sources.length > 0 ? `Sources:\n${sources.map((item) => `- ${sourceLine(item)}`).join('\n')}` : 'Sources: none',
+    ...linkedNoteLines(linkedNotes),
   ];
   return lines.join('\n');
 }
@@ -108,7 +110,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: 'get_task',
-    description: 'One task in full: status, due date, who asked, the latest update, notes, and the sources it came from with their links. Use an id from capture, search or list_tasks.',
+    description: 'One task in full: status, due date, who asked, the latest update, notes, the sources it came from with their links, and the standalone notes linked to it. Use an id from capture, search or list_tasks.',
     input: { taskId: id },
     run: async (args, api) => answer(await api('GET', `/tasks/${segment(args.taskId)}`), detail),
   },
@@ -130,13 +132,13 @@ export const TOOLS: Tool[] = [
   {
     name: 'get_project_brief',
     description:
-      'The one document to read before doing anything on a project: goal, why, next move, people, links, milestones with their open tasks, what others owe Ali, the latest updates and the long context. Markdown by default; ask for json to get ids of milestones and tasks.',
+      'The one document to read before doing anything on a project: goal, why, next move, people, links, milestones with their open tasks, what others owe Ali, the latest updates, the standalone notes linked to it and the long context. Markdown by default; ask for json to get ids of milestones and tasks.',
     input: { projectId: id.describe('From get_portfolio or search'), format: z.enum(['md', 'json']).default('md') },
     run: async (args, api) => answer(await api('GET', `/projects/${segment(args.projectId)}/brief?format=${segment(args.format ?? 'md')}`)),
   },
   {
     name: 'search',
-    description: 'Full-text search over project names, goals and context, milestones, tasks, updates and people. Matches the start of words. Answers up to 50 results with the entity type (project, milestone, task, update or person), its id and its project id.',
+    description: 'Full-text search over project names, goals and context, milestones, tasks, updates, people and notes. Matches the start of words. Answers up to 50 results with the entity type (project, milestone, task, update, person or note), its id and its project id.',
     input: { query: z.string().min(1).max(200) },
     run: async (args, api) => answer(await api('GET', `/search${query({ q: String(args.query) })}`)),
   },
@@ -395,6 +397,7 @@ export const TOOLS: Tool[] = [
     run: async (args, api) => answer(await api('GET', `/proposals${query({ status: args.status as string | undefined })}`)),
   },
   ...PEOPLE_TOOLS,
+  ...NOTE_TOOLS,
 ];
 
 /** Registers every tool on an MCP server. A tool that throws answers as an error instead of ending the connection. */

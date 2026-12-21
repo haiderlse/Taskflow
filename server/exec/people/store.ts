@@ -4,6 +4,7 @@ import { insertRow, placeholders, toEntity, updateRow } from '../rows';
 import { ApiError } from '../http';
 import { writeContext, type Stamp, type Write } from '../actor';
 import { recordChanges, recordEvent } from '../events/store';
+import { listNoteRefs } from '../notes/store';
 import { countsByPerson, createPersonFinder, keysOf, personKey, tasksOfPerson, upsertPatch } from '../../../src/shared/exec/people';
 import { OPEN_STATUSES, type Task } from '../../../src/shared/exec/schemas';
 import type { PersonCreate, PersonDetail, PersonPatch, PersonRecord, PersonSummary, PersonUpsert, PersonUpsertResult } from '../../../src/shared/exec/peopleSchemas';
@@ -46,10 +47,10 @@ export function listPersonSummaries(db: Database.Database): PersonSummary[] {
   return people.map((person) => ({ ...person, openAsks: counts.get(person.id)?.openAsks ?? 0, openWaiting: counts.get(person.id)?.openWaiting ?? 0 }));
 }
 
-/** The person with the open tasks they asked for and the tasks waiting on them. Null for nobody. */
+/** The person with the open tasks they asked for, the tasks waiting on them and the notes tied to them. Null for nobody. */
 export function getPersonDetail(db: Database.Database, id: string): PersonDetail | null {
   const person = getPerson(db, id);
-  return person ? { person, ...tasksOfPerson(person, openTasksWithNames(db)) } : null;
+  return person ? { person, ...tasksOfPerson(person, openTasksWithNames(db)), linkedNotes: listNoteRefs(db, 'person', id) } : null;
 }
 
 const target = (person: PersonRecord) => ({ entityType: 'person' as const, entityId: person.id, projectId: null });

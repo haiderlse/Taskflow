@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Task } from '../../src/shared/exec/schemas';
+import type { NoteRef } from '../../src/shared/exec/noteSchemas';
 import type { Api, ApiResult } from './client';
 
 /** What every group of tools is built from: the shape of a tool, and how ids, paths and answers are written. */
@@ -53,3 +54,7 @@ export const pick = (args: Record<string, unknown>, names: string[]): Record<str
 
 export const taskLine = (task: Task): string =>
   `${task.title} (id ${task.id}, ${task.status}${task.dueDate ? `, due ${task.dueDate}` : ''}${task.repeat ? `, repeats ${task.repeat}` : ''}${task.ownerName ? `, with ${task.ownerName}` : ''})`;
+
+/** The notes tied to a task or a person, as the last lines of its answer; nothing when there are none. */
+export const linkedNoteLines = (notes: readonly NoteRef[] | undefined): string[] =>
+  notes && notes.length > 0 ? [`Linked notes:\n${notes.map((note) => `- ${note.kind}${note.date ? `, ${note.date}` : ''}: ${note.title} (note ${note.id})`).join('\n')}`] : [];

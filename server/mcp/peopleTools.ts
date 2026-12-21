@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { createPersonFinder } from '../../src/shared/exec/people';
 import type { PersonDetail, PersonSummary, PersonUpsertResult } from '../../src/shared/exec/peopleSchemas';
-import { PROPOSALS, answer, id, pick, reason, segment, taskLine, type Tool } from './toolKit';
+import { PROPOSALS, answer, id, linkedNoteLines, pick, reason, segment, taskLine, type Tool } from './toolKit';
 
 /** The people Ali works with: who asked for what, and who is waited on. */
 
@@ -22,7 +22,7 @@ const taskList = (heading: string, tasks: PersonDetail['asked']): string =>
   tasks.length > 0 ? `${heading} (${tasks.length} open):\n${tasks.map((task) => `- ${taskLine(task)}`).join('\n')}` : `${heading}: nothing open`;
 
 function personDetail(data: unknown): string {
-  const { person, asked, waitingOn } = data as PersonDetail;
+  const { person, asked, waitingOn, linkedNotes } = data as PersonDetail;
   const job = [person.role ? `Role: ${person.role}` : '', person.org ? `Org: ${person.org}` : ''].filter(Boolean).join(' · ');
   return [
     `${person.name} (id ${person.id})`,
@@ -31,6 +31,7 @@ function personDetail(data: unknown): string {
     ...(person.notes ? [`Notes: ${person.notes}`] : []),
     taskList('Asked by them', asked),
     taskList('Waiting on them', waitingOn),
+    ...linkedNoteLines(linkedNotes),
   ].join('\n');
 }
 
@@ -51,7 +52,7 @@ export const PEOPLE_TOOLS: Tool[] = [
   {
     name: 'get_person',
     description:
-      'One person in full: role, organisation, other names, notes, the open tasks they asked Ali for and the tasks waiting on them. Send `personId`, or `name` (their name or any alias, in any case). A task belongs to a person when its "asked by" or "waiting on" reads as their name or an alias.',
+      'One person in full: role, organisation, other names, notes, the open tasks they asked Ali for, the tasks waiting on them and the standalone notes linked to them. Send `personId`, or `name` (their name or any alias, in any case). A task belongs to a person when its "asked by" or "waiting on" reads as their name or an alias.',
     input: { personId: id.optional().describe('From list_people or search'), name: name.optional().describe('A name or alias, any case') },
     run: async (args, api) => {
       if (args.personId !== undefined) return answer(await api('GET', `/people/${segment(args.personId)}`), personDetail);

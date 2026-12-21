@@ -8,6 +8,7 @@ import { OwedToMe } from '../components/project/OwedToMe';
 import { UpdateLog } from '../components/project/UpdateLog';
 import { HistoryTimeline } from '../components/project/HistoryTimeline';
 import { Candidates } from '../components/project/Candidates';
+import { LinkedNotes } from '../components/notes/LinkedNotes';
 import { FIELD } from '../components/ui';
 import { useProject } from '../api/projects';
 import { useBrief, useSaveProject } from '../api/record';
@@ -27,7 +28,7 @@ function Context({ notes, onSave }: { notes: string; onSave: (notes: string) => 
   );
 }
 
-/** One project: its brief, milestones and tasks, what is owed, the update log, and the history. */
+/** One project: its brief, milestones and tasks, what is owed, the update log, the notes tied to it, and the history. */
 export default function ProjectDetail() {
   const { id = '' } = useParams();
   const detail = useProject(id);
@@ -66,6 +67,7 @@ export default function ProjectDetail() {
         </>
       )}
       <UpdateLog projectId={id} timeZone={timeZone} today={today} />
+      {brief.data && <LinkedNotes notes={brief.data.linkedNotes} today={brief.data.today} />}
       <Context notes={project.notes} onSave={(notes) => save.mutate({ id, patch: { notes } }, { onError: report('save the context') })} />
       <section aria-label="Outcomes" className="space-y-1">
         <h2 className="text-xl font-medium">Outcomes</h2>

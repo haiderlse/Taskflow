@@ -1,0 +1,56 @@
+import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { ScreenShell } from '../components/ScreenShell';
+import { LoadError } from '../components/LoadError';
+import { NewNoteForm } from '../components/notes/NewNoteForm';
+import { NoteCard } from '../components/notes/NoteCard';
+import { SMALL_FIELD } from '../components/ui';
+import { useNotes } from '../api/notes';
+import { usePeople } from '../api/people';
+import { useProjects } from '../api/projects';
+import { useToday } from '../lib/useToday';
+import { NOTE_KINDS, NOTE_KIND_LABELS, type NoteKind } from '../shared/exec/noteSchemas';
+
+const isKind = (value: string | null): value is NoteKind => (NOTE_KINDS as readonly string[]).includes(value ?? '');
+
+/** Notes that belong to no project: decisions, people, meetings, references. The kind shown and the note that is open live in the address. */
+export default function Notes() {
+  const [params, setParams] = useSearchParams();
+  const named = params.get('kind');
+  const kind = isKind(named) ? named : undefined;
+  const notes = useNotes(kind);
+  const people = usePeople();
+  const projects = useProjects();
+  const { today } = useToday();
+  // Opened by a link from a person or a project (`?note=<id>`), then by hand.
+  const [openId, setOpenId] = useState<string | null>(params.get('note'));
+  // The pickers are a nicety: a list that cannot be read leaves them empty.
+  const peopleOptions = Array.isArray(people.data) ? people.data : [];
+  const projectOptions = Array.isArray(projects.data) ? projects.data.filter((project) => project.status !== 'archived') : [];
+  const show = (next: string) => setParams(next ? { kind: next } : {}, { replace: true });
+
+  return (
+    <ScreenShell title="Notes">
+      <NewNoteForm people={peopleOptions} projects={projectOptions} />
+      <label className="flex items-center gap-2 text-sm">
+        <span>Show</span>
+        <select value={kind ?? ''} onChange={(event) => show(event.target.value)} className={SMALL_FIELD}>
+          <option value="">Every kind</option>
+          {NOTE_KINDS.map((option) => <option key={option} value={option}>{NOTE_KIND_LABELS[option]}</option>)}
+        </select>
+      </label>
+      {notes.isError && <LoadError what="the notes" error={notes.error} onRetry={() => void notes.refetch()} />}
+      {!notes.data && !notes.isError && <p className="text-ink-muted">Loading…</p>}
+      {notes.data && notes.data.length === 0 && (
+        <p className="text-ink-muted">{kind ? `No ${NOTE_KIND_LABELS[kind].toLowerCase()} notes.` : 'No notes yet. Write one above: a decision, something about a person, a meeting, a reference.'}</p>
+      )}
+      {notes.data && notes.data.length > 0 && (
+        <ul aria-label="Notes" className="space-y-0.5">
+          {notes.data.map((note) => (
+            <NoteCard key={note.id} note={note} today={today} people={peopleOptions} projects={projectOptions} open={openId === note.id} onToggle={() => setOpenId(openId === note.id ? null : note.id)} />
+          ))}
+        </ul>
+      )}
+    </ScreenShell>
+  );
+}

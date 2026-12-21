@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { fields, taskSchema } from './schemas';
+import { noteRefSchema } from './noteSchemas';
 
 /**
  * The people Ali works with. A project's own `people` list (schemas.ts,
@@ -95,5 +96,7 @@ export const personDetailSchema = z.object({
   asked: z.array(taskSchema),
   /** Delegated or waiting tasks that wait on this person, soonest due first. */
   waitingOn: z.array(taskSchema),
+  /** The standalone notes tied to this person, newest first. Not the person's own `notes` text. */
+  linkedNotes: z.array(noteRefSchema),
 });
 export type PersonDetail = z.infer<typeof personDetailSchema>;

@@ -212,4 +212,14 @@ describe('/projects/:id', () => {
     expect(await within(region).findByRole('alert')).toHaveTextContent('Could not load candidates: internal server error');
     expect(within(region).queryByText(/No candidates yet/)).toBeNull();
   });
+
+  it('lists the notes tied to the project, each opening on the Notes screen', async () => {
+    const project = eluvo();
+    const note = { id: 'b0000000-0000-4000-8000-0000000000aa', kind: 'decision' as const, title: 'Go with Orchard', date: '2026-12-10' };
+    servePage({ project, brief: makeBrief({ project, linkedNotes: [note] }) });
+    renderRoute(`/projects/${project.id}`);
+    const notes = await screen.findByRole('region', { name: 'Linked notes' });
+    expect(within(notes).getByRole('link', { name: 'Go with Orchard' })).toHaveAttribute('href', `/notes?note=${note.id}`);
+    expect(notes).toHaveTextContent('Go with Orchard · Decision · Thu 10 Dec');
+  });
 });

@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { OPEN_STATUSES, type Context, type Task, type TaskPatch, type TaskStatus } from '../shared/exec/schemas';
-import type { TaskDetail, TaskSource } from '../shared/exec/captureSchemas';
+import type { CaptureResult, TaskDetail, TaskSource } from '../shared/exec/captureSchemas';
+import type { TaskType } from '../shared/exec/categories';
 import { api, ApiError } from './client';
 import { toQueryString } from './query';
-import { daysKey, tasksKey } from './keys';
+import { daysKey, projectsKey, tasksKey } from './keys';
 
 export { tasksKey };
 
@@ -51,3 +52,30 @@ export const useRollTask = () =>
   useTasksMutation(({ id, date }: { id: string; date: string }) => api.post<Task>(`/tasks/${id}/roll`, { date }));
 
 export const useDeleteTask = () => useTasksMutation((id: string) => api.delete<{ id: string }>(`/tasks/${id}`));
+
+/** What the Add task dialog sends: only the title is needed. */
+export type QuickTask = { title: string; context: Context; dueDate?: string; type?: TaskType; projectId?: string };
+
+/**
+ * Add a task from anywhere. It goes in through capture, so it lands in the inbox
+ * with its due date and type. Naming a project files it there as "later", the way
+ * the project page does; if filing fails the capture is taken back, so trying
+ * again does not leave two.
+ */
+export function useQuickAddTask() {
+  const queryClient = useQueryClient();
+  return useMutation<Task, ApiError, QuickTask>({
+    mutationFn: async ({ projectId, ...capture }) => {
+      const { task } = await api.post<CaptureResult>('/capture', capture);
+      if (task === null) throw new ApiError(409, 'CONFLICT', 'that was captured before and deleted');
+      if (!projectId) return task;
+      try {
+        return await api.patch<Task>(`/tasks/${task.id}`, { projectId, status: 'later' });
+      } catch (error) {
+        await api.delete<{ id: string }>(`/tasks/${task.id}`).catch(() => undefined);
+        throw error;
+      }
+    },
+    onSettled: () => Promise.all([tasksKey, daysKey, projectsKey].map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
+  });
+}

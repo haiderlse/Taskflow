@@ -8,6 +8,14 @@ const PATHS = {
   settings: 'M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6z M12 3v2.5 M12 18.5V21 M3 12h2.5 M18.5 12H21 M5.6 5.6l1.8 1.8 M16.6 16.6l1.8 1.8 M5.6 18.4l1.8-1.8 M16.6 7.4l1.8-1.8',
   search: 'M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14z M20 20l-3.8-3.8',
   caret: 'M7 10l5 5 5-5',
+  plus: 'M12 5v14 M5 12h14',
+  close: 'M6 6l12 12 M18 6L6 18',
+  check: 'M5 12.5l4.5 4.5L19 7',
+  back: 'M15 6l-6 6 6 6',
+  clock: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z M12 7.5V12l3 2',
+  person: 'M12 12a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7z M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6',
+  trash: 'M5 7h14 M10 7V4.5h4V7 M7 7l1 12.5h8L17 7',
+  repeat: 'M5 11V9a3 3 0 0 1 3-3h10 M15.5 3.5L18 6l-2.5 2.5 M19 13v2a3 3 0 0 1-3 3H6 M8.5 20.5L6 18l2.5-2.5',
 } as const;
 
 export type IconName = keyof typeof PATHS;

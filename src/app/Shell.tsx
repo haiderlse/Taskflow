@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { ApiStatus } from '../components/ApiStatus';
-import { CaptureShortcut } from '../components/CaptureShortcut';
+import { CaptureShortcut, useQuickAdd } from '../components/CaptureShortcut';
 import { FocusShortcut } from '../components/FocusShortcut';
 import { ProposalBadge } from '../components/ProposalBadge';
 import { Icon, type IconName } from '../components/Icon';
+import { PRIMARY } from '../components/ui';
 import { useDeepWorkNotice } from '../lib/useDeepWorkNotice';
 
 const NAV: { to: string; label: string; end: boolean; icon: IconName }[] = [
@@ -48,10 +49,34 @@ function FindTask() {
   );
 }
 
+/** The way to add a task from every screen: a button in the top bar, and a round one within thumb's reach on a phone. */
+function AddTask() {
+  const { open } = useQuickAdd();
+  return (
+    <>
+      <span className="hidden shrink-0 md:block">
+        <button type="button" onClick={open} title="Add task (C)" className={PRIMARY}>
+          <Icon name="plus" className="h-4 w-4" />
+          Add task
+        </button>
+      </span>
+      <button
+        type="button"
+        onClick={open}
+        aria-label="Add task"
+        className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-brand text-white shadow-lg shadow-brand/30 transition-transform active:scale-95 md:hidden"
+      >
+        <Icon name="plus" className="h-6 w-6" />
+      </button>
+    </>
+  );
+}
+
 /** The six-entry navigation (a slim rail on desktop, a bottom bar on phones), a bar to search from, and the white surface every screen sits on. */
 export function Shell() {
   useDeepWorkNotice();
   return (
+    <CaptureShortcut>
     <div className="relative min-h-screen bg-paper md:flex dark:bg-ink">
       <Link to="/" aria-label="Taskflow home" className="absolute left-[22px] top-2.5 hidden h-9 w-9 items-center justify-center rounded-xl bg-ink text-paper md:flex dark:bg-paper dark:text-ink">
         <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -80,6 +105,7 @@ export function Shell() {
           <div className="flex flex-1 justify-center">
             <FindTask />
           </div>
+          <AddTask />
           <ProposalBadge />
           <Link to="/settings" className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-ink-muted hover:bg-line/60 hover:text-ink dark:hover:text-paper">
             <Icon name="settings" className="h-4 w-4" />
@@ -88,11 +114,11 @@ export function Shell() {
         </header>
         <main className="min-w-0 flex-1 space-y-4 bg-paper-raised px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-5 md:rounded-tl-2xl md:border-l md:border-t md:border-line md:px-8 md:pb-10 md:pt-6 dark:border-ink-muted dark:bg-ink">
           <ApiStatus />
-          <CaptureShortcut />
           <FocusShortcut />
           <Outlet />
         </main>
       </div>
     </div>
+    </CaptureShortcut>
   );
 }

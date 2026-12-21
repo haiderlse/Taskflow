@@ -15,10 +15,19 @@ describe('the c key', () => {
     renderRoute('/week');
     expect(screen.queryByRole('dialog')).toBeNull();
     await userEvent.keyboard('c');
-    const dialog = await screen.findByRole('dialog', { name: 'Capture' });
-    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Capture' })).toHaveFocus());
+    const dialog = await screen.findByRole('dialog', { name: 'Add task' });
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Task name' })).toHaveFocus());
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  });
+
+  it('opens the same dialog from the Add task button in the top bar', async () => {
+    ok();
+    renderRoute('/week');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Add task' })[0]);
+    expect(await screen.findByRole('dialog', { name: 'Add task' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('focuses the pinned bar on Today instead of opening a dialog', async () => {

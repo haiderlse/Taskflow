@@ -42,6 +42,29 @@
     @apply bg-paper text-ink antialiased dark:bg-ink dark:text-paper;
     -webkit-text-size-adjust: 100%;
   }
+  /* One focus ring everywhere, shown for the keyboard only. */
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  html.dark :focus-visible {
+    outline-color: #8fb0f0;
+  }
+  button:not(:disabled),
+  summary,
+  select,
+  [role="tab"] {
+    cursor: pointer;
+  }
+  /* A finger needs 40px: every button, field and menu on a phone is at least that tall. */
+  @media (max-width: 767px) {
+    button,
+    select,
+    summary,
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
+      min-height: 2.5rem;
+    }
+  }
   /* iOS Safari zooms the page into any field smaller than 16px; keep fields at 16px on phones. */
   @media (max-width: 767px) {
     input,
@@ -49,5 +72,23 @@
     textarea {
       font-size: 16px;
     }
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@utility rise-in {
+  animation: rise-in 160ms ease-out;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
   }
 }

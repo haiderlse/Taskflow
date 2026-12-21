@@ -1,9 +1,28 @@
 /** The class strings the record screens share, so a field or a button looks the same everywhere. */
 export const FIELD = 'rounded-lg border border-line bg-paper-raised px-3 py-2 outline-none placeholder:text-ink-muted focus:border-brand focus:ring-2 focus:ring-brand-soft dark:border-ink-muted dark:bg-ink';
 export const SMALL_FIELD = 'rounded-lg border border-line bg-paper-raised px-2 py-1 text-sm outline-none focus:border-brand dark:border-ink-muted dark:bg-ink';
-export const PRIMARY = 'rounded-lg bg-brand px-3.5 py-2 text-sm font-medium text-white hover:bg-brand-strong disabled:opacity-40';
-export const SECONDARY = 'rounded-lg border border-line bg-paper-raised px-3 py-1.5 text-sm hover:bg-paper disabled:opacity-40 dark:border-ink-muted dark:bg-ink';
+export const PRIMARY = 'inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-strong active:bg-brand-strong active:brightness-95 disabled:opacity-40';
+export const SECONDARY = 'inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-paper-raised px-3 py-1.5 text-sm transition-colors hover:bg-paper active:bg-line/60 disabled:opacity-40 dark:border-ink-muted dark:bg-ink dark:hover:bg-ink-muted/25';
 export const QUIET = 'rounded px-2 py-1 text-sm text-ink-muted underline-offset-2 hover:text-ink hover:underline disabled:opacity-40 dark:hover:text-paper';
+/** For the one action on a view that cannot be taken back. */
+export const DANGER = 'inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-paper-raised px-3 py-1.5 text-sm text-red-700 transition-colors hover:bg-red-50 disabled:opacity-40 dark:border-red-900 dark:bg-ink dark:text-red-300 dark:hover:bg-red-950';
+/** A square button that holds one icon; it always carries an aria-label. */
+export const ICON_BUTTON = 'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-paper hover:text-ink disabled:opacity-40 dark:hover:bg-ink-muted/30 dark:hover:text-paper';
+/** The name above a field. */
+export const LABEL = 'block text-sm font-medium text-ink dark:text-paper';
+/** A line of help under a field or a heading. */
+export const HINT = 'text-sm text-ink-muted';
+/** What went wrong, beside the field it is about. */
+export const ERROR_TEXT = 'text-sm text-red-700 dark:text-red-300';
+/** The heading of a section inside a screen. */
+export const SECTION_TITLE = 'text-base font-semibold tracking-tight';
+/** A small heading above a list: quieter than a section title. */
+export const OVERLINE = 'text-xs font-medium uppercase tracking-wide text-ink-muted';
+/** A choice among a few: pressed when it is the one in force. */
+export const chip = (on: boolean): string =>
+  `inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm transition-colors ${on ? 'border-brand bg-brand-soft font-medium text-brand-strong dark:border-paper dark:bg-paper dark:text-ink' : 'border-line bg-paper-raised text-ink-muted hover:bg-paper hover:text-ink dark:border-ink-muted dark:bg-ink dark:hover:text-paper'}`;
+/** A key named in a hint. */
+export const KBD = 'rounded border border-line bg-paper px-1.5 py-0.5 font-mono text-[11px] text-ink-muted dark:border-ink-muted dark:bg-ink-muted/20';
 export const CARD = 'rounded-xl border border-line bg-paper-raised p-4 shadow-[0_1px_2px_rgba(30,31,33,0.04)] dark:border-ink-muted dark:bg-ink';
 /** A soft grey label: a status, a type, a tag. */
 export const PILL = 'inline-flex items-center rounded-md bg-paper px-2 py-0.5 text-xs text-ink dark:bg-ink-muted/30 dark:text-paper';

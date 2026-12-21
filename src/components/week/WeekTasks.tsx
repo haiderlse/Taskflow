@@ -17,20 +17,20 @@ export function WeekTasks({ weekStartDate, outcomes }: Props) {
     <>
       <section aria-label="This week's tasks" className="space-y-2">
         <h2 className={SECTION_TITLE}>This week's tasks</h2>
-        {groups.length === 0 && <p className="text-ink-muted">Nothing committed to this week yet.</p>}
+        {groups.length === 0 && <p className="text-ink-muted">Nothing committed to this week yet. Commit items from the Inbox with This week.</p>}
         {groups.map((group) => (
-          <div key={group.key}>
+          <div key={group.key} className="space-y-1">
             <h3 className={OVERLINE}>{group.label}</h3>
-            <ul className="space-y-1">{group.tasks.map((task) => <li key={task.id}>{task.title}</li>)}</ul>
+            <ul className="divide-y divide-line rounded-xl border border-line dark:divide-ink-muted dark:border-ink-muted">{group.tasks.map((task) => <li key={task.id} className="px-3 py-2 [overflow-wrap:anywhere]">{task.title}</li>)}</ul>
           </div>
         ))}
       </section>
       <section aria-label="Waiting on others" className="space-y-2">
         <h2 className={SECTION_TITLE}>Waiting on others</h2>
         {owed.length === 0 && <p className="text-ink-muted">Nothing is waiting on anyone.</p>}
-        <ul className="space-y-1">
+        <ul className={owed.length > 0 ? 'divide-y divide-line rounded-xl border border-line dark:divide-ink-muted dark:border-ink-muted' : undefined}>
           {owed.map((task) => (
-            <li key={task.id}>
+            <li key={task.id} className="px-3 py-2 [overflow-wrap:anywhere]">
               {task.title} — {task.ownerName}
               {task.followUpDate && <span className="text-ink-muted"> · follow up {task.followUpDate}</span>}
             </li>

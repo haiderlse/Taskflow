@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ScreenShell } from '../components/ScreenShell';
 import { LoadError } from '../components/LoadError';
+import { Loading } from '../components/Loading';
 import { MustShipPicker } from '../components/mustShip/MustShipPicker';
 import { PlanTime } from '../components/plan/PlanTime';
 import { CarryOver } from '../components/plan/CarryOver';
@@ -65,11 +66,11 @@ export default function Plan() {
     chosenStep === 'done' ? 'done' : chosenStep === 'time' || slotted.length === 3 ? 'time' : chosenStep === 'choose' ? 'choose' : natural;
 
   return (
-    <ScreenShell title="Plan the week">
+    <ScreenShell title="Plan the week" back={{ to: '/', label: 'Today' }}>
       <p className="text-ink-muted">Week {weekNumber(startDate)} · {weekRangeLabel(startDate)}</p>
       {schedule.isError && <LoadError what="the schedule" error={schedule.error} onRetry={() => void schedule.refetch()} />}
       {lookup.isError && <LoadError what="the week" error={lookup.error} onRetry={() => void lookup.refetch()} />}
-      {!lookup.isSuccess && !lookup.isError && !schedule.isError && <p className="text-ink-muted">Loading the week…</p>}
+      {!lookup.isSuccess && !lookup.isError && !schedule.isError && <Loading what="the week" lines={4} />}
       {lookup.isSuccess && step === 'carry' && previous && (
         <CarryOver
           outcomes={carryable}

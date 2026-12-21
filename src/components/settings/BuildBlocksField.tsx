@@ -1,6 +1,6 @@
 import type { Settings } from '../../shared/exec/schemas';
 import { WEEKDAY_NAMES } from '../../lib/labels';
-import { SECONDARY, SMALL_FIELD } from '../ui';
+import { QUIET, SECONDARY, SECTION_TITLE, SMALL_FIELD } from '../ui';
 
 type Block = Settings['buildBlocks'][number];
 type Props = { value: Block[]; onChange: (blocks: Block[]) => void };
@@ -12,7 +12,9 @@ export function BuildBlocksField({ value, onChange }: Props) {
   const set = (index: number, patch: Partial<Block>) => onChange(value.map((block, at) => (at === index ? { ...block, ...patch } : block)));
   return (
     <fieldset className="space-y-2">
-      <legend className="text-sm">Build blocks</legend>
+      <legend className="sr-only">Build blocks</legend>
+      <p aria-hidden="true" className={SECTION_TITLE}>Build blocks</p>
+      <p className="text-sm text-ink-muted">A weekday, a start time and a length in minutes.</p>
       {value.length === 0 && <p className="text-sm text-ink-muted">No build blocks.</p>}
       {value.map((block, index) => (
         <div key={index} className="flex flex-wrap items-center gap-2">
@@ -21,7 +23,7 @@ export function BuildBlocksField({ value, onChange }: Props) {
           </select>
           <input type="time" aria-label={`Build block ${index + 1} start`} value={block.start} onChange={(e) => set(index, { start: e.target.value })} className={FIELD} />
           <input type="number" min={15} max={600} aria-label={`Build block ${index + 1} minutes`} value={block.minutes} onChange={(e) => set(index, { minutes: Number(e.target.value) })} className={`${FIELD} w-24`} />
-          <button type="button" aria-label={`Remove build block ${index + 1}`} onClick={() => onChange(value.filter((_, at) => at !== index))} className="text-sm text-ink-muted">Remove</button>
+          <button type="button" aria-label={`Remove build block ${index + 1}`} onClick={() => onChange(value.filter((_, at) => at !== index))} className={QUIET}>Remove</button>
         </div>
       ))}
       <button type="button" onClick={() => onChange([...value, { weekday: 6, start: '09:00', minutes: 120 }])} className={SECONDARY}>

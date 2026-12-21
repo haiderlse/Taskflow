@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ScreenShell } from '../components/ScreenShell';
 import { LoadError } from '../components/LoadError';
+import { Loading } from '../components/Loading';
 import { GradeToday } from '../components/shutdown/GradeToday';
 import { OpenItems } from '../components/shutdown/OpenItems';
 import { TomorrowMustShip, TomorrowSecondaries } from '../components/shutdown/TomorrowSteps';
@@ -66,12 +67,12 @@ export default function Shutdown() {
   const toGrade = todays?.status === 'planned' ? todays : null;
   const close = () => shutdown.mutate(today, { onError: report('close the day') });
   return (
-    <ScreenShell title="Shutdown">
+    <ScreenShell title="Shutdown" back={{ to: '/', label: 'Today' }}>
       {ready && <p className={WAIT}>{dayLabel(today)}</p>}
       {schedule.isError && <LoadError what="the schedule" error={schedule.error} onRetry={() => void schedule.refetch()} />}
       {day.isError && <LoadError what="today" error={day.error} onRetry={() => void day.refetch()} />}
       {tomorrow.isError && <LoadError what="tomorrow" error={tomorrow.error} onRetry={() => void tomorrow.refetch()} />}
-      {!loaded && !schedule.isError && !day.isError && !tomorrow.isError && <p className={WAIT}>Loading…</p>}
+      {!loaded && !schedule.isError && !day.isError && !tomorrow.isError && <Loading what="the day" lines={4} />}
       {loaded && loaded.today.day?.shutdownAt && <Ready tomorrow={loaded.tomorrow} />}
       {loaded && !loaded.today.day?.shutdownAt && toGrade && <GradeToday next={next} mustShip={toGrade} tomorrowMustShip={loaded.tomorrow.mustShip} />}
       {loaded && !loaded.today.day?.shutdownAt && !toGrade && (

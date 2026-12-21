@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { ScreenShell } from '../components/ScreenShell';
 import { LoadError } from '../components/LoadError';
+import { Loading } from '../components/Loading';
 import { BuildBlocksField } from '../components/settings/BuildBlocksField';
 import { ApiKeys } from '../components/settings/ApiKeys';
 import { useToast } from '../components/Toast';
@@ -9,7 +10,7 @@ import { useReportError } from '../api/errors';
 import { WEEKDAY_NAMES } from '../lib/labels';
 import type { Settings } from '../shared/exec/schemas';
 import type { SettingsUpdate } from '../shared/exec/todaySchemas';
-import { PRIMARY, SMALL_FIELD } from '../components/ui';
+import { CARD, ERROR_TEXT, HINT, PRIMARY, SECTION_TITLE, SMALL_FIELD, chip } from '../components/ui';
 
 const FIELD = SMALL_FIELD;
 
@@ -25,8 +26,8 @@ const scheduleOf = (settings: Settings): SettingsUpdate => ({
 
 function TimeField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return (
-    <label className="flex items-center justify-between gap-3 text-sm">
-      <span>{label}</span>
+    <label className="flex items-center justify-between gap-3 py-2.5 text-sm">
+      <span className="font-medium">{label}</span>
       <input type="time" value={value} onChange={(e) => onChange(e.target.value)} className={FIELD} />
     </label>
   );
@@ -44,30 +45,43 @@ function ScheduleForm({ initial, pending, onSave }: { initial: SettingsUpdate; p
   };
   return (
     <form aria-label="Schedule" onSubmit={submit} className="space-y-5">
-      <fieldset className="space-y-1">
-        <legend className="text-sm">Work days</legend>
-        <div className="flex flex-wrap gap-3">
+      <fieldset className={`${CARD} space-y-3`}>
+        <legend className="sr-only">Work days</legend>
+        <p aria-hidden="true" className={SECTION_TITLE}>Work days</p>
+        <p className={HINT}>The days a Must Ship and deep work are expected.</p>
+        <div className="flex flex-wrap gap-2">
           {WEEKDAY_NAMES.map((name, day) => (
-            <label key={name} className="flex items-center gap-1 text-sm">
-              <input type="checkbox" checked={schedule.workDays.includes(day)} onChange={(e) => toggleDay(day, e.target.checked)} />
+            <label key={name} className={`${chip(schedule.workDays.includes(day))} cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand`}>
+              <input type="checkbox" checked={schedule.workDays.includes(day)} onChange={(e) => toggleDay(day, e.target.checked)} className="sr-only" />
               {name}
             </label>
           ))}
         </div>
       </fieldset>
+      <div className={CARD}>
+        <p className={SECTION_TITLE}>Hours</p>
+        <p className={`${HINT} mb-1`}>Today uses these to decide what to show at each moment of the day.</p>
+        <div className="divide-y divide-line dark:divide-ink-muted">
       <TimeField label="Deep work starts" value={schedule.deepWorkStart} onChange={(deepWorkStart) => set({ deepWorkStart })} />
-      <label className="flex items-center justify-between gap-3 text-sm">
-        <span>Deep work minutes</span>
+      <label className="flex items-center justify-between gap-3 py-2.5 text-sm">
+        <span className="font-medium">Deep work minutes</span>
         <input type="number" min={15} max={240} value={schedule.deepWorkMinutes} onChange={(e) => set({ deepWorkMinutes: Number(e.target.value) })} className={`${FIELD} w-24`} />
       </label>
       <TimeField label="Shutdown" value={schedule.shutdownTime} onChange={(shutdownTime) => set({ shutdownTime })} />
       <TimeField label="Office opens" value={schedule.officeStart} onChange={(officeStart) => set({ officeStart })} />
       <TimeField label="Office closes" value={schedule.officeEnd} onChange={(officeEnd) => set({ officeEnd })} />
-      {reversed && <p className="text-sm">Office hours must start before they end.</p>}
-      <BuildBlocksField value={schedule.buildBlocks} onChange={(buildBlocks) => set({ buildBlocks })} />
-      <button type="submit" disabled={reversed || pending} className={PRIMARY}>
-        Save settings
-      </button>
+        </div>
+        {reversed && <p role="alert" className={`${ERROR_TEXT} pt-2`}>Office hours must start before they end.</p>}
+      </div>
+      <div className={CARD}>
+        <BuildBlocksField value={schedule.buildBlocks} onChange={(buildBlocks) => set({ buildBlocks })} />
+      </div>
+      <div className="flex items-center gap-3">
+        <button type="submit" disabled={reversed || pending} className={PRIMARY}>
+          {pending ? 'Saving…' : 'Save settings'}
+        </button>
+        <span className={HINT}>Nothing above changes until you save.</span>
+      </div>
     </form>
   );
 }
@@ -80,6 +94,7 @@ export default function SettingsScreen() {
   const toast = useToast();
   return (
     <ScreenShell title="Settings">
+      {!settings.data && !settings.isError && <Loading what="the settings" lines={5} />}
       {settings.isError && <LoadError what="the schedule" error={settings.error} onRetry={() => void settings.refetch()} />}
       {settings.data && (
         <ScheduleForm

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { ScreenShell } from '../components/ScreenShell';
 import { LoadError } from '../components/LoadError';
+import { Loading } from '../components/Loading';
+import { EmptyState } from '../components/EmptyState';
 import { TaskFilters, type Facet } from '../components/tasks/TaskFilters';
 import { TaskGroupSection } from '../components/tasks/TaskGroupSection';
 import { QUIET, TASK_COLUMNS, plural } from '../components/ui';
@@ -94,12 +96,12 @@ export default function AllTasks() {
     <ScreenShell title="All tasks" wide>
       {tasks.isError && <LoadError what="the tasks" error={tasks.error} onRetry={() => void tasks.refetch()} />}
       {projects.isError && <LoadError what="the projects" error={projects.error} onRetry={() => void projects.refetch()} />}
-      {!tasks.data && !tasks.isError && <p className="text-ink-muted">Loading the tasks…</p>}
+      {!tasks.data && !tasks.isError && <Loading what="the tasks" lines={6} />}
       {tasks.data && (
         <>
           <p className="text-ink-muted">{[plural(counts.all, 'open task'), `${counts.overdue} overdue`, `${counts.today} due today`].join(' · ')}</p>
           <TaskFilters filter={filter} counts={counts} query={draft} facets={facets} onFilter={(next) => view({ filter: next })} onQuery={(q) => { setDraft(q); view({ q }); }} />
-          {all.length === 0 && <p className="text-ink-muted">Nothing is open.</p>}
+          {all.length === 0 && <EmptyState title="Nothing is open.">Add task, at the top of every screen, starts the list.</EmptyState>}
           {all.length > 0 && groups.length === 0 && (
             <p className="text-ink-muted">
               No open task matches.{' '}

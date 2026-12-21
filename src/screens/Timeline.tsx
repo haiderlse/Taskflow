@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { ScreenShell } from '../components/ScreenShell';
 import { LoadError } from '../components/LoadError';
+import { Loading } from '../components/Loading';
 import { TimelineChart } from '../components/timeline/TimelineChart';
 import { ZoomPicker } from '../components/timeline/ZoomPicker';
-import { SECONDARY, LINK } from '../components/ui';
+import { SECONDARY } from '../components/ui';
 import { useTimeline } from '../api/record';
 import { useToday } from '../lib/useToday';
 import { formatDay } from '../shared/exec/dates';
@@ -24,8 +24,7 @@ export default function Timeline() {
     setPage(0);
   };
   return (
-    <ScreenShell title="Timeline" wide>
-      <Link to="/projects" className={`${LINK} text-sm`}>All projects</Link>
+    <ScreenShell title="Timeline" wide back={{ to: '/projects', label: 'All projects' }}>
       <div className="flex flex-wrap items-center gap-3">
         <ZoomPicker zoom={zoom} onZoom={changeZoom} />
         <div className="flex gap-1">
@@ -36,7 +35,7 @@ export default function Timeline() {
         <p aria-live="polite" className="text-sm text-ink-muted">{formatDay(from, today)} to {formatDay(to, today)}</p>
       </div>
       {query.isError && <LoadError what="the timeline" error={query.error} onRetry={() => void query.refetch()} />}
-      {!timeline && !query.isError && <p className="text-ink-muted">Loading…</p>}
+      {!timeline && !query.isError && <Loading what="the timeline" lines={5} />}
       {timeline && timeline.rows.length === 0 && <p className="text-ink-muted">No projects yet.</p>}
       {timeline && timeline.rows.length > 0 && (
         <>

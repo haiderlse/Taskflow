@@ -35,7 +35,7 @@ function FindTask() {
     setWords('');
   };
   return (
-    <form role="search" onSubmit={submit} className="relative hidden w-full max-w-xl md:block">
+    <form role="search" onSubmit={submit} className="relative w-full max-w-xl">
       <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
       <input
         type="search"
@@ -101,15 +101,15 @@ export function Shell() {
         ))}
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-4 px-4 pt-[calc(0.625rem+env(safe-area-inset-top))] pb-2.5 md:px-6">
+        <header className="flex items-center gap-2 px-4 md:gap-4 pt-[calc(0.625rem+env(safe-area-inset-top))] pb-2.5 md:px-6">
           <div className="flex flex-1 justify-center">
             <FindTask />
           </div>
           <AddTask />
           <ProposalBadge />
-          <Link to="/settings" className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-ink-muted hover:bg-line/60 hover:text-ink dark:hover:text-paper">
-            <Icon name="settings" className="h-4 w-4" />
-            Settings
+          <Link to="/settings" className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-ink-muted hover:bg-line/60 hover:text-ink max-md:min-h-10 dark:hover:text-paper">
+            <Icon name="settings" className="h-4 w-4 max-md:h-5 max-md:w-5" />
+            <span className="max-md:sr-only">Settings</span>
           </Link>
         </header>
         <main className="min-w-0 flex-1 space-y-4 bg-paper-raised px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-5 md:rounded-tl-2xl md:border-l md:border-t md:border-line md:px-8 md:pb-10 md:pt-6 dark:border-ink-muted dark:bg-ink">

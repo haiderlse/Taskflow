@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { ScreenShell } from '../components/ScreenShell';
 import { LoadError } from '../components/LoadError';
+import { Loading } from '../components/Loading';
+import { EmptyState } from '../components/EmptyState';
 import { useToast } from '../components/Toast';
-import { CARD, PRIMARY, QUIET, SECONDARY, SMALL_FIELD, SECTION_TITLE } from '../components/ui';
+import { CARD, LABEL, PRIMARY, QUIET, SECONDARY, SMALL_FIELD, SECTION_TITLE } from '../components/ui';
 import { useApproveProposal, useProposals, useRejectProposal } from '../api/access';
 import { useSettings } from '../api/settings';
 import { useReportError } from '../api/errors';
@@ -66,16 +68,16 @@ function PendingRow({ proposal, timeZone }: { proposal: ProposalView; timeZone: 
     <li>
       <article aria-label={proposal.summary} className={`${CARD} space-y-3`}>
         <div>
-          <h3 className="font-medium">{proposal.summary}</h3>
+          <h3 className="font-medium [overflow-wrap:anywhere]">{proposal.summary}</h3>
           <p className="text-sm text-ink-muted">{proposal.actor} · {formatStamp(proposal.createdAt, timeZone)}</p>
         </div>
         {proposal.reason && <p className="whitespace-pre-wrap text-sm"><span className="text-ink-muted">Why: </span>{proposal.reason}</p>}
         <Changes proposal={proposal} />
         {rejecting ? (
           <form aria-label={`Reject: ${proposal.summary}`} onSubmit={onReject} className="space-y-2">
-            <label className="block text-sm">
-              <span className="block text-ink-muted">Why not (optional)</span>
-              <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={2000} className={`${SMALL_FIELD} w-full`} />
+            <label className="block space-y-1 text-sm">
+              <span className={LABEL}>Why not (optional)</span>
+              <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} maxLength={2000} className={`${SMALL_FIELD} w-full`} />
             </label>
             <div className="flex gap-2">
               <button type="submit" disabled={busy} className={SECONDARY}>Confirm reject</button>
@@ -83,7 +85,7 @@ function PendingRow({ proposal, timeZone }: { proposal: ProposalView; timeZone: 
             </div>
           </form>
         ) : (
-          <div className="flex gap-2">
+          <div className="flex gap-2 border-t border-line pt-3 dark:border-ink-muted">
             <button type="button" aria-label={`Approve: ${proposal.summary}`} disabled={busy} onClick={onApprove} className={PRIMARY}>Approve</button>
             <button type="button" aria-label={`Reject: ${proposal.summary}`} disabled={busy} onClick={() => setRejecting(true)} className={SECONDARY}>Reject</button>
           </div>
@@ -119,14 +121,15 @@ export default function Proposals() {
   // What was decided reads newest first, as the API lists it.
   const decided = (recent.data ?? []).filter((proposal) => proposal.status !== 'pending').slice(0, DECIDED_SHOWN);
   return (
-    <ScreenShell title="Proposals">
+    <ScreenShell title="Proposals" subtitle="Changes other apps asked for. Each one waits for your yes or no, one at a time.">
       {proposals.isError && <LoadError what="the proposals" error={proposals.error} onRetry={() => void proposals.refetch()} />}
+      {!proposals.isSuccess && !proposals.isError && <Loading what="the proposals" lines={4} />}
       {proposals.isSuccess && (
         <>
           <section aria-label="Waiting" className="space-y-3">
-            <h2 className={SECTION_TITLE}>Waiting</h2>
+            <h2 className={SECTION_TITLE}>Waiting{pending.length > 0 && <span className="ml-2 font-normal text-ink-muted">{pending.length}</span>}</h2>
             {pending.length === 0 ? (
-              <p className="text-ink-muted">Nothing is waiting for you.</p>
+              <EmptyState title="Nothing is waiting for you.">When an app proposes closing a task, moving a date or another decision, it shows up here.</EmptyState>
             ) : (
               <ul className="space-y-3">{pending.map((proposal) => <PendingRow key={proposal.id} proposal={proposal} timeZone={timeZone} />)}</ul>
             )}

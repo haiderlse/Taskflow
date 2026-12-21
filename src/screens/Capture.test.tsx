@@ -14,11 +14,11 @@ describe('/capture', () => {
     expect(await screen.findByText('6 in inbox')).toBeInTheDocument();
     const recent = screen.getByRole('list', { name: 'Recent captures' });
     expect(within(recent).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'Item 6work',
-      'Item 5work',
-      'Item 4work',
-      'Item 3work',
-      'Item 2work',
+      'Item 6Work',
+      'Item 5Work',
+      'Item 4Work',
+      'Item 3Work',
+      'Item 2Work',
     ]);
     expect(screen.getByRole('textbox', { name: 'Capture' })).toHaveFocus();
     expect(screen.queryByRole('navigation', { name: 'Primary' })).toBeNull();

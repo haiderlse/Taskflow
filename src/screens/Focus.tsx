@@ -31,7 +31,7 @@ export default function Focus() {
       {state.kind === 'starting' && <p className={WAIT}>Starting your session…</p>}
       {state.kind === 'error' && state.what !== null && <LoadError what={state.what} error={state.error} onRetry={state.retry} />}
       {state.kind === 'error' && state.what === null && (
-        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-line p-4 dark:border-ink-muted">
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-100">
           <p className="flex-1">Could not start the session: {errorMessage(state.error)}</p>
           <button type="button" onClick={state.retry} className={SECONDARY}>Try again</button>
         </div>

@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ScreenShell } from '../components/ScreenShell';
 import { LoadError } from '../components/LoadError';
+import { Loading } from '../components/Loading';
+import { EmptyState } from '../components/EmptyState';
 import { AreaFilter } from '../components/portfolio/AreaFilter';
 import { NewProjectForm } from '../components/portfolio/NewProjectForm';
 import { ProjectCard } from '../components/portfolio/ProjectCard';
@@ -22,8 +24,8 @@ export default function Portfolio() {
     <ScreenShell title="Portfolio" wide>
       <NewProjectForm />
       {query.isError && <LoadError what="the portfolio" error={query.error} onRetry={() => void query.refetch()} />}
-      {!query.data && !query.isError && <p className="text-ink-muted">Loading…</p>}
-      {query.data && areas.length === 0 && <p className="text-ink-muted">No projects yet. Name one above to start.</p>}
+      {!query.data && !query.isError && <Loading what="the portfolio" lines={5} />}
+      {query.data && areas.length === 0 && <EmptyState title="No projects yet. Name one above to start." />}
       {query.data && areas.length > 0 && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">

@@ -28,7 +28,7 @@ export function Waiting({ today, workDays, waiting }: Props) {
             <ul className="space-y-2">
               {waiting.map((task) => (
                 <li key={task.id} className="flex flex-wrap items-center gap-2">
-                  <span className="flex-1">{task.title} — {task.ownerName}</span>
+                  <span className="min-w-[11rem] flex-1 [overflow-wrap:anywhere]">{task.title} — {task.ownerName}</span>
                   <button type="button" aria-label={`Followed up on "${task.title}"`} onClick={() => act(task, { followUpDate: nextWorkDay(today, workDays) }, 'record the follow-up')} className={SMALL}>Followed up</button>
                   <button type="button" aria-label={`Received "${task.title}"`} onClick={() => act(task, { status: 'done' }, 'mark it received')} className={SMALL}>Received</button>
                 </li>

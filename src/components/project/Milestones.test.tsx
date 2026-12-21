@@ -137,6 +137,20 @@ describe('Milestones', () => {
     await waitFor(() => expect(writes(calls)).toEqual([{ url: `/api/exec/tasks/${colours.id}`, method: 'PATCH', body: { status: 'done' } }]));
   });
 
+  it('offers Undo after a tick, and takes the task back through its history', async () => {
+    const { brief, colours } = plan();
+    const calls = stubFetch((url, init) => {
+      if (url.endsWith(`/tasks/${colours.id}/events`)) return json([{ id: 'event-done', kind: 'status_changed', after: { status: 'done' } }]);
+      return json(init?.method === 'POST' ? { task: colours } : {});
+    });
+    renderWithProviders(<Milestones brief={brief} />);
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Done: Brand colours' }));
+    expect(await screen.findByText('Done: "Brand colours"')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(calls.some((call) => call.method === 'POST' && call.url === '/api/exec/events/event-done/undo')).toBe(true));
+    expect(await screen.findByText('Back on the list: "Brand colours"')).toBeInTheDocument();
+  });
+
   it('takes the tick off again and says why when closing fails', async () => {
     const { brief } = plan();
     stubFetch(() => failure(400, 'VALIDATION', 'ownerName is required when a task is delegated or waiting'));

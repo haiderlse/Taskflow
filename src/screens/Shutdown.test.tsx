@@ -170,6 +170,6 @@ describe('/shutdown', () => {
     stubFetch((url) => (url.endsWith('/settings') ? failure(500, 'INTERNAL', 'internal server error') : json([])));
     renderRoute('/shutdown');
     expect(await screen.findByText('Could not load the schedule: internal server error')).toBeInTheDocument();
-    expect(screen.queryByText('Loading…')).toBeNull();
+    expect(screen.queryByText('Loading the day…')).toBeNull();
   });
 });

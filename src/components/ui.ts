@@ -3,7 +3,7 @@ export const FIELD = 'rounded-lg border border-line bg-paper-raised px-3 py-2 ou
 export const SMALL_FIELD = 'rounded-lg border border-line bg-paper-raised px-2 py-1 text-sm outline-none focus:border-brand dark:border-ink-muted dark:bg-ink';
 export const PRIMARY = 'inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-strong active:bg-brand-strong active:brightness-95 disabled:opacity-40';
 export const SECONDARY = 'inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-paper-raised px-3 py-1.5 text-sm transition-colors hover:bg-paper active:bg-line/60 disabled:opacity-40 dark:border-ink-muted dark:bg-ink dark:hover:bg-ink-muted/25';
-export const QUIET = 'rounded px-2 py-1 text-sm text-ink-muted underline-offset-2 hover:text-ink hover:underline disabled:opacity-40 dark:hover:text-paper';
+export const QUIET = 'inline-flex items-center rounded px-2 py-1 text-sm max-md:min-h-10 text-ink-muted underline-offset-2 hover:text-ink hover:underline disabled:opacity-40 dark:hover:text-paper';
 /** For the one action on a view that cannot be taken back. */
 export const DANGER = 'inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-paper-raised px-3 py-1.5 text-sm text-red-700 transition-colors hover:bg-red-50 disabled:opacity-40 dark:border-red-900 dark:bg-ink dark:text-red-300 dark:hover:bg-red-950';
 /** A small button beside a row: an action that is there when wanted and quiet until then. */

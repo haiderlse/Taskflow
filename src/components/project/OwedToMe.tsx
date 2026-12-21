@@ -29,7 +29,7 @@ export function OwedToMe({ tasks, today }: { tasks: Task[]; today: string }) {
           const late = task.followUpDate !== null && task.followUpDate <= today;
           return (
             <li key={task.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2">
-              <p className="min-w-0 flex-1">
+              <p className="min-w-[11rem] flex-1 [overflow-wrap:anywhere]">
                 <span className="font-medium">{task.ownerName}</span>: {task.title}
                 {when(task, today) && <span className="text-sm text-ink-muted"> · {when(task, today)}</span>}
                 {late && <span className="text-sm font-medium text-red-700 dark:text-red-400"> · chase now</span>}

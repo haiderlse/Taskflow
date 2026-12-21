@@ -126,17 +126,17 @@ export function ApiKeys({ timeZone }: { timeZone: string }) {
     );
   };
   return (
-    <section aria-label="API keys" className="space-y-4">
+    <section aria-label="API keys" className="space-y-4 border-t border-line pt-6 dark:border-ink-muted">
       <h2 className={SECTION_TITLE}>API keys</h2>
       <p className="text-sm text-ink-muted">A key lets another app (Hermes, Clarus, the phone) read and change this record under its own name.</p>
       <form aria-label="New API key" onSubmit={submit} className="space-y-2">
         <div className="flex flex-wrap items-end gap-2">
-          <label className="text-sm">
-            <span className="block">App name</span>
+          <label className="space-y-1 text-sm">
+            <span className="block font-medium">App name</span>
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="hermes" maxLength={40} autoCapitalize="none" className={SMALL_FIELD} />
           </label>
-          <label className="text-sm">
-            <span className="block">Scope</span>
+          <label className="space-y-1 text-sm">
+            <span className="block font-medium">Scope</span>
             <select value={scope} onChange={(e) => setScope(e.target.value as Scope)} className={SMALL_FIELD}>
               {SCOPES.map((option) => <option key={option} value={option}>{option}</option>)}
             </select>

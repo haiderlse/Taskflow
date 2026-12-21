@@ -11,7 +11,7 @@ export function ProposalBadge() {
     <Link
       to="/proposals"
       aria-label={`${text} waiting`}
-      className="whitespace-nowrap rounded-full bg-amber-100 px-2.5 py-1 text-sm font-medium text-amber-900 dark:bg-amber-900 dark:text-amber-100"
+      className="inline-flex items-center whitespace-nowrap rounded-full bg-amber-100 px-2.5 py-1 max-md:min-h-10 max-md:px-3.5 text-sm font-medium text-amber-900 dark:bg-amber-900 dark:text-amber-100"
     >
       {text}
     </Link>

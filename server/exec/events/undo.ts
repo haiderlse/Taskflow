@@ -10,13 +10,15 @@ import { restoreBlockers } from '../tasks/dependencies';
 import { takeBackNext } from '../tasks/repeat';
 import { takenBy } from '../people/store';
 import { restoreNoteLinks } from '../notes/store';
+import { restoreGoalProjects } from '../goals/store';
+import { periodInOrder } from '../../../src/shared/exec/goalSchemas';
 import type { EntityType, Event } from '../../../src/shared/exec/eventSchemas';
 import { OPEN_STATUSES, startsByDue, type Task, type TaskStatus } from '../../../src/shared/exec/schemas';
 
 type Fields = Record<string, unknown>;
 
 /** A literal map, so a table name never comes from a request or a stored event. */
-const TABLES: Record<EntityType, ExecTable> = { project: 'projects', milestone: 'milestones', task: 'tasks', update: 'updates', person: 'people', note: 'notes' };
+const TABLES: Record<EntityType, ExecTable> = { project: 'projects', milestone: 'milestones', task: 'tasks', update: 'updates', person: 'people', note: 'notes', goal: 'goals' };
 
 const conflict = (message: string, details?: unknown) => new ApiError(409, 'CONFLICT', message, details);
 
@@ -85,6 +87,9 @@ function assertRestorable(db: Database.Database, event: Event, result: Fields): 
     const other = takenBy(db, { name: String(result.name), aliases: Array.isArray(result.aliases) ? (result.aliases as string[]) : [] }, event.entityId);
     if (other) throw conflict(`${other.name} goes by that name or alias now, so it cannot be given back`, { personId: other.id });
   }
+  if (event.entityType === 'goal' && !periodInOrder(result as { periodStart?: string | null; periodEnd?: string | null })) {
+    throw conflict('undoing this would end the goal’s period before it starts; change the other date first');
+  }
   if (event.entityType === 'milestone' && !exists(db, 'projects', result.projectId)) {
     throw conflict('the project of this milestone no longer exists');
   }
@@ -147,6 +152,13 @@ export function undoEvent(db: Database.Database, eventId: string, stamp: Stamp):
         if (!rowOf(db, 'notes', event.entityId)) throw conflict('the note no longer exists, so this change cannot be undone');
         restoreNoteLinks(db, event.entityId, before.links, ctx.now);
         return recordEvent(db, { entityType: 'note', entityId: event.entityId, projectId: null, kind: 'undone', before: event.after, after: before, undoes: event.id }, ctx);
+      }
+
+      // So do the projects a goal is linked to.
+      if (event.entityType === 'goal' && 'projects' in before) {
+        if (!rowOf(db, 'goals', event.entityId)) throw conflict('the goal no longer exists, so this change cannot be undone');
+        restoreGoalProjects(db, event.entityId, before.projects, ctx.now);
+        return recordEvent(db, { entityType: 'goal', entityId: event.entityId, projectId: null, kind: 'undone', before: event.after, after: before, undoes: event.id }, ctx);
       }
 
       const table = TABLES[event.entityType];

@@ -13,6 +13,7 @@ import type { Milestone } from '../../../src/shared/exec/projectSchemas';
 import type { Brief, Gantt, GanttLink, GanttTask, History, Portfolio, Timeline } from '../../../src/shared/exec/recordViews';
 import { listEvents } from '../events/store';
 import { listNoteRefs } from '../notes/store';
+import { goalRefsByProject, listGoalRefs } from '../goals/store';
 
 /** Today's calendar date in the settings time zone: where "overdue" and "days since" are counted from. */
 export function todayOf(db: Database.Database, now: string): string {
@@ -43,7 +44,7 @@ export function loadPortfolio(db: Database.Database, today: string): Portfolio {
   const timeZone = getSettings(db).timezone;
   const latest = db.prepare('SELECT project_id AS id, MAX(occurred_at) AS at FROM updates GROUP BY project_id').all() as { id: string; at: string }[];
   const lastUpdateDate = Object.fromEntries(latest.map(({ id, at }) => [id, localClock(new Date(at), timeZone).date]));
-  return buildPortfolio({ projects, ...loadWork(db, projects), lastUpdateDate }, today);
+  return buildPortfolio({ projects, ...loadWork(db, projects), lastUpdateDate, goals: goalRefsByProject(db) }, today);
 }
 
 /** Null when the project does not exist. */
@@ -59,6 +60,7 @@ export function loadBrief(db: Database.Database, projectId: string, today: strin
       updates: listUpdates(db, projectId, BRIEF_UPDATES),
       timeZone: getSettings(db).timezone,
       notes: listNoteRefs(db, 'project', projectId),
+      goals: listGoalRefs(db, projectId),
     },
     today
   );

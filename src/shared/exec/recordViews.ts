@@ -3,6 +3,7 @@ import { areaSchema, calendarDateSchema, projectSchema, ragSchema, taskSchema, t
 import { milestoneSchema, milestoneStatusSchema, updateSchema } from './projectSchemas';
 import { entityTypeSchema, eventSchema } from './eventSchemas';
 import { noteRefSchema } from './noteSchemas';
+import { goalRefSchema } from './goalSchemas';
 
 /** What the read routes answer: the portfolio, a project's brief, the timeline and search. */
 
@@ -29,6 +30,8 @@ export const portfolioCardSchema = z.object({
   daysSinceUpdate: count.nullable(),
   /** No update for more than 14 days, or never. */
   stale: z.boolean(),
+  /** The goals the project supports, soonest end of period first. */
+  goals: z.array(goalRefSchema),
 });
 export type PortfolioCard = z.infer<typeof portfolioCardSchema>;
 
@@ -54,6 +57,8 @@ export const briefSchema = z.object({
   context: z.string(),
   /** The standalone notes tied to this project, newest first. */
   linkedNotes: z.array(noteRefSchema),
+  /** The goals the project supports, soonest end of period first. */
+  goals: z.array(goalRefSchema),
 });
 export type Brief = z.infer<typeof briefSchema>;
 

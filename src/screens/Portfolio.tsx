@@ -26,6 +26,7 @@ export default function Portfolio() {
       <p className="flex gap-4 text-sm">
         <Link to="/people" className="underline">People</Link>
         <Link to="/notes" className="underline">Notes</Link>
+        <Link to="/goals" className="underline">Goals</Link>
         <Link to="/dashboard" className="underline">Dashboard</Link>
       </p>
       {query.isError && <LoadError what="the portfolio" error={query.error} onRetry={() => void query.refetch()} />}

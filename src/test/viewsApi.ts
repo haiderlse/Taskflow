@@ -26,7 +26,7 @@ export const TIMELINE: Timeline = {
   from: '2026-11-29',
   to: '2027-01-02',
   today: '2026-12-18',
-  rows: [{ projectId: supply.id, name: 'Supply Chain', area: 'job', rag: 'none', bars: [milestone('60000000-0000-4000-8000-00000000aaaa', 'Pilot live', '2026-12-21')], dots: [] }],
+  rows: [{ projectId: supply.id, name: 'Supply Chain', area: 'job', rag: 'none', bars: [milestone('60000000-0000-4000-8000-00000000aaaa', 'Pilot live', '2026-12-21')], taskBars: [], dots: [] }],
 };
 
 /** Friday 18 December 2026, 10:00 in Karachi: the instant the tests freeze the clock at. */

@@ -16,6 +16,7 @@ import Proposals from '../screens/Proposals';
 import People from '../screens/People';
 import PersonDetail from '../screens/PersonDetail';
 import Notes from '../screens/Notes';
+import Goals from '../screens/Goals';
 import Focus from '../screens/Focus';
 import Shutdown from '../screens/Shutdown';
 import Plan from '../screens/Plan';
@@ -42,6 +43,7 @@ export const routes: RouteObject[] = [
       { path: 'people', element: <People /> },
       { path: 'people/:id', element: <PersonDetail /> },
       { path: 'notes', element: <Notes /> },
+      { path: 'goals', element: <Goals /> },
       { path: 'review', element: <Review /> },
       { path: 'dashboard', element: <Dashboard /> },
       { path: 'proposals', element: <Proposals /> },

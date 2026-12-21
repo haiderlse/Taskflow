@@ -12,6 +12,7 @@ import type { Api } from './client';
 import { PROPOSALS, answer, id, linkedNoteLines, pick, query, reason, segment, taskLine, type Tool } from './toolKit';
 import { PEOPLE_TOOLS } from './peopleTools';
 import { NOTE_TOOLS } from './noteTools';
+import { GOAL_TOOLS } from './goalTools';
 
 export { answer, type Tool, type ToolAnswer } from './toolKit';
 
@@ -138,7 +139,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: 'search',
-    description: 'Full-text search over project names, goals and context, milestones, tasks, updates, people and notes. Matches the start of words. Answers up to 50 results with the entity type (project, milestone, task, update, person or note), its id and its project id.',
+    description: 'Full-text search over project names, goals and context, milestones, tasks, updates, people, notes and goals (the objectives above projects). Matches the start of words. Answers up to 50 results with the entity type (project, milestone, task, update, person, note or goal), its id and its project id.',
     input: { query: z.string().min(1).max(200) },
     run: async (args, api) => answer(await api('GET', `/search${query({ q: String(args.query) })}`)),
   },
@@ -400,6 +401,7 @@ export const TOOLS: Tool[] = [
   },
   ...PEOPLE_TOOLS,
   ...NOTE_TOOLS,
+  ...GOAL_TOOLS,
   {
     name: 'update_project',
     description: `Change a project's card: name, area, goal, why, next move, RAG colour, the long notes, or its status (active, done, archived: archiving is how a project is put away; nothing is deleted). Send only the fields that change. ${PROPOSALS}`,

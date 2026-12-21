@@ -171,6 +171,7 @@ belong to one milestone of its own project. The API under `/api/exec`:
 | GET `/projects/:id/history?limit=` | the project's changes, with a title for everything they mention |
 | GET `/timeline?from=&to=&projects=` | milestone bars and due tasks between two dates (at most 800 days) |
 | GET `/search?q=` | full-text search over projects, milestones, tasks and updates (50 results) |
+| POST `/capture/text` `{ text, url?, app? }` or a `text/plain` body (64 KB at most) | file shared text into the inbox: first line is the title, a link in it the source; the same share twice is a duplicate. Answers with `message`, one line to show. For the iPhone share sheet: `docs/iphone-shortcut.md` |
 | GET/POST `/projects/:id/milestones` | list in order, add at the end |
 | PATCH/DELETE `/milestones/:id`, POST `/milestones/:id/reorder` `{ position }` | change, remove (its tasks stay in the project), move |
 | GET/POST `/projects/:id/updates`, PATCH `/updates/:id` | the update log |

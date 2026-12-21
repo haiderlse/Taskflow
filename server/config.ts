@@ -43,6 +43,26 @@ export function isLoopback(host: string): boolean {
   return host === LOOPBACK || host === 'localhost' || host === '::1';
 }
 
+/** `127.0.0.1:4100` → `127.0.0.1`; `[::1]:4100` → `::1`. */
+export function hostName(header: string | undefined): string {
+  const host = (header ?? '').trim().toLowerCase();
+  if (host.startsWith('[')) return host.slice(1, host.indexOf(']'));
+  return host.split(':')[0];
+}
+
+/**
+ * What the web app's proxy sets on every request it passes to the API (null:
+ * removed), so the API does not have to infer where a request came from by the
+ * headers it lacks. `x-forwarded-host` is the address the browser used.
+ * `x-taskflow-public` marks a request that arrived under the public hostname:
+ * the API then wants Cloudflare Access's signed token, whatever else the
+ * request carries. Both replace anything the sender put there.
+ */
+export function proxyHeaders(host: string | undefined, publicHosts: string[] | undefined): Record<'x-forwarded-host' | 'x-taskflow-public', string | null> {
+  const isPublic = host !== undefined && (publicHosts ?? []).some((name) => name.toLowerCase() === hostName(host));
+  return { 'x-forwarded-host': host ?? null, 'x-taskflow-public': isPublic ? '1' : null };
+}
+
 /** Undefined keeps Vite's default Host check, which blocks DNS rebinding. */
 export function allowedHosts(env: Record<string, string | undefined>): string[] | undefined {
   const host = env.TASKFLOW_ALLOWED_HOST;

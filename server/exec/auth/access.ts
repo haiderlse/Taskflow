@@ -1,5 +1,6 @@
 import { createPublicKey, verify as verifySignature, type JsonWebKey, type KeyObject } from 'node:crypto';
 import type { Request, RequestHandler } from 'express';
+import { hostName, isLoopback } from '../../config';
 
 /**
  * Cloudflare Access puts a signed token on every request it lets through
@@ -45,8 +46,8 @@ export function accessConfig(env: Record<string, string | undefined>): AccessCon
 
 const MAX_TOKEN_LENGTH = 8192;
 const REFETCH_AFTER_MS = 60_000;
-const KEYS_LAST_MS = 24 * 3600 * 1000;
-const KEYS_DROPPED_AFTER_MS = 3 * KEYS_LAST_MS;
+const KEYS_LAST_MS = 3600 * 1000;
+const KEYS_DROPPED_AFTER_MS = 24 * KEYS_LAST_MS;
 const CLOCK_SLACK_SECONDS = 60;
 const FETCH_TIMEOUT_MS = 5000;
 
@@ -109,7 +110,7 @@ export function createAccessVerifier(config: AccessConfig, options: AccessVerifi
     return fetching;
   };
 
-  /** Fetches when a token names a key not held, or the keys are a day old; never more than once a minute. */
+  /** Fetches when a token names a key not held, or the keys are an hour old; never more than once a minute. */
   const keyFor = async (kid: string): Promise<KeyObject | undefined> => {
     const sinceTry = triedAt === null ? Infinity : now() - triedAt;
     const stale = keysFrom === null || now() - keysFrom >= KEYS_LAST_MS;
@@ -157,7 +158,9 @@ export const accessEmailOf = (req: Request): string | undefined => verified.get(
 export function verifyAccess(verifier: AccessVerifier | undefined): RequestHandler {
   return (req, _res, next) => {
     const token = req.get('cf-access-jwt-assertion');
-    if (verifier === undefined || token === undefined) return next();
+    // Only the web app's proxy, which addresses this machine itself, brings Access's token. A request under
+    // a public hostname needs a key whatever it carries, so nothing is fetched or checked for it.
+    if (verifier === undefined || token === undefined || !isLoopback(hostName(req.get('host')))) return next();
     verifier(token)
       .then((email) => {
         if (email !== null) verified.set(req, email);

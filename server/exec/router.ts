@@ -1,4 +1,4 @@
-import express, { Router, type RequestHandler } from 'express';
+import express, { Router, type Request, type RequestHandler } from 'express';
 import type Database from 'better-sqlite3';
 import { currentVersion } from './db/migrate';
 import { ok, ApiError, execErrorHandler } from './http';
@@ -27,17 +27,27 @@ import { ROUTES } from './openapi/registry';
 
 export type ExecRouterOptions = AuthOptions & { extend?: (router: Router) => void };
 
+/** Whether a write's `Origin` is the address this app was reached at: the one the web app's proxy passed on, or the request's own. */
+const fromOwnOrigin = (req: Request, origin: string): boolean => {
+  const own = (req.get('x-forwarded-host') ?? req.get('host') ?? '').trim().toLowerCase();
+  return own !== '' && URL.canParse(origin) && new URL(origin).host === own;
+};
+
 /**
  * A browser says where a request came from in Sec-Fetch-Site. A write is taken
  * only from the app's own pages (`same-origin`) or from a client that is not a
  * browser, which sends no such header. Everything else a browser can say is
  * refused before anything reads the body: `cross-site`, and also `same-site`,
  * because a page on a sibling subdomain shares Ali's login cookie and is no
- * more trusted than any other website.
+ * more trusted than any other website. A browser too old to send the header
+ * still names the page in `Origin`, which must then be the app's own address.
  */
 export const refuseCrossSiteWrites: RequestHandler = (req, _res, next) => {
+  if (isRead(req.method)) return next();
   const site = req.get('Sec-Fetch-Site');
-  if (!isRead(req.method) && site !== undefined && site !== 'same-origin') {
+  const origin = req.get('Origin');
+  const refused = site !== undefined ? site !== 'same-origin' : origin !== undefined && !fromOwnOrigin(req, origin);
+  if (refused) {
     next(new ApiError(403, 'FORBIDDEN', 'this request came from another website'));
     return;
   }

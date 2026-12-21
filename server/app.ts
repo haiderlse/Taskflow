@@ -8,9 +8,10 @@ import { tasksRouter } from './routes/tasks';
 import { BadRequestError } from './db/sql';
 import { prepareExecDb } from './exec/db/prepare';
 import { createExecRouter, refuseCrossSiteWrites } from './exec/router';
-import { accessConfig, createAccessVerifier } from './exec/auth/access';
+import { accessConfig, createAccessVerifier, verifyAccess } from './exec/auth/access';
 import { backupDir, backupSameDiskAllowed, execDbPath, isLoopback, ownerEmail } from './config';
-import { hostName } from './exec/auth/caller';
+import { hostName, resolveCaller } from './exec/auth/caller';
+import { nowIso } from './exec/clock';
 import { ApiError } from './exec/http';
 import type { ExecRouterOptions } from './exec/router';
 import { mcpHttpRouter } from './mcp/http';
@@ -107,19 +108,24 @@ export function createApp(injected?: Database.Database, execInjected?: Database.
     app.use('/api/oauth/consent', consentRouter(execDb, oauth, { clock: execOptions?.clock, ownerEmail: owner, access }));
   }
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
-  // The old workspace's routes have no login of their own. They answer only a
-  // request addressed to this machine (the web app's proxy), never one that
-  // arrived under a public hostname.
-  app.use('/api', (req, res, next) => {
-    if (isLoopback(hostName(req.get('host')))) return next();
+  // The old workspace's routes have no login of their own, so they are Ali's
+  // alone by the same rule as the rest: a request addressed to this machine
+  // (the web app's proxy) that either never crossed the tunnel or carries his
+  // signed Access token. Never a key, and never a write a browser sent on
+  // another website's behalf.
+  const legacyClock = execOptions?.clock ?? nowIso;
+  app.use('/api', verifyAccess(access), (req, res, next) => {
+    try {
+      if (isLoopback(hostName(req.get('host'))) && resolveCaller(req, execDb, { ownerEmail: owner, access }, legacyClock()).scope === 'owner') {
+        return refuseCrossSiteWrites(req, res, (refused?: unknown) => {
+          if (refused instanceof ApiError) return void res.status(refused.status).json({ error: refused.message });
+          next(refused);
+        });
+      }
+    } catch {
+      // Not Ali: answered below like any address that does not exist.
+    }
     res.status(404).json({ error: 'not found' });
-  });
-  // Nor do they take a write a browser sent on another website's behalf.
-  app.use('/api', (req, res, next) => {
-    refuseCrossSiteWrites(req, res, (refused?: unknown) => {
-      if (refused instanceof ApiError) return void res.status(refused.status).json({ error: refused.message });
-      next(refused);
-    });
   });
   app.use(express.json({ limit: '5mb' }));
   app.use('/api/users', usersRouter(db));

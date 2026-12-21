@@ -71,6 +71,23 @@ describe('cross-site requests to /api/exec', () => {
     expect(res.status).toBe(201);
   });
 
+  // An old browser sends no Sec-Fetch-Site, but it does say which page a write came from.
+  it('refuses a write whose Origin is another website’s when the browser sends no Sec-Fetch-Site', async () => {
+    const server = app();
+    for (const origin of ['https://evil.example', 'https://other.taskflow.example.org', 'null']) {
+      const res = await request(server).post('/api/exec/projects').set('Host', '127.0.0.1:4100').set('X-Forwarded-Host', 'taskflow.example.org').set('Origin', origin).send({ name: 'Planted', context: 'work' });
+      expect([origin, res.status]).toEqual([origin, 403]);
+    }
+    expect((await request(server).get('/api/exec/projects')).body.data).toEqual([]);
+  });
+
+  it('takes such a write from the app’s own address: the one the proxy passed on, or the one it was sent to', async () => {
+    const viaProxy = await request(app()).post('/api/exec/projects').set('X-Forwarded-Host', 'localhost:3000').set('Origin', 'http://localhost:3000').send({ name: 'Mine', context: 'work' });
+    expect(viaProxy.status).toBe(201);
+    const direct = await request(app()).post('/api/exec/projects').set('Host', '127.0.0.1:4100').set('Origin', 'http://127.0.0.1:4100').send({ name: 'Mine', context: 'work' });
+    expect(direct.status).toBe(201);
+  });
+
   it('still answers a cross-site read', async () => {
     const res = await request(app()).get('/api/exec/health').set('Sec-Fetch-Site', 'cross-site');
     expect(res.status).toBe(200);

@@ -39,6 +39,10 @@ all. The API checks the signed token instead: its signature against the keys
 your Access team publishes, its audience against your Access application, its
 issuer and its expiry. So if the login in front of the web app were ever
 removed or misconfigured, a request naming your address would still be refused.
+The web app's proxy also marks every request that arrived under the public
+hostname (`TASKFLOW_ALLOWED_HOST`), so the API asks for the token on those even
+if Cloudflare's own headers were missing. The old workspace's routes
+(`/api/users`, `/api/projects`, `/api/tasks`) follow the same rule.
 
 A write from a browser is taken only when the browser says it came from the
 app's own pages (`Sec-Fetch-Site: same-origin`). A page on any other site,

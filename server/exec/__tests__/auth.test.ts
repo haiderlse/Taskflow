@@ -87,6 +87,35 @@ describe('who is calling', () => {
     expect(res.status).toBe(401);
   });
 
+  it('holds the old workspace’s routes to the same rule: this machine, or the owner’s signed token', async () => {
+    const tunnel = (path: string) => request(app).get(path).set('Cf-Connecting-Ip', '203.0.113.9');
+    expect((await request(app).get('/api/projects')).status).toBe(200);
+    expect((await tunnel('/api/projects')).status).toBe(404);
+    expect((await tunnel('/api/projects').set('Cf-Access-Authenticated-User-Email', OWNER_EMAIL)).status).toBe(404);
+    expect((await tunnel('/api/users').set(signed('someone@example.com'))).status).toBe(404);
+    expect((await tunnel('/api/tasks').set(signed(OWNER_EMAIL, newSigner('key-1')))).status).toBe(404);
+    expect((await tunnel('/api/projects').set(signed(OWNER_EMAIL))).status).toBe(200);
+    const { key } = await newKey('hermes', ['write']);
+    expect((await request(app).get('/api/projects').set(bearer(key))).status).toBe(404);
+    const planted = await request(app).post('/api/projects').set('Cf-Connecting-Ip', '203.0.113.9').send({ name: 'Planted' });
+    expect(planted.status).toBe(404);
+  });
+
+  it('treats a request the web app’s proxy marked as public as having crossed the tunnel', async () => {
+    expect((await request(app).get(`${API}/portfolio`).set('X-Taskflow-Public', '1')).status).toBe(401);
+    expect((await request(app).get('/api/projects').set('X-Taskflow-Public', '1')).status).toBe(404);
+    expect((await request(app).get(`${API}/portfolio`).set('X-Taskflow-Public', '1').set(signed(OWNER_EMAIL))).status).toBe(200);
+  });
+
+  it('does not check an Access token on a request under a public hostname', async () => {
+    const verifier = vi.fn(access);
+    start({ ownerEmail: OWNER_EMAIL, access: verifier });
+    await request(app).get(`${API}/portfolio`).set('Host', 'api.taskflow.example.org').set(signed(OWNER_EMAIL));
+    expect(verifier).not.toHaveBeenCalled();
+    await throughAccess(signed(OWNER_EMAIL));
+    expect(verifier).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses a request that crossed the tunnel with neither a key nor Access', async () => {
     for (const header of ['Cf-Connecting-Ip', 'X-Forwarded-For', 'Cf-Ray']) {
       const res = await request(app).get(`${API}/portfolio`).set(header, '203.0.113.9');

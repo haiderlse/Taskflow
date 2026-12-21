@@ -2,7 +2,7 @@ import type { Request, RequestHandler } from 'express';
 import type Database from 'better-sqlite3';
 import { ApiError } from '../http';
 import { nowIso } from '../clock';
-import { isLoopback } from '../../config';
+import { hostName, isLoopback } from '../../config';
 import { widestScope, type Scope } from '../../../src/shared/exec/accessSchemas';
 import { findKey } from './keys';
 import { TOKEN_PREFIX, findAccessToken } from '../../oauth/store';
@@ -48,15 +48,14 @@ export const isRead = (method: string): boolean => READ_METHODS.has(method);
 const unauthorized = (message: string) => new ApiError(401, 'UNAUTHORIZED', message);
 const NO_KEY = 'send your API key as "Authorization: Bearer tf_…"';
 
-/** `127.0.0.1:4100` → `127.0.0.1`; `[::1]:4100` → `::1`. */
-export function hostName(header: string | undefined): string {
-  const host = (header ?? '').trim().toLowerCase();
-  if (host.startsWith('[')) return host.slice(1, host.indexOf(']'));
-  return host.split(':')[0];
-}
+export { hostName };
 
-/** Headers only a request that came in through Cloudflare carries. One of them is enough to stop treating it as local. */
-const TUNNEL_HEADERS = ['cf-connecting-ip', 'x-forwarded-for', 'cf-ray', 'cf-access-jwt-assertion', 'cf-access-authenticated-user-email'];
+/**
+ * Headers a request that came in through Cloudflare carries, and the mark the
+ * web app's proxy puts on one that arrived under the public hostname. One of
+ * them is enough to stop treating the request as local.
+ */
+const TUNNEL_HEADERS = ['x-taskflow-public', 'cf-connecting-ip', 'x-forwarded-for', 'cf-ray', 'cf-access-jwt-assertion', 'cf-access-authenticated-user-email'];
 
 const fromLoopback = (address: string | undefined): boolean =>
   address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
@@ -71,8 +70,9 @@ const fromLoopback = (address: string | undefined): boolean =>
  *    proxy sends it. A request that arrived under a public hostname must carry
  *    a key, whatever other headers it has: headers can be forged, the hostname
  *    Cloudflare routed by cannot.
- * 3. With no sign of having crossed the tunnel (`Cf-Connecting-Ip`,
- *    `X-Forwarded-For`, `Cf-Ray`, any Access header), it is Ali at this machine.
+ * 3. With no sign of having crossed the tunnel (the proxy's `X-Taskflow-Public`
+ *    mark, `Cf-Connecting-Ip`, `X-Forwarded-For`, `Cf-Ray`, any Access header),
+ *    it is Ali at this machine.
  * 4. Having crossed the tunnel, it is Ali only when Cloudflare Access signed a
  *    token for it (checked by `verifyAccess`, which must run first) and the
  *    address in that token is the configured owner's. The plain

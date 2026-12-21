@@ -94,18 +94,26 @@ describe('the team’s signing keys', () => {
     expect(await rotating(accessToken(signer, 'owner@example.com'))).toBeNull();
   });
 
-  it('are fetched again after a day, so a withdrawn key stops working', async () => {
-    let published = [signer.jwk];
-    let clock = NOW * 1000;
-    const daily = createAccessVerifier({ teamDomain: TEAM, audience: AUDIENCE }, { fetchKeys: async () => published, now: () => clock });
-    const longLived = accessToken(signer, 'owner@example.com', { exp: NOW + 400_000 });
-    expect(await daily(longLived)).toBe('owner@example.com');
-    published = [];
-    clock += 25 * 3600 * 1000;
-    expect(await daily(longLived)).toBeNull();
+  it('are fetched once when several requests arrive together', async () => {
+    const fetchKeys = vi.fn(async (): Promise<AccessJwk[]> => [signer.jwk]);
+    const shared = createAccessVerifier({ teamDomain: TEAM, audience: AUDIENCE }, { fetchKeys, now: () => NOW * 1000 });
+    const token = accessToken(signer, 'owner@example.com');
+    expect(await Promise.all([shared(token), shared(token), shared(token)])).toEqual(Array(3).fill('owner@example.com'));
+    expect(fetchKeys).toHaveBeenCalledTimes(1);
   });
 
-  it('are kept through a short outage of the key list, and dropped after three days of it', async () => {
+  it('are fetched again after an hour, so a withdrawn key stops working', async () => {
+    let published = [signer.jwk];
+    let clock = NOW * 1000;
+    const hourly = createAccessVerifier({ teamDomain: TEAM, audience: AUDIENCE }, { fetchKeys: async () => published, now: () => clock });
+    const longLived = accessToken(signer, 'owner@example.com', { exp: NOW + 400_000 });
+    expect(await hourly(longLived)).toBe('owner@example.com');
+    published = [];
+    clock += 61 * 60 * 1000;
+    expect(await hourly(longLived)).toBeNull();
+  });
+
+  it('are kept through a short outage of the key list, and dropped after a day of it', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     let down = false;
     let clock = NOW * 1000;
@@ -117,10 +125,10 @@ describe('the team’s signing keys', () => {
     const longLived = accessToken(signer, 'owner@example.com', { exp: NOW + 400_000 });
     expect(await verifier(longLived)).toBe('owner@example.com');
     down = true;
-    clock += 25 * 3600 * 1000;
+    clock += 2 * 3600 * 1000;
     expect(await verifier(longLived)).toBe('owner@example.com');
     expect(fetchKeys).toHaveBeenCalledTimes(2);
-    clock += 50 * 3600 * 1000;
+    clock += 23 * 3600 * 1000;
     expect(await verifier(longLived)).toBeNull();
     vi.restoreAllMocks();
   });

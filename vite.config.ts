@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { defineConfig } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
-import { API_HOST, apiPort, bindHost, allowedHosts, isLoopback } from './server/config';
+import { API_HOST, apiPort, bindHost, allowedHosts, isLoopback, proxyHeaders } from './server/config';
 
 export default defineConfig(() => {
   const host = bindHost(process.env);
@@ -18,7 +18,21 @@ export default defineConfig(() => {
       allowedHosts: allowedHosts(process.env),
       // process.env, not a .env file: server/index.ts reads only the shell environment,
       // so this keeps the proxy and the API on the same port.
-      proxy: { '/api': { target: `http://${API_HOST}:${apiPort(process.env)}`, changeOrigin: true } },
+      proxy: {
+        '/api': {
+          target: `http://${API_HOST}:${apiPort(process.env)}`,
+          changeOrigin: true,
+          // Tells the API which address the browser used and whether it was the public one (server/config.ts).
+          configure: (proxy) => {
+            proxy.on('proxyReq', (proxyReq, req) => {
+              for (const [name, value] of Object.entries(proxyHeaders(req.headers.host, allowedHosts(process.env)))) {
+                if (value === null) proxyReq.removeHeader(name);
+                else proxyReq.setHeader(name, value);
+              }
+            });
+          },
+        },
+      },
     },
     resolve: {
       alias: {

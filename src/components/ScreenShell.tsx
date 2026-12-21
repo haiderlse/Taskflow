@@ -2,11 +2,20 @@ import type { ReactNode } from 'react';
 
 type Props = { title: string; phase?: number; wide?: boolean; children?: ReactNode };
 
-/** The heading every screen starts with; a shell says which phase fills it. `wide` is for card grids and charts. */
+/** A tile colour per screen, chosen by its title so a screen always wears the same one. */
+const TILES = ['bg-[#f06a6a]', 'bg-[#4573d2]', 'bg-[#5da283]', 'bg-[#f1bd6c] text-ink', 'bg-[#8d84e8]', 'bg-[#4ecbc4] text-ink'];
+const tileOf = (title: string): string => TILES[[...title].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % TILES.length];
+
+/** The heading every screen starts with; a shell says which phase fills it. `wide` is for tables, card grids and charts. */
 export function ScreenShell({ title, phase, wide = false, children }: Props) {
   return (
-    <section className={`mx-auto space-y-6 ${wide ? 'max-w-5xl' : 'max-w-3xl'}`}>
-      <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
+    <section className={`space-y-5 ${wide ? '' : 'max-w-3xl'}`}>
+      <div className="flex items-center gap-3">
+        <span aria-hidden="true" className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg font-semibold text-white ${tileOf(title)}`}>
+          {title.trim().charAt(0).toUpperCase()}
+        </span>
+        <h1 className="text-xl font-semibold tracking-tight md:text-2xl">{title}</h1>
+      </div>
       {children ?? <p className="text-ink-muted">Arrives in Phase {phase}.</p>}
     </section>
   );

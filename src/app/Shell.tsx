@@ -1,48 +1,93 @@
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { useState, type FormEvent } from 'react';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { ApiStatus } from '../components/ApiStatus';
 import { CaptureShortcut } from '../components/CaptureShortcut';
 import { FocusShortcut } from '../components/FocusShortcut';
 import { ProposalBadge } from '../components/ProposalBadge';
+import { Icon, type IconName } from '../components/Icon';
 import { useDeepWorkNotice } from '../lib/useDeepWorkNotice';
 
-const NAV = [
-  { to: '/', label: 'Today', end: true },
-  { to: '/tasks', label: 'All tasks', end: false },
-  { to: '/week', label: 'Week', end: false },
-  { to: '/inbox', label: 'Inbox', end: false },
+const NAV: { to: string; label: string; end: boolean; icon: IconName }[] = [
+  { to: '/', label: 'Today', end: true, icon: 'today' },
+  { to: '/tasks', label: 'All tasks', end: false, icon: 'tasks' },
+  { to: '/week', label: 'Week', end: false, icon: 'week' },
+  { to: '/inbox', label: 'Inbox', end: false, icon: 'inbox' },
   // Portfolio took the place of the Projects list at the same address.
-  { to: '/projects', label: 'Portfolio', end: false },
-  { to: '/review', label: 'Review', end: false },
+  { to: '/projects', label: 'Portfolio', end: false, icon: 'portfolio' },
+  { to: '/review', label: 'Review', end: false, icon: 'review' },
 ];
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `whitespace-nowrap rounded-md px-1.5 py-2 text-sm sm:px-3 ${isActive ? 'bg-ink text-paper dark:bg-paper dark:text-ink' : 'text-ink-muted hover:text-ink dark:hover:text-paper'}`;
+  `group flex flex-col items-center gap-1 whitespace-nowrap rounded-lg px-1 py-1 text-[11px] leading-tight md:w-full ${isActive ? 'font-medium text-ink dark:text-paper' : 'text-ink-muted hover:text-ink dark:hover:text-paper'}`;
 
-/** The six-entry navigation: a left rail on desktop, a bottom bar on phones. */
+const tileClass = (isActive: boolean) =>
+  `flex h-9 w-9 items-center justify-center rounded-full ${isActive ? 'bg-ink text-paper dark:bg-paper dark:text-ink' : 'group-hover:bg-line/70 dark:group-hover:bg-ink-muted/30'}`;
+
+/** Finds a task from anywhere: Enter opens All tasks with the words searched. */
+function FindTask() {
+  const navigate = useNavigate();
+  const [words, setWords] = useState('');
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const q = words.trim();
+    void navigate(q ? `/tasks?q=${encodeURIComponent(q)}` : '/tasks', { state: { found: Date.now() } });
+    setWords('');
+  };
+  return (
+    <form role="search" onSubmit={submit} className="relative hidden w-full max-w-xl md:block">
+      <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+      <input
+        type="search"
+        aria-label="Find a task"
+        placeholder="Search"
+        value={words}
+        onChange={(event) => setWords(event.target.value)}
+        className="w-full rounded-full border border-line bg-paper-raised py-2 pl-10 pr-4 text-sm outline-none placeholder:text-ink-muted focus:border-brand focus:ring-2 focus:ring-brand-soft dark:border-ink-muted dark:bg-ink"
+      />
+    </form>
+  );
+}
+
+/** The six-entry navigation (a slim rail on desktop, a bottom bar on phones), a bar to search from, and the white surface every screen sits on. */
 export function Shell() {
   useDeepWorkNotice();
   return (
-    <div className="min-h-screen md:flex">
+    <div className="min-h-screen bg-paper md:flex dark:bg-ink">
       <nav
         aria-label="Primary"
-        className="fixed inset-x-0 bottom-0 z-10 flex justify-around border-t border-line bg-paper-raised px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:static md:w-44 md:flex-col md:justify-start md:gap-1 md:border-r md:border-t-0 md:p-4 dark:border-ink-muted dark:bg-ink"
+        className="fixed inset-x-0 bottom-0 z-10 flex justify-around border-t border-line bg-paper-raised px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] md:static md:w-20 md:shrink-0 md:flex-col md:justify-start md:gap-3 md:border-t-0 md:bg-transparent md:px-2 md:pt-16 dark:border-ink-muted dark:bg-ink"
       >
         {NAV.map((item) => (
           <NavLink key={item.to} to={item.to} end={item.end} className={linkClass}>
-            {item.label}
+            {({ isActive }) => (
+              <>
+                <span className={tileClass(isActive)}>
+                  <Icon name={item.icon} />
+                </span>
+                {item.label}
+              </>
+            )}
           </NavLink>
         ))}
       </nav>
-      <main className="min-w-0 flex-1 space-y-4 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))] md:px-10 md:pb-10 md:pt-6">
-        <div className="flex items-center justify-end gap-4">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center gap-4 px-4 pt-[calc(0.625rem+env(safe-area-inset-top))] pb-2.5 md:px-6">
+          <div className="flex flex-1 justify-center">
+            <FindTask />
+          </div>
           <ProposalBadge />
-          <Link to="/settings" className="text-sm text-ink-muted hover:text-ink dark:hover:text-paper">Settings</Link>
-        </div>
-        <ApiStatus />
-        <CaptureShortcut />
-        <FocusShortcut />
-        <Outlet />
-      </main>
+          <Link to="/settings" className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-ink-muted hover:bg-line/60 hover:text-ink dark:hover:text-paper">
+            <Icon name="settings" className="h-4 w-4" />
+            Settings
+          </Link>
+        </header>
+        <main className="min-w-0 flex-1 space-y-4 bg-paper-raised px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-5 md:rounded-tl-2xl md:border-l md:border-t md:border-line md:px-8 md:pb-10 md:pt-6 dark:border-ink-muted dark:bg-ink">
+          <ApiStatus />
+          <CaptureShortcut />
+          <FocusShortcut />
+          <Outlet />
+        </main>
+      </div>
     </div>
   );
 }

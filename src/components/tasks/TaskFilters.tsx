@@ -8,7 +8,7 @@ export type Facet = { name: string; any: string; value: string; options: FacetOp
 type Props = { filter: TaskFilter; counts: Record<TaskFilter, number>; query: string; facets?: Facet[]; onFilter: (filter: TaskFilter) => void; onQuery: (query: string) => void };
 
 const chip = (on: boolean, urgent: boolean): string =>
-  `rounded-full border px-3 py-1 text-sm ${on ? 'border-ink bg-ink text-paper dark:border-paper dark:bg-paper dark:text-ink' : 'border-line text-ink-muted hover:text-ink dark:border-ink-muted dark:hover:text-paper'} ${urgent && !on ? 'text-red-700 dark:text-red-400' : ''}`;
+  `rounded-full border px-3 py-1 text-sm ${on ? 'border-brand bg-brand-soft font-medium text-brand-strong dark:border-paper dark:bg-paper dark:text-ink' : 'border-line bg-paper-raised text-ink-muted hover:bg-paper hover:text-ink dark:border-ink-muted dark:bg-ink dark:hover:text-paper'} ${urgent && !on ? 'text-red-700 dark:text-red-400' : ''}`;
 
 /** The search box and the quick filters, each with how many open tasks it holds. */
 export function TaskFilters({ filter, counts, query, facets = [], onFilter, onQuery }: Props) {

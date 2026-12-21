@@ -18,13 +18,17 @@
   --color-border-color: #e5e7eb;
   --color-accent-green: #10b981;
 
-  /* Execution system tokens: one accent, calm neutrals. Refined in the design pass. */
-  --color-ink: #16181d;
-  --color-ink-muted: #6b7280;
-  --color-paper: #fafaf9;
+  /* Execution system tokens: a grey canvas, a white work surface, hairline rules, one blue for the main action. */
+  --color-ink: #1e1f21;
+  --color-ink-muted: #6d6e6f;
+  --color-paper: #f6f7f8;
   --color-paper-raised: #ffffff;
-  --color-line: #e7e5e4;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --color-line: #ebe9e8;
+  --color-brand: #3f6ac4;
+  --color-brand-strong: #3359ab;
+  --color-brand-soft: #e9effb;
+  --color-done: #1f9d6b;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
 }
 
 @layer base {

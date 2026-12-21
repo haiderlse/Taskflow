@@ -27,8 +27,8 @@ const REASON = 'Imported from the calendar';
 export async function runCalendarImport(db: Database.Database, config: CalendarConfig, now: string, fetchFn: typeof fetch = fetch): Promise<CalendarImportCounts> {
   const today = localDate(db, now);
   const timezone = getSettings(db).timezone;
-  const { events, malformed } = parseCalendar(await fetchCalendar(config.icsUrl, fetchFn));
-  const occurrences = occurrencesInWindow(events, { from: today, to: addDays(today, config.daysAhead), timezone });
+  const { events, malformed, overLimit } = parseCalendar(await fetchCalendar(config.icsUrl, fetchFn));
+  const { occurrences, skipped } = occurrencesInWindow(events, { from: today, to: addDays(today, config.daysAhead), timezone });
   return occurrences.reduce(
     (counts: CalendarImportCounts, occurrence): CalendarImportCounts => {
       const input = captureSchema.safeParse(toCapture(occurrence));
@@ -36,7 +36,8 @@ export async function runCalendarImport(db: Database.Database, config: CalendarC
       const result = capture(db, input.data, { actor: CALENDAR_ACTOR, reason: REASON, now });
       return result.duplicate ? { ...counts, alreadyKnown: counts.alreadyKnown + 1 } : { ...counts, created: counts.created + 1 };
     },
-    { created: 0, alreadyKnown: 0, skipped: malformed }
+    // Left out before anything was filed: events that could not be read, and whatever lay beyond the import's limits.
+    { created: 0, alreadyKnown: 0, skipped: malformed + overLimit + skipped }
   );
 }
 

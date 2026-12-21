@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { parseLine, unescapeText, unfold } from '../calendar/icsLines';
-import { instantOf, parseIcsTime, wallToUtcMs } from '../calendar/icsTime';
-import { parseCalendar } from '../calendar/icsEvents';
+import { instantOf, parseIcsTime, wallToUtcMs, zoneClock } from '../calendar/icsTime';
+import { localClock } from '../../../src/shared/exec/time';
+import { MAX_EVENTS, MAX_LINES, parseCalendar } from '../calendar/icsEvents';
 
 const calendar = (...events: string[][]) => ['BEGIN:VCALENDAR', 'VERSION:2.0', ...events.flatMap((lines) => ['BEGIN:VEVENT', ...lines, 'END:VEVENT']), 'END:VCALENDAR'].join('\r\n');
 const time = (text: string) => {
@@ -188,7 +189,66 @@ describe('parseCalendar', () => {
   });
 
   it('answers nothing for text that is not a calendar', () => {
-    expect(parseCalendar('<html><body>Sign in</body></html>')).toEqual({ events: [], malformed: 0 });
-    expect(parseCalendar('')).toEqual({ events: [], malformed: 0 });
+    expect(parseCalendar('<html><body>Sign in</body></html>')).toEqual({ events: [], malformed: 0, overLimit: 0 });
+    expect(parseCalendar('')).toEqual({ events: [], malformed: 0, overLimit: 0 });
+  });
+
+  const many = (count: number) => calendar(...Array.from({ length: count }, (_unused, index) => [`UID:event-${index}@example.com`, 'SUMMARY:Call', 'DTSTART:20261222T050000Z', 'DTEND:20261222T060000Z']));
+  const timed = <T>(work: () => T): { result: T; ms: number } => {
+    const began = performance.now();
+    const result = work();
+    return { result, ms: performance.now() - began };
+  };
+
+  it('reads as many events as it allows, quickly', () => {
+    const { result, ms } = timed(() => parseCalendar(many(MAX_EVENTS)));
+    expect(result.events).toHaveLength(MAX_EVENTS);
+    expect(result).toMatchObject({ malformed: 0, overLimit: 0 });
+    expect(ms).toBeLessThan(2000);
+  });
+
+  it('stops at that many events and counts the rest without reading them', () => {
+    const { result, ms } = timed(() => parseCalendar(many(MAX_EVENTS + 300)));
+    expect(result.events).toHaveLength(MAX_EVENTS);
+    expect(result.events[MAX_EVENTS - 1].uid).toBe(`event-${MAX_EVENTS - 1}@example.com`);
+    expect(result).toMatchObject({ malformed: 0, overLimit: 300 });
+    expect(ms).toBeLessThan(2000);
+  });
+
+  it('reads one event of very many lines in time that grows with its length, not its square', () => {
+    const padding = Array.from({ length: MAX_LINES - 10 }, (_unused, index) => `X-PAD-${index}:0123456789`);
+    const { result, ms } = timed(() => parseCalendar(calendar(['UID:long@example.com', 'DTSTART:20261222T050000Z', ...padding, 'SUMMARY:Long'])));
+    expect(result.events.map((event) => event.summary)).toEqual(['Long']);
+    expect(ms).toBeLessThan(2000);
+  });
+
+  it('reads no further than its limit of lines, and counts what is left', () => {
+    const padding = Array.from({ length: MAX_LINES }, (_unused, index) => `X-PAD-${index}:0123456789`);
+    const first = ['UID:first@example.com', 'DTSTART:20261222T050000Z'];
+    const { result, ms } = timed(() => parseCalendar(calendar(first, ['UID:cut@example.com', 'DTSTART:20261222T050000Z', ...padding], ['UID:after@example.com', 'DTSTART:20261222T050000Z'], ['UID:last@example.com', 'DTSTART:20261222T050000Z'])));
+    expect(result.events.map((event) => event.uid)).toEqual(['first@example.com']);
+    // The event the limit fell in, and the two after it.
+    expect(result.malformed + result.overLimit).toBe(3);
+    expect(ms).toBeLessThan(2000);
+  });
+});
+
+describe('zoneClock', () => {
+  it('reads the wall clock of a zone, the same as the rest of the app does', () => {
+    for (const [stamp, zone] of [
+      ['2026-12-21T19:30:00.000Z', 'Asia/Karachi'],
+      ['2026-03-08T06:59:00.000Z', 'America/New_York'],
+      ['2026-03-08T07:00:00.000Z', 'America/New_York'],
+      ['2026-12-31T23:59:00.000Z', 'UTC'],
+      ['2026-12-31T23:59:00.000Z', 'Pacific/Kiritimati'],
+    ]) {
+      const { date, minutes } = localClock(new Date(stamp), zone);
+      expect([stamp, zone, zoneClock(Date.parse(stamp), zone)]).toEqual([stamp, zone, { date, minutes }]);
+    }
+  });
+
+  it('knows a zone whatever the case it is written in, and refuses one that is not a zone', () => {
+    expect(time('DTSTART;TZID=asia/karachi:20261222T093000')).toEqual({ date: '2026-12-22', minutes: 570, zone: 'Asia/Karachi' });
+    expect(() => zoneClock(0, 'Not/A_Zone')).toThrow();
   });
 });

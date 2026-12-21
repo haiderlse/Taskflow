@@ -16,6 +16,7 @@ export type Rule = {
 
 const DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 const KNOWN = new Set(['FREQ', 'INTERVAL', 'BYDAY', 'UNTIL', 'COUNT', 'WKST']);
+/** INTERVAL and COUNT: a whole number up to 999,999. A rule that asks for more is not expanded. */
 const WHOLE = /^[1-9]\d{0,5}$/;
 
 /**
@@ -64,29 +65,52 @@ function stepDates(start: string, rule: Rule, step: number): string[] {
     .filter((date) => date >= start && weekdays.includes(weekdayOf(date)));
 }
 
-/** A rule with a count has to be counted from its first day; this is as far as that goes. */
-const MAX_STEPS = 50_000;
+/**
+ * How many days the rule has had before step `step`, worked out and not
+ * walked: a rule that began decades ago costs no more than one that began
+ * last week. A daily rule's weekdays come round every seven steps; a weekly
+ * rule has the same days every week after its first.
+ */
+function countBefore(start: string, rule: Rule, step: number): number {
+  if (step <= 0) return 0;
+  if (rule.freq === 'WEEKLY') return stepDates(start, rule, 0).length + (step - 1) * (rule.byDay ?? [0]).length;
+  if (rule.byDay === null) return step;
+  const cycle = [0, 1, 2, 3, 4, 5, 6].map((index) => stepDates(start, rule, index).length);
+  const sum = (counts: number[]): number => counts.reduce((total, count) => total + count, 0);
+  return Math.floor(step / 7) * sum(cycle) + sum(cycle.slice(0, step % 7));
+}
+
+/** As far as one rule is walked. The walk starts beside the window, so a real rule needs far fewer. */
+export const MAX_RULE_STEPS = 200;
+
+export type Expansion = { dates: string[]; /** How many steps of the rule were looked at: what the import's budget is spent in. */ steps: number };
 
 /**
  * The days from `from` to `to` on which the rule falls, counted from its first
- * day `start`. COUNT is honoured here; UNTIL and EXDATE are the caller's,
- * because they are instants and this works in calendar days.
+ * day `start`, in at most `maxSteps` steps. COUNT is honoured here; UNTIL and
+ * EXDATE are the caller's, because they are instants and this works in
+ * calendar days. The walk starts just short of the window whatever the rule:
+ * the days before it are counted by arithmetic.
  */
-export function ruleDates(start: string, rule: Rule, from: string, to: string): string[] {
+export function expandRule(start: string, rule: Rule, from: string, to: string, maxSteps = MAX_RULE_STEPS): Expansion {
   const stepDays = rule.freq === 'DAILY' ? rule.interval : rule.interval * 7;
-  // Without a count nothing before the window matters, so the walk starts just short of it.
-  const firstStep = rule.count === null ? Math.max(0, Math.floor(daysBetween(start, from) / stepDays) - 1) : 0;
-  const found: string[] = [];
-  let seen = 0;
-  for (let step = firstStep; step < firstStep + MAX_STEPS; step += 1) {
-    const dates = stepDates(start, rule, step);
-    for (const date of dates) {
+  const firstStep = Math.max(0, Math.floor(daysBetween(start, from) / stepDays) - 1);
+  const dates: string[] = [];
+  let seen = countBefore(start, rule, firstStep);
+  let steps = 0;
+  if (rule.count !== null && seen >= rule.count) return { dates, steps };
+  const limit = Math.min(maxSteps, MAX_RULE_STEPS);
+  for (let step = firstStep; steps < limit; step += 1) {
+    steps += 1;
+    const found = stepDates(start, rule, step);
+    for (const date of found) {
       seen += 1;
-      if (rule.count !== null && seen > rule.count) return found;
-      if (date > to) return found;
-      if (date >= from) found.push(date);
+      if ((rule.count !== null && seen > rule.count) || date > to) return { dates, steps };
+      if (date >= from) dates.push(date);
     }
-    if (dates.length === 0 && addDays(start, step * stepDays) > to) return found;
+    if (found.length === 0 && addDays(start, step * stepDays) > to) return { dates, steps };
   }
-  return found;
+  return { dates, steps };
 }
+
+export const ruleDates = (start: string, rule: Rule, from: string, to: string): string[] => expandRule(start, rule, from, to).dates;

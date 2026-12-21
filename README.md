@@ -315,9 +315,16 @@ What to expect:
   (every n days or weeks, chosen weekdays, an end date or a count, excluded
   dates, single edited occurrences). Any other repeat, such as monthly, is
   imported for its first occurrence only.
-- A failed fetch (15 second limit, 5 MB limit, redirects to `https://` only)
-  is one line in the service log, `calendar import failed: …`, without the
-  link, and is tried again on the next run.
+- A failed fetch (15 second limit, 5 MB limit) is one line in the service
+  log, `calendar import failed: …`, without the link, and is tried again on
+  the next run.
+- The link must be on the public internet. A redirect is followed only to an
+  `https://` address on the same host as the link, and an address on this
+  machine or a private network (`localhost`, `.local`, `.internal`, `10.x`,
+  `192.168.x`, a tailnet address and the like) is never asked.
+- One run reads at most 5,000 events and files at most 2,000; anything beyond
+  that is counted in `skipped`. A calendar of ordinary size is nowhere near
+  either.
 
 ## Checks
 

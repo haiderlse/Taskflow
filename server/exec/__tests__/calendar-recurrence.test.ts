@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { parseRule, ruleDates, type Rule } from '../calendar/recurrence';
-import { occurrencesInWindow } from '../calendar/occurrences';
+import { expandRule, parseRule, ruleDates, type Rule } from '../calendar/recurrence';
+import { MAX_OCCURRENCES, STEP_BUDGET, occurrencesInWindow } from '../calendar/occurrences';
 import { parseCalendar } from '../calendar/icsEvents';
 
 const rule = (text: string): Rule => {
@@ -13,7 +13,7 @@ const calendar = (...events: string[][]) => ['BEGIN:VCALENDAR', ...events.flatMa
 const KARACHI = 'Asia/Karachi';
 /** Monday 21 December 2026 and the fourteen days after it. */
 const WINDOW = { from: '2026-12-21', to: '2027-01-04', timezone: KARACHI };
-const found = (text: string, window = WINDOW) => occurrencesInWindow(parseCalendar(text).events, window);
+const found = (text: string, window = WINDOW) => occurrencesInWindow(parseCalendar(text).events, window).occurrences;
 
 describe('parseRule', () => {
   it('reads a daily and a weekly rule', () => {
@@ -31,6 +31,8 @@ describe('parseRule', () => {
     'FREQ=WEEKLY;BYSETPOS=1;BYDAY=MO',
     'FREQ=DAILY;INTERVAL=0',
     'FREQ=DAILY;COUNT=many',
+    'FREQ=DAILY;COUNT=1000000',
+    'FREQ=DAILY;INTERVAL=1000000',
     'FREQ=DAILY;UNTIL=someday',
     'FREQ=WEEKLY;BYDAY=XX',
     'INTERVAL=2',
@@ -82,6 +84,94 @@ describe('ruleDates', () => {
     expect(ruleDates('2001-01-01', rule('FREQ=DAILY;COUNT=10'), '2026-12-21', '2026-12-24')).toEqual([]);
     expect(days(ruleDates('1990-01-01', rule('FREQ=DAILY'), '2026-12-21', '2026-12-22'))).toEqual([21, 22]);
     expect(ruleDates('2027-06-01', rule('FREQ=DAILY'), '2026-12-21', '2026-12-24')).toEqual([]);
+  });
+});
+
+describe('a rule with a count, far from its first day', () => {
+  it('counts the weeks before the window without walking them', () => {
+    const weekly = rule('FREQ=WEEKLY;COUNT=4;BYDAY=MO,WE');
+    expect(days(ruleDates('2026-12-16', weekly, '2026-12-28', '2026-12-31'))).toEqual([28]);
+    expect(ruleDates('2026-12-16', rule('FREQ=WEEKLY;COUNT=3;BYDAY=MO,WE'), '2026-12-28', '2026-12-31')).toEqual([]);
+    // The 2,974th Tuesday from 6 January 1970 is 29 December 2026.
+    expect(days(ruleDates('1970-01-06', rule('FREQ=WEEKLY;COUNT=2974'), '2026-12-21', '2027-01-31'))).toEqual([22, 29]);
+    expect(days(ruleDates('1970-01-06', rule('FREQ=WEEKLY;COUNT=2973'), '2026-12-21', '2027-01-31'))).toEqual([22]);
+  });
+
+  it('counts the days before the window without walking them', () => {
+    expect(days(ruleDates('2026-12-01', rule('FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR;COUNT=10'), '2026-12-10', '2026-12-31'))).toEqual([10, 11, 14]);
+    expect(days(ruleDates('2026-12-01', rule('FREQ=DAILY;INTERVAL=2;BYDAY=MO,WE,FR;COUNT=4'), '2026-12-20', '2026-12-31'))).toEqual([21]);
+    expect(days(ruleDates('2026-12-01', rule('FREQ=DAILY;INTERVAL=2;BYDAY=MO,WE,FR;COUNT=5'), '2026-12-20', '2026-12-31'))).toEqual([21, 23]);
+    expect(ruleDates('1970-01-01', rule('FREQ=DAILY;COUNT=20000'), '2026-12-21', '2026-12-31')).toEqual([]);
+    expect(days(ruleDates('1970-01-01', rule('FREQ=DAILY;COUNT=999999'), '2026-12-21', '2026-12-23'))).toEqual([21, 22, 23]);
+  });
+
+  it.each(['FREQ=DAILY;COUNT=999999', 'FREQ=DAILY', 'FREQ=WEEKLY;COUNT=999999;BYDAY=MO,TU,WE,TH,FR,SA,SU', 'FREQ=DAILY;BYDAY=SU;COUNT=999999', 'FREQ=DAILY;COUNT=5', 'FREQ=WEEKLY;INTERVAL=3;COUNT=7'])(
+    'takes a number of steps that depends on the window, not on how long ago %j began',
+    (text) => {
+      expect(expandRule('1970-01-01', rule(text), '2026-12-19', '2027-01-06').steps).toBeLessThanOrEqual(25);
+      expect(expandRule('2099-01-01', rule(text), '2026-12-19', '2027-01-06')).toEqual({ dates: [], steps: 1 });
+    }
+  );
+
+  it('stops when it is given no more steps, with what it has', () => {
+    expect(expandRule('2026-12-01', rule('FREQ=DAILY'), '2026-12-21', '2026-12-31', 3)).toEqual({ dates: ['2026-12-21', '2026-12-22'], steps: 3 });
+    expect(expandRule('2026-12-01', rule('FREQ=DAILY'), '2026-12-21', '2026-12-31', 0)).toEqual({ dates: [], steps: 0 });
+  });
+});
+
+describe('the limits of one import', () => {
+  const series = (count: number, lines: (index: number) => string[]) => parseCalendar(calendar(...Array.from({ length: count }, (_unused, index) => [`UID:series-${index}@example.com`, ...lines(index)]))).events;
+  const timed = <T>(work: () => T): { result: T; ms: number } => {
+    const began = performance.now();
+    const result = work();
+    return { result, ms: performance.now() - began };
+  };
+
+  it('stops expanding once its steps are spent, and counts the events it left', () => {
+    // Sundays only, in a window from Monday to Saturday: every rule costs its steps and files nothing.
+    const events = series(5000, () => ['DTSTART;TZID=Asia/Karachi:19900101T093000', 'RRULE:FREQ=DAILY;BYDAY=SU;COUNT=999999']);
+    const { result, ms } = timed(() => occurrencesInWindow(events, { ...WINDOW, to: '2026-12-26' }));
+    expect(result.occurrences).toEqual([]);
+    expect(result.skipped).toBeGreaterThan(0);
+    expect(result.skipped).toBeLessThan(2500);
+    expect(STEP_BUDGET).toBeLessThanOrEqual(50_000);
+    expect(ms).toBeLessThan(5000);
+  });
+
+  it('spends nothing on a series that ended before the window', () => {
+    const events = series(5000, () => ['DTSTART;TZID=Asia/Karachi:19900101T093000', 'RRULE:FREQ=DAILY;UNTIL=20200101T000000Z']);
+    expect(occurrencesInWindow(events, WINDOW)).toEqual({ occurrences: [], skipped: 0 });
+  });
+
+  it('files no more occurrences than it allows, and counts the rest', () => {
+    const events = series(400, () => ['DTSTART;VALUE=DATE:19900101', 'RRULE:FREQ=DAILY']);
+    const { result, ms } = timed(() => occurrencesInWindow(events, WINDOW));
+    expect(result.occurrences).toHaveLength(MAX_OCCURRENCES);
+    expect(result.skipped).toBeGreaterThan(0);
+    expect(ms).toBeLessThan(5000);
+  });
+
+  it('is not slowed by thousands of events outside the window, or by thousands of excluded dates', () => {
+    const exdates = Array.from({ length: 400 }, (_unused, index) => `EXDATE;TZID=Asia/Karachi:${1990 + (index % 30)}0${1 + (index % 9)}1${index % 10}T093000`);
+    const events = [
+      ...series(5000, (index) => [`DTSTART:20${String(index % 26).padStart(2, '0')}0105T050000Z`]),
+      ...parseCalendar(calendar(['UID:daily@example.com', 'DTSTART;TZID=Asia/Karachi:19900101T093000', 'RRULE:FREQ=DAILY', 'EXDATE;TZID=Asia/Karachi:20261222T093000', ...exdates])).events,
+    ];
+    const { result, ms } = timed(() => occurrencesInWindow(events, { ...WINDOW, to: '2026-12-23' }));
+    expect(result.occurrences.map((occurrence) => occurrence.date)).toEqual(['2026-12-21', '2026-12-23']);
+    expect(result.skipped).toBe(0);
+    expect(ms).toBeLessThan(2000);
+  });
+
+  it('finds the series of an edited occurrence among thousands', () => {
+    const events = [
+      ...series(3000, () => ['DTSTART;TZID=Asia/Karachi:20261201T093000', 'RRULE:FREQ=WEEKLY;COUNT=1']),
+      ...series(1500, () => ['RECURRENCE-ID;TZID=Asia/Karachi:20261201T093000', 'DTSTART;TZID=Asia/Karachi:20261222T140000']),
+    ];
+    const { result, ms } = timed(() => occurrencesInWindow(events, WINDOW));
+    expect(result.occurrences).toHaveLength(1500);
+    expect(result.occurrences[0]).toMatchObject({ externalId: 'series-0@example.com#2026-12-01', date: '2026-12-22', startMinutes: 840 });
+    expect(ms).toBeLessThan(5000);
   });
 });
 

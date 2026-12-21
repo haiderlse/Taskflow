@@ -35,13 +35,64 @@ describe('fetchCalendar', () => {
     expect(fetchFn.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
   });
 
-  it('follows a redirect to another https address, relative or absolute', async () => {
-    const fetchFn = fetching(redirect('/ical/moved'), redirect('https://cdn.example.com/feed.ics', 301), answer(ICS));
+  it('follows a redirect on the same host, relative or absolute', async () => {
+    const fetchFn = fetching(redirect('/ical/moved'), redirect('https://calendar.example.com/feed.ics', 301), redirect('https://CALENDAR.example.com:443/final.ics', 307), answer(ICS));
     expect(await fetchCalendar(LINK, fetchFn)).toBe(ICS);
-    expect(fetchFn.mock.calls.map((call) => call[0])).toEqual([LINK, 'https://calendar.example.com/ical/moved', 'https://cdn.example.com/feed.ics']);
+    expect(fetchFn.mock.calls.map((call) => call[0])).toEqual([LINK, 'https://calendar.example.com/ical/moved', 'https://calendar.example.com/feed.ics', 'https://calendar.example.com/final.ics']);
   });
 
-  it.each(['http://calendar.example.com/ical/abc', 'file:///etc/passwd', 'http://127.0.0.1:4100/api/exec/keys'])('refuses a redirect to %j', async (location) => {
+  it.each(['https://cdn.example.com/feed.ics', 'https://calendar.example.com:8443/feed.ics', 'https://example.com/feed.ics', 'https://calendar.example.com.evil.test/feed.ics', '//other.example.com/feed.ics', 'https://169.254.169.254/latest/meta-data', 'https://localhost/feed.ics'])(
+    'refuses a redirect to another host: %j',
+    async (location) => {
+      const fetchFn = fetching(redirect(location), answer(ICS));
+      expect((await failure(fetchCalendar(LINK, fetchFn))).message).toMatch(/another host/);
+      expect(fetchFn).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it.each([
+    'https://localhost/ical/abc',
+    'https://LOCALHOST./ical/abc',
+    'https://api.localhost/ical/abc',
+    'https://printer.local/ical/abc',
+    'https://vault.internal/ical/abc',
+    'https://127.0.0.1/ical/abc',
+    'https://127.8.9.10:4100/ical/abc',
+    'https://2130706433/ical/abc',
+    'https://0x7f.1/ical/abc',
+    'https://0.0.0.0/ical/abc',
+    'https://10.1.2.3/ical/abc',
+    'https://172.16.0.1/ical/abc',
+    'https://172.31.255.255/ical/abc',
+    'https://192.168.1.10/ical/abc',
+    'https://169.254.169.254/ical/abc',
+    'https://100.64.0.7/ical/abc',
+    'https://[::1]/ical/abc',
+    'https://[::]/ical/abc',
+    'https://[fc00::1]/ical/abc',
+    'https://[fd12:3456:789a::1]/ical/abc',
+    'https://[fe80::1]/ical/abc',
+    'https://[::ffff:127.0.0.1]/ical/abc',
+    'https://[::ffff:10.0.0.1]/ical/abc',
+  ])('never asks %j: it is this machine or a private network', async (link) => {
+    const fetchFn = fetching(answer(ICS));
+    const error = await fetchCalendar(link, fetchFn).then(
+      () => null,
+      (caught: unknown) => caught
+    );
+    expect(error).toBeInstanceOf(CalendarFetchError);
+    expect((error as Error).message).toBe('the calendar link points at this machine or a private network');
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it.each(['https://172.15.0.1/ical/abc', 'https://172.32.0.1/ical/abc', 'https://8.8.8.8/ical/abc', 'https://100.128.0.1/ical/abc', 'https://[2001:db8::1]/ical/abc', 'https://internal.example.com/ical/abc', 'https://localhost.example.com/ical/abc'])(
+    'asks a public address: %j',
+    async (link) => {
+      expect(await fetchCalendar(link, fetching(answer(ICS)))).toBe(ICS);
+    }
+  );
+
+  it.each(['http://calendar.example.com/ical/abc', 'file:///etc/passwd', 'http://127.0.0.1:4100/api/exec/keys', 'http://calendar.example.com/other'])('refuses a redirect to %j', async (location) => {
     const fetchFn = fetching(redirect(location), answer(ICS));
     expect((await failure(fetchCalendar(LINK, fetchFn))).message).toMatch(/not https/);
     expect(fetchFn).toHaveBeenCalledTimes(1);

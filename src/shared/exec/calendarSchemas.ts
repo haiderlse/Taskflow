@@ -8,7 +8,7 @@ export const calendarImportCountsSchema = z.object({
   created: count,
   /** Events an earlier run had already filed; nothing about them was changed. */
   alreadyKnown: count,
-  /** Events that could not be read, and were left out. */
+  /** Events that could not be read, or that lay beyond the limits one import keeps to, and were left out. */
   skipped: count,
 });
 export type CalendarImportCounts = z.infer<typeof calendarImportCountsSchema>;

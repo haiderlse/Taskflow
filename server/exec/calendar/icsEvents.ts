@@ -20,7 +20,13 @@ export type CalendarEvent = {
   cancelled: boolean;
 };
 
-export type ParsedCalendar = { events: CalendarEvent[]; /** Events that could not be read and were passed over. */ malformed: number };
+export type ParsedCalendar = {
+  events: CalendarEvent[];
+  /** Events that could not be read and were passed over. */
+  malformed: number;
+  /** Events beyond the limits below, counted and not read. */
+  overLimit: number;
+};
 
 const DURATION = /^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/i;
 
@@ -62,30 +68,55 @@ function toEvent(lines: ContentLine[]): CalendarEvent | null {
   };
 }
 
-type Reading = { events: CalendarEvent[]; malformed: number; /** The lines of the event being read; null between events. */ open: ContentLine[] | null; /** How deep inside the event's own parts (an alarm) the reader is. */ nested: number };
+/** The most events one calendar is read for; the rest are counted and left. */
+export const MAX_EVENTS = 5000;
+/** The most lines one calendar is read for: far more than a 5 MB feed of real events has. */
+export const MAX_LINES = 200_000;
 
-function read(state: Reading, line: ContentLine): Reading {
-  const marker = line.value.trim().toUpperCase();
-  if (state.open === null) return line.name === 'BEGIN' && marker === 'VEVENT' ? { ...state, open: [], nested: 0 } : state;
-  if (line.name === 'BEGIN') return { ...state, nested: state.nested + 1 };
-  if (line.name === 'END' && state.nested > 0) return { ...state, nested: state.nested - 1 };
-  if (line.name === 'END' && marker === 'VEVENT') {
-    const event = toEvent(state.open);
-    return event ? { ...state, events: [...state.events, event], open: null } : { ...state, malformed: state.malformed + 1, open: null };
-  }
-  // An alarm has a description of its own; only the event's own lines are kept.
-  return state.nested > 0 ? state : { ...state, open: [...state.open, line] };
-}
+const BEGIN_EVENT = /^BEGIN:VEVENT\s*$/i;
 
 /**
  * Every event of an iCalendar file. It never throws: an event that cannot be
- * read is counted and passed over, and text that is not a calendar has no events.
+ * read is counted and passed over, and text that is not a calendar has no
+ * events. The work grows with the length of the text and no faster, and stops
+ * at MAX_EVENTS events or MAX_LINES lines: the events beyond are only counted.
  */
 export function parseCalendar(text: string): ParsedCalendar {
-  const lines = unfold(text)
-    .map(parseLine)
-    .filter((line): line is ContentLine => line !== null);
-  const done = lines.reduce(read, { events: [], malformed: 0, open: null, nested: 0 });
-  // A file cut off in the middle of an event: that one is not trusted.
-  return { events: done.events, malformed: done.malformed + (done.open === null ? 0 : 1) };
+  const lines = unfold(text);
+  const events: CalendarEvent[] = [];
+  let malformed = 0;
+  let overLimit = 0;
+  /** The lines of the event being read; null between events. */
+  let open: ContentLine[] | null = null;
+  /** How deep inside the event's own parts (an alarm) the reader is. */
+  let nested = 0;
+  for (let index = 0; index < lines.length; index += 1) {
+    if (index >= MAX_LINES || (open === null && events.length >= MAX_EVENTS)) {
+      if (BEGIN_EVENT.test(lines[index])) overLimit += 1;
+      continue;
+    }
+    const line = parseLine(lines[index]);
+    if (line === null) continue;
+    const marker = line.value.trim().toUpperCase();
+    if (open === null) {
+      if (line.name === 'BEGIN' && marker === 'VEVENT') {
+        open = [];
+        nested = 0;
+      }
+    } else if (line.name === 'BEGIN') {
+      nested += 1;
+    } else if (line.name === 'END' && nested > 0) {
+      nested -= 1;
+    } else if (line.name === 'END' && marker === 'VEVENT') {
+      const event = toEvent(open);
+      if (event) events.push(event);
+      else malformed += 1;
+      open = null;
+    } else if (nested === 0) {
+      // An alarm has a description of its own; only the event's own lines are kept.
+      open.push(line);
+    }
+  }
+  // A file cut off in the middle of an event, or an event the line limit fell in: that one is not trusted.
+  return { events, malformed: malformed + (open === null ? 0 : 1), overLimit };
 }

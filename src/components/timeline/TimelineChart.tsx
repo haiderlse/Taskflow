@@ -2,12 +2,13 @@ import { Link } from 'react-router-dom';
 import { AXIS_HEIGHT, LABEL_WIDTH, PAD, WIDTH, axisTicks, clip, dayScale, laneY, layoutRows, type DotGroup, type RowLayout } from './layout';
 import { MILESTONE_STATUS_LABELS } from '../../lib/labels';
 import { formatDay } from '../../shared/exec/dates';
-import type { Timeline, TimelineBar } from '../../shared/exec/recordViews';
+import { OPEN_STATUSES } from '../../shared/exec/schemas';
+import type { Timeline, TimelineBar, TimelineTaskBar } from '../../shared/exec/recordViews';
 import type { Zoom } from '../../shared/exec/timeline';
 
 type Scale = ReturnType<typeof dayScale>;
 
-const BAR_FILL: Record<TimelineBar['status'], string> = {
+export const BAR_FILL: Record<TimelineBar['status'], string> = {
   planned: 'fill-paper-raised stroke-ink dark:fill-ink dark:stroke-paper',
   active: 'fill-ink stroke-ink dark:fill-paper dark:stroke-paper',
   done: 'fill-ink-muted stroke-ink-muted opacity-60',
@@ -52,6 +53,21 @@ function Bar({ bar, project, scale, y, today }: { bar: TimelineBar; project: str
   );
 }
 
+const TASK_BAR_HEIGHT = 9;
+
+/** A task that has a start date: a thinner bar than a milestone's, red when overdue and grey when done. */
+function TaskBar({ bar, project, scale, y, today }: { bar: TimelineTaskBar; project: string; scale: Scale; y: number; today: string }) {
+  const x = scale.start(bar.from);
+  const state = !OPEN_STATUSES.includes(bar.status) ? 'done' : bar.dueDate < today ? 'overdue' : 'due';
+  const span = bar.startDate === bar.dueDate ? formatDay(bar.dueDate, today) : `${formatDay(bar.startDate, today)} to ${formatDay(bar.dueDate, today)}`;
+  const label = `${project}: task ${bar.title}, ${span}${state === 'due' ? '' : `, ${state}`}`;
+  return (
+    <rect role="img" aria-label={label} x={x} y={y - TASK_BAR_HEIGHT / 2} width={Math.max(scale.end(bar.to) - x, 3)} height={TASK_BAR_HEIGHT} rx={4} className={DOT_FILL[state]}>
+      <title>{label}</title>
+    </rect>
+  );
+}
+
 function Dot({ group, project, scale, y, today }: { group: DotGroup; project: string; scale: Scale; y: number; today: string }) {
   const count = group.tasks.length;
   const state = group.state === 'overdue' ? ', overdue' : group.state === 'done' ? ', done' : '';
@@ -84,12 +100,13 @@ function Row({ layout, scale, today }: { layout: RowLayout; scale: Scale; today:
         </text>
       </Link>
       {row.bars.map((bar, lane) => <Bar key={bar.milestoneId} bar={bar} project={row.name} scale={scale} y={laneY(layout, lane)} today={today} />)}
+      {layout.taskLanes.map((lane, index) => lane.map((bar) => <TaskBar key={bar.taskId} bar={bar} project={row.name} scale={scale} y={laneY(layout, layout.taskLane + index)} today={today} />))}
       {layout.dots.map((group) => <Dot key={group.date} group={group} project={row.name} scale={scale} y={laneY(layout, layout.dotLane)} today={today} />)}
     </g>
   );
 }
 
-/** A date axis across, a row per project: milestones as bars, due tasks as dots, and a line for today. */
+/** A date axis across, a row per project: milestones as bars, started tasks as thinner bars, due tasks as dots, and a line for today. */
 export function TimelineChart({ timeline, zoom }: { timeline: Timeline; zoom: Zoom }) {
   const { from, to, today } = timeline;
   const scale = dayScale(from, to);

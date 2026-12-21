@@ -44,6 +44,7 @@ describe('/projects/:id', () => {
     renderRoute(`/projects/${project.id}`);
     expect(await screen.findByRole('heading', { level: 1, name: 'Eluvo' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'All projects' })).toHaveAttribute('href', '/projects');
+    expect(screen.getByRole('link', { name: 'Gantt chart' })).toHaveAttribute('href', `/projects/${project.id}/gantt`);
     const brief = screen.getByRole('region', { name: 'Brief' });
     expect(within(brief).getByText('Amber')).toBeInTheDocument();
     expect(brief).toHaveTextContent('Partner');

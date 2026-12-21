@@ -6,7 +6,7 @@ import { renderRoute, renderWithProviders } from '../test/render';
 import { stubFetch, json, failure } from '../test/fetch';
 import { SETTINGS } from '../test/fixtures';
 import { TimelineChart } from '../components/timeline/TimelineChart';
-import { AXIS_HEIGHT, LABEL_WIDTH, LANE, PAD, ROW_PAD, WIDTH, axisTicks, dayScale, groupDots, layoutRows } from '../components/timeline/layout';
+import { AXIS_HEIGHT, LABEL_WIDTH, LANE, PAD, ROW_PAD, WIDTH, axisTicks, dayScale, groupDots, layoutRows, packLanes } from '../components/timeline/layout';
 import type { Timeline, TimelineRow } from '../shared/exec/recordViews';
 
 const TODAY = '2026-12-13';
@@ -15,7 +15,7 @@ const TO = '2026-12-26';
 /** 14 days across the plotting width. */
 const DAY = (WIDTH - PAD - LABEL_WIDTH) / 14;
 
-const row = (overrides: Partial<TimelineRow> = {}): TimelineRow => ({ projectId: 'p1', name: 'Eluvo', area: 'partner', rag: 'amber', bars: [], dots: [], ...overrides });
+const row = (overrides: Partial<TimelineRow> = {}): TimelineRow => ({ projectId: 'p1', name: 'Eluvo', area: 'partner', rag: 'amber', bars: [], dots: [], taskBars: [], ...overrides });
 
 const eluvo = row({
   bars: [
@@ -74,6 +74,34 @@ describe('timeline layout', () => {
     expect(rows[0]).toMatchObject({ y: AXIS_HEIGHT, height: 3 * LANE + 2 * ROW_PAD, dotLane: 2 });
     expect(rows[1]).toMatchObject({ y: AXIS_HEIGHT + 3 * LANE + 2 * ROW_PAD, height: LANE + 2 * ROW_PAD });
     expect(height).toBe(AXIS_HEIGHT + 4 * LANE + 4 * ROW_PAD + PAD);
+  });
+});
+
+describe('task bars on the timeline', () => {
+  const taskBar = (taskId: string, from: string, to: string, status: 'later' | 'done' = 'later') => ({ taskId, title: `Task ${taskId}`, status, startDate: from, dueDate: to, from, to });
+  const started = row({
+    bars: eluvo.bars,
+    dots: [{ taskId: 't1', title: 'Sign off the wording', status: 'waiting', date: '2026-12-17' }],
+    taskBars: [taskBar('a', '2026-12-13', '2026-12-15'), taskBar('b', '2026-12-14', '2026-12-16'), taskBar('c', '2026-12-16', '2026-12-18', 'done')],
+  });
+
+  it('packs bars that do not overlap into one lane', () => {
+    expect(packLanes(started.taskBars).map((lane) => lane.map((bar) => bar.taskId))).toEqual([['a', 'c'], ['b']]);
+    expect(packLanes([])).toEqual([]);
+  });
+
+  it('gives the task bars their lanes between the milestones and the dots', () => {
+    const { rows } = layoutRows([started], TODAY);
+    expect(rows[0]).toMatchObject({ height: 5 * LANE + 2 * ROW_PAD, taskLane: 2, dotLane: 4 });
+  });
+
+  it('draws a started task as a bar from its start to its due date, and says so', () => {
+    renderWithProviders(<MemoryRouter><TimelineChart timeline={timeline({ rows: [started], today: '2026-12-17' })} zoom="week" /></MemoryRouter>);
+    const bar = screen.getByRole('img', { name: 'Eluvo: task Task b, Mon 14 Dec to Wed 16 Dec, overdue' });
+    expect(Number(bar.getAttribute('x'))).toBeCloseTo(LABEL_WIDTH + DAY);
+    expect(Number(bar.getAttribute('width'))).toBeCloseTo(3 * DAY);
+    expect(screen.getByRole('img', { name: 'Eluvo: task Task c, Wed 16 Dec to Fri 18 Dec, done' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Eluvo: task Sign off the wording, due Thu 17 Dec' })).toBeInTheDocument();
   });
 });
 

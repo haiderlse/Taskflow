@@ -39,7 +39,7 @@ export function timelineRouter(db: Database.Database, clock: () => string = nowI
   return router;
 }
 
-/** Full-text search over projects, milestones, tasks and updates. */
+/** Full-text search over projects, milestones, tasks, updates and people. */
 export function searchRouter(db: Database.Database): Router {
   const router = Router();
   router.get('/', (req, res) => ok(res, search(db, searchQuerySchema.parse(req.query).q)));

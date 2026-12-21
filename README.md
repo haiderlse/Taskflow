@@ -228,7 +228,7 @@ still is. A browser write is taken only from the app's own pages. Each key is
 limited to 300 requests a minute.
 
 - **AI agents (MCP):** `npm run mcp` is a connector for Hermes and Claude Code.
-  How to register it, and its twelve tools: `server/mcp/README.md`.
+  How to register it, and its tools: `server/mcp/README.md`.
 - **A public address for apps:** the steps for `api.taskflow.theclarus.org` are
   in `docs/public-api-hostname.md`. They are not applied yet.
 

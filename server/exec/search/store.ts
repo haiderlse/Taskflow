@@ -16,7 +16,7 @@ export function toFtsQuery(text: string): string | null {
   return words.length > 0 ? words.map((word) => `"${word.replaceAll('"', '""')}"*`).join(' ') : null;
 }
 
-/** Best matches first, across project names, goals and context, milestones, tasks and updates. */
+/** Best matches first, across project names, goals and context, milestones, tasks, updates and people. */
 export function search(db: Database.Database, text: string): SearchResult[] {
   const query = toFtsQuery(text);
   if (query === null) return [];

@@ -68,12 +68,13 @@ async function eluvo() {
 const taskOf = async (id: string) => ((await request(app).get(`${API}/tasks`)).body.data as Task[]).find((task) => task.id === id) as Task;
 
 describe('the tool list', () => {
-  it('offers the nineteen tools, each saying what it is for', async () => {
+  it('offers the twenty-two tools, each saying what it is for', async () => {
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name)).toEqual([
       'capture', 'get_task', 'add_task_update',
       'get_portfolio', 'get_project_brief', 'search', 'list_tasks', 'list_projects', 'create_project', 'create_milestone', 'update_milestone',
       'create_task', 'update_task', 'add_task_dependency', 'remove_task_dependency', 'add_update', 'chase', 'get_timeline', 'list_proposals',
+      'list_people', 'get_person', 'upsert_person',
     ]);
     for (const tool of tools) expect([tool.name, (tool.description ?? '').length > 60]).toEqual([tool.name, true]);
     for (const name of ['update_task', 'chase', 'update_milestone', 'add_task_dependency', 'remove_task_dependency']) expect(TOOLS.find((tool) => tool.name === name)?.description).toContain("Waiting for Ali's approval");
@@ -423,7 +424,7 @@ describe('the server as an agent starts it', () => {
     const key = await newKey('claude-code', ['read']);
     const mcp = new Client({ name: 'test', version: '1' });
     await mcp.connect(start({ TASKFLOW_API_KEY: key, TASKFLOW_API_URL: baseUrl }));
-    expect((await mcp.listTools()).tools).toHaveLength(19);
+    expect((await mcp.listTools()).tools).toHaveLength(22);
     expect(mcp.getInstructions()).toContain('get_portfolio first');
     const portfolio = await call('get_portfolio', {}, mcp);
     expect(portfolio.isError).toBe(false);

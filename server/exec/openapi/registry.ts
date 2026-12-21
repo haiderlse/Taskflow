@@ -9,6 +9,7 @@ import * as r from '../../../src/shared/exec/reviewSchemas';
 import * as d from '../../../src/shared/exec/deepWorkSchemas';
 import * as c from '../../../src/shared/exec/captureSchemas';
 import * as dep from '../../../src/shared/exec/dependencySchemas';
+import * as pe from '../../../src/shared/exec/peopleSchemas';
 
 export type RouteDoc = {
   method: 'get' | 'post' | 'patch' | 'put' | 'delete';
@@ -61,7 +62,7 @@ export const ROUTES: RouteDoc[] = [
   { method: 'delete', path: '/milestones/:id', tag: 'record', summary: 'Delete a milestone; its tasks stay in the project', response: id, proposes: 'always' },
   { method: 'patch', path: '/updates/:id', tag: 'record', summary: 'Correct the text or kind of an update', body: p.updatePatchSchema, response: p.updateSchema, proposes: NOT_OWN },
   { method: 'get', path: '/timeline', tag: 'record', summary: 'Milestone bars and due tasks between two dates, one row per project', query: v.timelineQuerySchema, response: v.timelineSchema },
-  { method: 'get', path: '/search', tag: 'record', summary: 'Full-text search over projects, milestones, tasks and updates', query: v.searchQuerySchema, response: z.array(v.searchResultSchema) },
+  { method: 'get', path: '/search', tag: 'record', summary: 'Full-text search over projects, milestones, tasks, updates and people; each result says which it is', query: v.searchQuerySchema, response: z.array(v.searchResultSchema) },
 
   // ---- Tasks ----
   { method: 'post', path: '/capture', tag: 'tasks', summary: 'The one door in: file an ask into the inbox with where it came from. A source (kind + externalId) is never filed twice: a repeat answers 200 with the task it already made, recording `update` as its latest news; `task` is null when Ali deleted it', body: c.captureSchema, response: c.captureResultSchema, status: 201 },
@@ -79,6 +80,13 @@ export const ROUTES: RouteDoc[] = [
   { method: 'delete', path: '/tasks/:id/dependencies/:blockedById', tag: 'tasks', summary: 'Stop the task waiting on another task', response: dep.taskDependenciesSchema, proposes: NOT_OWN },
   { method: 'get', path: '/tasks/:id/events', tag: 'history', summary: 'Everything that changed on a task, newest first', response: z.array(e.eventSchema) },
   { method: 'delete', path: '/tasks/:id', tag: 'tasks', summary: 'Delete an inbox item (anything else is killed, not deleted)', response: id, proposes: 'always' },
+
+  // ---- People ----
+  { method: 'get', path: '/people', tag: 'people', summary: 'Everyone Ali works with, by name, each with how many open asks came from them and how many tasks wait on them', response: z.array(pe.personSummarySchema) },
+  { method: 'post', path: '/people', tag: 'people', summary: 'Add a person. Refused (409) when someone already goes by the name or an alias', body: pe.personCreateSchema, response: pe.personRecordSchema, status: 201 },
+  { method: 'post', path: '/people/upsert', tag: 'people', summary: 'By name: add the person, or update whoever already goes by it (as a name or an alias). On an update the stored name stays, aliases are added and other sent fields replace; `created` says which happened', body: pe.personUpsertSchema, response: pe.personUpsertResultSchema, proposes: `when it would change a person the key did not add in the last 24 hours` },
+  { method: 'get', path: '/people/:id', tag: 'people', summary: 'A person with the open tasks they asked for and the tasks waiting on them. A task belongs to a person when its askedBy or ownerName reads as their name or an alias, in any case', response: pe.personDetailSchema },
+  { method: 'patch', path: '/people/:id', tag: 'people', summary: 'Change a person. Send only the fields that change; `aliases` replaces the whole list', body: pe.personPatchSchema, response: pe.personRecordSchema, proposes: NOT_OWN },
 
   // ---- History ----
   { method: 'get', path: '/events', tag: 'history', summary: 'The change history, newest first', query: e.eventListQuerySchema, response: z.array(e.eventSchema) },

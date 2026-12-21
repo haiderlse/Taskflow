@@ -17,12 +17,14 @@ export type ExecTable =
   | 'deep_work_blocks'
   | 'milestones'
   | 'updates'
-  | 'sources';
+  | 'sources'
+  | 'people';
 
 /** Tables with a column that holds JSON. Reading or writing one of them must name the table. */
 const SPECS: Partial<Record<ExecTable, FieldSpec>> = {
   projects: { json: ['people', 'links'], dates: [], bools: [] },
   tasks: { json: ['tags'], dates: [], bools: [] },
+  people: { json: ['aliases'], dates: [], bools: [] },
 };
 
 const specOf = (table?: ExecTable): FieldSpec => (table && SPECS[table]) || PLAIN;

@@ -6,18 +6,21 @@ import type { Milestone, Update } from '../../../src/shared/exec/projectSchemas'
 import type { EntityType, Event } from '../../../src/shared/exec/eventSchemas';
 import type { ProposalChange } from '../../../src/shared/exec/accessSchemas';
 import { taskDependencyCreateSchema } from '../../../src/shared/exec/dependencySchemas';
+import { personPatchSchema, personUpsertSchema, type PersonRecord } from '../../../src/shared/exec/peopleSchemas';
+import { upsertPatch } from '../../../src/shared/exec/people';
 
 /**
  * What a key with the `propose` scope may do at once, and what waits for Ali.
  *
- * At once: capture an ask, create a project, milestone or task, add an update
+ * At once: capture an ask, create a project, milestone, task or person, add an update
  * (to a project's log, or the one line of latest news on any task), chase, and change
  * an item the same key created in the last 24 hours ("its own fresh items"),
  * which is how it files a new task and gives it a first due date.
  *
  * Waits for Ali on an item the key did not just create: any change at all
  * (making a task wait on another, or stop waiting, included), named by its sensitive part (a due date, a milestone's dates or status, a
- * project's RAG, goal or status).
+ * project's RAG, goal or status). A person the key did not just add is changed
+ * the same way, by a patch or by an upsert that finds them.
  *
  * Waits for Ali always, the key's own items included: closing or killing a
  * task, tying a task to a weekly outcome, a Must Ship or a day, deleting,
@@ -35,6 +38,9 @@ export type Lookup = {
   project: (id: string) => Project | null;
   milestone: (id: string) => Milestone | null;
   update: (id: string) => Update | null;
+  person: (id: string) => PersonRecord | null;
+  /** Whoever goes by this name, as a name or an alias. */
+  personNamed: (name: string) => PersonRecord | null;
   event: (id: string) => Event | null;
   /** True when the caller created this item less than 24 hours ago. */
   ownFresh: (type: EntityType, id: string) => boolean;
@@ -81,6 +87,10 @@ function subjectOf(type: EntityType, id: string, lookup: Lookup): Subject | null
   if (type === 'milestone') {
     const milestone = lookup.milestone(id);
     return milestone && { type, id, label: `milestone ${quote(milestone.title)}`, row: milestone };
+  }
+  if (type === 'person') {
+    const person = lookup.person(id);
+    return person && { type, id, label: `person ${quote(person.name)}`, row: person };
   }
   const update = lookup.update(id);
   return update && { type, id, label: `an update of ${update.occurredAt.slice(0, 10)}`, row: update };
@@ -282,12 +292,22 @@ const RULES: Rule[] = [
       summary: (s, changes, own) => summarise(s, changes, own, () => null),
     }),
   },
+  {
+    method: 'PATCH',
+    pattern: /^\/people\/([^/]+)$/,
+    type: 'person',
+    read: (body, subject) => ({
+      changes: changesOf(personPatchSchema.parse(body), subject.row),
+      summary: (s, changes, own) => summarise(s, changes, own, () => null),
+    }),
+  },
 ];
 
 /** Creating is always the app's to do; the item it creates is then its own for a day. */
 const CREATES: { method: string; pattern: RegExp; under?: EntityType }[] = [
   { method: 'POST', pattern: /^\/projects$/ },
   { method: 'POST', pattern: /^\/tasks$/ },
+  { method: 'POST', pattern: /^\/people$/ },
   // Capture only ever makes an inbox item, and news on a task is the app's to report.
   { method: 'POST', pattern: /^\/capture$/ },
   { method: 'POST', pattern: /^\/tasks\/([^/]+)\/updates$/, under: 'task' },
@@ -296,6 +316,7 @@ const CREATES: { method: string; pattern: RegExp; under?: EntityType }[] = [
 ];
 
 const UNDO = /^\/events\/([^/]+)\/undo$/;
+const UPSERT = /^\/people\/upsert$/;
 
 const clean = (path: string): string => (path.length > 1 ? path.replace(/\/+$/, '') : path);
 
@@ -312,6 +333,18 @@ function undoSubject(request: GateRequest, lookup: Lookup): { event: Event; subj
   const match = request.method === 'POST' ? UNDO.exec(clean(request.path)) : null;
   const event = match ? lookup.event(match[1]) : null;
   return event ? { event, subject: subjectOf(event.entityType, event.entityId, lookup) } : null;
+}
+
+/**
+ * An upsert names its person in the body, not the path. Null when the request
+ * is not one; no subject when nobody goes by the name, so it is a creation.
+ */
+function readUpsert(request: GateRequest, lookup: Lookup): { subject: Subject | null; changes: ProposalChange[] } | null {
+  if (request.method !== 'POST' || !UPSERT.test(clean(request.path))) return null;
+  const input = personUpsertSchema.parse(request.body);
+  const person = lookup.personNamed(input.name);
+  if (!person) return { subject: null, changes: [] };
+  return { subject: subjectOf('person', person.id, lookup), changes: changesOf(upsertPatch(person, input), person) };
 }
 
 const undoChanges = (event: Event): ProposalChange[] =>
@@ -331,11 +364,18 @@ export function judge(request: GateRequest, lookup: Lookup): Verdict {
     return propose(`Undo a change to ${undo.subject?.label ?? `a deleted ${undo.event.entityType}`} (${list(undoChanges(undo.event)) || undo.event.kind})`);
   }
 
+  const upsert = readUpsert(request, lookup);
+  if (upsert) {
+    const { subject, changes } = upsert;
+    if (!subject || changes.length === 0 || lookup.ownFresh('person', subject.id)) return DIRECT;
+    return propose(`Change ${list(changes)} of ${subject.label}`);
+  }
+
   const found = findRule(request);
   if (!found) {
     return {
       kind: 'forbidden',
-      message: 'a key with the propose scope can change only projects, milestones, tasks and updates; this needs Ali or a key with the write scope',
+      message: 'a key with the propose scope can change only projects, milestones, tasks, updates and people; this needs Ali or a key with the write scope',
     };
   }
   const subject = subjectOf(found.rule.type, found.id, lookup);
@@ -350,6 +390,8 @@ export function preview(request: GateRequest, lookup: Lookup): Preview {
   try {
     const undo = undoSubject(request, lookup);
     if (undo) return { target: undo.subject?.label ?? null, changes: undoChanges(undo.event) };
+    const upsert = readUpsert(request, lookup);
+    if (upsert) return { target: upsert.subject?.label ?? null, changes: upsert.changes };
     const found = findRule(request);
     const subject = found ? subjectOf(found.rule.type, found.id, lookup) : null;
     if (!found || !subject) return { target: null, changes: [] };

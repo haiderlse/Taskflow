@@ -8,13 +8,14 @@ import { ragLine } from '../projects/store';
 import { requiresOwner } from '../tasks/transitions';
 import { restoreBlockers } from '../tasks/dependencies';
 import { takeBackNext } from '../tasks/repeat';
+import { takenBy } from '../people/store';
 import type { EntityType, Event } from '../../../src/shared/exec/eventSchemas';
 import { OPEN_STATUSES, type Task, type TaskStatus } from '../../../src/shared/exec/schemas';
 
 type Fields = Record<string, unknown>;
 
 /** A literal map, so a table name never comes from a request or a stored event. */
-const TABLES: Record<EntityType, ExecTable> = { project: 'projects', milestone: 'milestones', task: 'tasks', update: 'updates' };
+const TABLES: Record<EntityType, ExecTable> = { project: 'projects', milestone: 'milestones', task: 'tasks', update: 'updates', person: 'people' };
 
 const conflict = (message: string, details?: unknown) => new ApiError(409, 'CONFLICT', message, details);
 
@@ -75,6 +76,10 @@ function assertRestorable(db: Database.Database, event: Event, result: Fields): 
         throw conflict('the milestone this would put the task back in belongs to another project now; move the task back first', related());
       }
     }
+  }
+  if (event.entityType === 'person') {
+    const other = takenBy(db, { name: String(result.name), aliases: Array.isArray(result.aliases) ? (result.aliases as string[]) : [] }, event.entityId);
+    if (other) throw conflict(`${other.name} goes by that name or alias now, so it cannot be given back`, { personId: other.id });
   }
   if (event.entityType === 'milestone' && !exists(db, 'projects', result.projectId)) {
     throw conflict('the project of this milestone no longer exists');

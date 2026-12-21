@@ -14,7 +14,7 @@ In Taskflow open **Settings → API keys**, give the app a name (`hermes`,
 | Scope | What the agent can do |
 |---|---|
 | `read` | Read everything; change nothing |
-| `propose` (the one to use for an agent) | Read; capture into the inbox; create projects, milestones and tasks; add updates; chase; change and link the items it created in the last 24 hours. Closing or killing a task, moving a due date, changing a milestone's dates, status or place, changing a project's RAG, goal or status, linking or unlinking a task it did not just create, deleting and undoing all become proposals that wait for Ali |
+| `propose` (the one to use for an agent) | Read; capture into the inbox; create projects, milestones and tasks; add people; add updates; chase; change and link the items it created in the last 24 hours. Closing or killing a task, moving a due date, changing a milestone's dates, status or place, changing a project's RAG, goal or status, linking or unlinking a task it did not just create, changing a person it did not just add, deleting and undoing all become proposals that wait for Ali |
 | `write` | Everything Ali can do, except hand out keys and decide proposals |
 
 The key is shown once. One key per app: the name is how the app appears in the
@@ -82,7 +82,7 @@ mcp_servers:
       TASKFLOW_API_KEY: tf_your_key_here
 ```
 
-Restart Hermes and its tool list should show the nineteen tools below, prefixed
+Restart Hermes and its tool list should show the twenty-two tools below, prefixed
 with the server name. If your Hermes version names the section differently,
 the three values are what matter.
 
@@ -174,7 +174,7 @@ address for an assistant not built in. Keys made by hand keep working as before.
 |---|---|---|
 | `get_portfolio` | Every project by area, with RAG, next move, current milestone and counts | no |
 | `get_project_brief` | One project in full: markdown, or JSON with ids | no |
-| `search` | Full-text search over projects, milestones, tasks and updates | no |
+| `search` | Full-text search over projects, milestones, tasks, updates and people; each result says which it is | no |
 | `list_tasks` | Tasks by project, milestone, status, overdue, owed to Ali | no |
 | `list_projects` | Every project with id, area, status, RAG and open tasks; filter by area, status or part of the name | no |
 | `get_timeline` | Dated milestones and due tasks between two dates | no |
@@ -191,6 +191,9 @@ address for an assistant not built in. Keys made by hand keep working as before.
 | `update_task` | Changes a task, its acceptance criteria included | yes when it closes or kills the task or ties it to a weekly outcome, a Must Ship or a day; and for any change (a due date included) to a task this key did not create in the last 24 hours |
 | `add_task_dependency` | Makes a task wait on another (`blockedBy`); a loop is refused | yes for a task this key did not create in the last 24 hours |
 | `remove_task_dependency` | Stops a task waiting on another | yes for a task this key did not create in the last 24 hours |
+| `list_people` | Everyone Taskflow knows, with role, organisation, other names, and how many open asks came from each and how many tasks wait on each | no |
+| `get_person` | One person by id, name or alias: their details, the open tasks they asked for and the tasks waiting on them | no |
+| `upsert_person` | Adds a person, or updates the one who already goes by the name: aliases are added, role, organisation and notes replace | no to add; yes to change a person this key did not add in the last 24 hours |
 
 When a change waits, the tool answers `Waiting for Ali's approval: <what>` and
 nothing has changed. Ali sees it under **Proposals** (a count appears in the
@@ -236,6 +239,15 @@ Ali's, the change waits for him.
 | `Taskflow refused this (UNAUTHORIZED)` | The key is mistyped or was revoked: make a new one |
 | `Taskflow is not reachable at …` | The API is not running: `systemctl --user status taskflow-api` |
 | `Taskflow refused this (FORBIDDEN): this key can only read` | The key has the `read` scope |
+
+## People
+
+A person has a name, other names they go by (`aliases`), an organisation, a role and notes. Nothing on a task
+points at a person: a task belongs to one when its "asked by" (`askedBy`) or "waiting on" (`ownerName`,
+`waitingOn` in `create_task`) reads as the person's name or an alias, in any case. So write those names the way
+the person is known, or add the spelling that mail uses as an alias with `upsert_person`. Two people never share
+a name or an alias; the API refuses it (409) and names who has it. People are never made from the names already
+on tasks: add the ones worth knowing.
 
 ## Categories
 

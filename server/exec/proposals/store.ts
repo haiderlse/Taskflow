@@ -5,6 +5,7 @@ import { getProject } from '../projects/store';
 import { getMilestone } from '../milestones/store';
 import { getUpdate } from '../updates/store';
 import { getEvent } from '../events/store';
+import { findPersonByName, getPerson } from '../people/store';
 import type { EntityType } from '../../../src/shared/exec/eventSchemas';
 import type { Proposal, ProposalStatus, ProposalView, ProposedRequest } from '../../../src/shared/exec/accessSchemas';
 import { preview, type Lookup } from './gate';
@@ -47,6 +48,8 @@ export function lookupFor(db: Database.Database, actor: string, now: string): Lo
     project: (id) => getProject(db, id),
     milestone: (id) => getMilestone(db, id),
     update: (id) => getUpdate(db, id),
+    person: (id) => getPerson(db, id),
+    personNamed: (name) => findPersonByName(db, name),
     event: (id) => getEvent(db, id),
     ownFresh: (type: EntityType, id: string) => {
       const row = created.get(type, id) as { actor: string; at: string } | undefined;

@@ -1,5 +1,7 @@
 /** Every query key prefix in one place, so hooks can refresh each other without import cycles. */
 export const tasksKey = ['exec', 'tasks'] as const;
+/** Under the tasks key: a person's page lists tasks, so any task write refreshes it. */
+export const peopleKey = [...tasksKey, 'people'] as const;
 export const settingsKey = ['exec', 'settings'] as const;
 export const projectsKey = ['exec', 'projects'] as const;
 export const weeksKey = ['exec', 'weeks'] as const;

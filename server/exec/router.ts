@@ -18,6 +18,7 @@ import { updatesRouter } from './routes/updates';
 import { eventsRouter } from './routes/events';
 import { portfolioRouter, timelineRouter, searchRouter } from './routes/portfolio';
 import { keysRouter } from './routes/keys';
+import { peopleRouter } from './routes/people';
 import { proposalGate, proposalsRouter } from './routes/proposals';
 import { createRunner } from './proposals/run';
 import { authenticate, enforceScope, isRead, type AuthOptions } from './auth/caller';
@@ -72,6 +73,7 @@ export function execMounts(db: Database.Database, router: Router, clock: () => s
     ['/portfolio', portfolioRouter(db, clock)],
     ['/timeline', timelineRouter(db, clock)],
     ['/search', searchRouter(db)],
+    ['/people', peopleRouter(db, clock)],
     ['/keys', keysRouter(db, clock)],
     // An approved proposal is run back through this same router.
     ['/proposals', proposalsRouter(db, createRunner(router), clock)],

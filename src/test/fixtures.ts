@@ -4,6 +4,7 @@ import type { Outcome, Project, ProjectSummary, Settings, Task, Week, WeekLookup
 import type { Milestone, Update } from '../shared/exec/projectSchemas';
 import type { Event } from '../shared/exec/eventSchemas';
 import type { Brief } from '../shared/exec/recordViews';
+import type { PersonSummary } from '../shared/exec/peopleSchemas';
 
 export const SETTINGS: Settings = {
   timezone: 'Asia/Karachi',
@@ -277,3 +278,21 @@ export const makeScoreboard = (overrides: Partial<Scoreboard> = {}): Scoreboard 
   strip: ['2026-09-21', '2026-09-22', '2026-09-23', '2026-09-24', '2026-09-25'].map((date) => ({ date, status: null })),
   ...overrides,
 });
+
+/** A person as the list returns them: no aliases, nothing open, unless overridden. */
+export function makePerson(overrides: Partial<PersonSummary> = {}): PersonSummary {
+  counter += 1;
+  return {
+    id: `a0000000-0000-4000-8000-${String(counter).padStart(12, '0')}`,
+    name: `Person ${counter}`,
+    aliases: [],
+    org: '',
+    role: '',
+    notes: '',
+    createdAt: STAMP,
+    updatedAt: STAMP,
+    openAsks: 0,
+    openWaiting: 0,
+    ...overrides,
+  };
+}

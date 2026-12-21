@@ -8,6 +8,7 @@ import { MIGRATIONS_DIR, currentVersion, migrate } from '../db/migrate';
 
 const T0 = '2026-12-18T03:00:00.000Z';
 let dir: string;
+let upTo8: string;
 let db: Database.Database;
 
 const task = (id: string, extra: Record<string, string | null> = {}) => {
@@ -20,6 +21,8 @@ const task = (id: string, extra: Record<string, string | null> = {}) => {
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'exec-008-'));
   for (const file of readdirSync(MIGRATIONS_DIR).filter((name) => name < '008')) copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
+  upTo8 = mkdtempSync(join(tmpdir(), 'exec-008b-'));
+  for (const file of readdirSync(MIGRATIONS_DIR).filter((name) => name < '009')) copyFileSync(join(MIGRATIONS_DIR, file), join(upTo8, file));
   db = openExecDb(':memory:');
   migrate(db, dir);
   task('t1', { repeat: 'daily' });
@@ -28,12 +31,13 @@ beforeEach(() => {
 afterEach(() => {
   db.close();
   rmSync(dir, { recursive: true, force: true });
+  rmSync(upTo8, { recursive: true, force: true });
 });
 
 describe('008_task_categories', () => {
   it('takes a version-7 database to version 8 and leaves every task uncategorised', () => {
     expect(currentVersion(db)).toBe(7);
-    expect(migrate(db, MIGRATIONS_DIR).map((m) => m.version)).toEqual([8]);
+    expect(migrate(db, upTo8).map((m) => m.version)).toEqual([8]);
     expect(db.prepare('SELECT title, repeat, type, area, tags FROM tasks').all()).toEqual([{ title: 'Task t1', repeat: 'daily', type: null, area: null, tags: '[]' }]);
   });
 

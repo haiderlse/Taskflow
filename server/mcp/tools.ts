@@ -72,7 +72,7 @@ function detail(data: unknown): string {
   const { task, sources, blockedBy, blocks, linkedNotes } = data as TaskDetail;
   const lines = [
     `${task.title} (id ${task.id})`,
-    `Status: ${task.status}${task.dueDate ? ` · due ${task.dueDate}` : ''}${task.askedBy ? ` · asked by ${task.askedBy}` : ''}${task.ownerName ? ` · with ${task.ownerName}` : ''}${task.followUpDate ? ` · chase on ${task.followUpDate}` : ''}`,
+    `Status: ${task.status}${task.startDate ? ` · starts ${task.startDate}` : ''}${task.dueDate ? ` · due ${task.dueDate}` : ''}${task.askedBy ? ` · asked by ${task.askedBy}` : ''}${task.ownerName ? ` · with ${task.ownerName}` : ''}${task.followUpDate ? ` · chase on ${task.followUpDate}` : ''}`,
     ...(task.repeat ? [`Repeats: ${describeRepeat(task.repeat)} (${task.repeat})`] : []),
     ...categoryLine(task),
     ...(task.lastUpdate ? [`Latest update (${task.lastUpdateAt?.slice(0, 10) ?? ''}): ${task.lastUpdate}`] : []),
@@ -267,11 +267,12 @@ export const TOOLS: Tool[] = [
   {
     name: 'create_task',
     description:
-      'Create a task, optionally straight into a project and milestone with a due date, acceptance criteria and the tasks it waits on. Done at once. Use `waitingOn` (a person\'s name) for something another person owes Ali. Without a project the task lands in Ali\'s inbox for him to sort. Search first so the same task is not made twice.',
+      'Create a task, optionally straight into a project and milestone with a start date and a due date, acceptance criteria and the tasks it waits on. Done at once. Use `waitingOn` (a person\'s name) for something another person owes Ali. Without a project the task lands in Ali\'s inbox for him to sort. Search first so the same task is not made twice.',
     input: {
       title: z.string().min(1).max(200),
       projectId: id.optional(),
       milestoneId: id.optional().describe('Must belong to the project'),
+      startDate: date.optional().describe('When work on it starts; never after dueDate'),
       dueDate: date.optional(),
       waitingOn: z.string().min(1).max(120).optional(),
       followUpDate: date.optional().describe('When to chase, for a task with waitingOn'),
@@ -295,7 +296,7 @@ export const TOOLS: Tool[] = [
       if (captured.kind !== 'ok') return answer(captured);
       const task = captured.data as Task;
       const filing = {
-        ...pick(args, ['projectId', 'milestoneId', 'dueDate', 'followUpDate', 'repeat', 'type', 'area', 'tags']),
+        ...pick(args, ['projectId', 'milestoneId', 'startDate', 'dueDate', 'followUpDate', 'repeat', 'type', 'area', 'tags']),
         ...(args.acceptanceCriteria !== undefined ? { expectedOutput: args.acceptanceCriteria } : {}),
         ...(args.waitingOn !== undefined ? { status: 'waiting', ownerName: args.waitingOn } : args.projectId !== undefined ? { status: 'later' } : {}),
       };
@@ -321,12 +322,13 @@ export const TOOLS: Tool[] = [
   },
   {
     name: 'update_task',
-    description: `Change a task: title, notes, acceptance criteria, status, due date, project, milestone, owner, repeat rule, type, area, tags. ${PROPOSALS} For a task: closing it (done) or killing it, always; and any change, a due date included, to a task this key did not create in the last 24 hours.`,
+    description: `Change a task: title, notes, acceptance criteria, status, start date, due date, project, milestone, owner, repeat rule, type, area, tags. ${PROPOSALS} For a task: closing it (done) or killing it, always; and any change, a due date included, to a task this key did not create in the last 24 hours.`,
     input: {
       taskId: id,
       title: z.string().min(1).max(200).optional(),
       notes: z.string().max(4000).optional(),
       status: z.enum(TASK_STATUSES).optional(),
+      startDate: date.nullable().optional().describe('When work on it starts; never after dueDate. null clears it'),
       dueDate: date.nullable().optional().describe('null clears it'),
       projectId: id.nullable().optional(),
       milestoneId: id.nullable().optional(),
@@ -341,7 +343,7 @@ export const TOOLS: Tool[] = [
     },
     run: async (args, api) => {
       const patch = {
-        ...pick(args, ['title', 'notes', 'status', 'dueDate', 'projectId', 'milestoneId', 'ownerName', 'followUpDate', 'repeat', 'type', 'area', 'tags']),
+        ...pick(args, ['title', 'notes', 'status', 'startDate', 'dueDate', 'projectId', 'milestoneId', 'ownerName', 'followUpDate', 'repeat', 'type', 'area', 'tags']),
         ...(args.acceptanceCriteria !== undefined ? { expectedOutput: args.acceptanceCriteria } : {}),
       };
       if (Object.keys(patch).length === 0) return { text: 'Nothing to change: send at least one field besides taskId.', isError: true };

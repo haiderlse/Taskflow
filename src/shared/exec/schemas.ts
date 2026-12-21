@@ -37,6 +37,8 @@ export const taskSchema = z.object({
   mustShipId: uuid.nullable(),
   milestoneId: uuid.nullable(),
   scheduledDate: calendarDateSchema.nullable(),
+  /** When work on it starts; with the due date it makes the task's bar on a timeline. Never after the due date. */
+  startDate: calendarDateSchema.nullable(),
   dueDate: calendarDateSchema.nullable(),
   ownerName: z.string().nullable(),
   expectedOutput: z.string().nullable(),
@@ -75,6 +77,11 @@ export const taskCreateSchema = z.strictObject({
 });
 export type TaskCreate = z.infer<typeof taskCreateSchema>;
 
+/** A task's start is never after its due date; either may be missing. */
+export const START_AFTER_DUE = 'startDate must not be after dueDate';
+export const startsByDue = (value: { startDate?: string | null; dueDate?: string | null }): boolean =>
+  !value.startDate || !value.dueDate || value.startDate <= value.dueDate;
+
 /** Processing and disposition. Timestamps are never client-writable. */
 export const taskPatchSchema = z
   .strictObject({
@@ -87,6 +94,7 @@ export const taskPatchSchema = z
     mustShipId: uuid.nullable().optional(),
     milestoneId: uuid.nullable().optional(),
     scheduledDate: calendarDateSchema.nullable().optional(),
+    startDate: calendarDateSchema.nullable().optional(),
     dueDate: calendarDateSchema.nullable().optional(),
     ownerName: z.string().trim().min(1, 'owner is required').max(120).nullable().optional(),
     expectedOutput: z.string().max(2000).nullable().optional(),
@@ -98,7 +106,8 @@ export const taskPatchSchema = z
     area: areaSchema.nullable().optional(),
     tags: tagsSchema.optional(),
   })
-  .refine((patch) => Object.keys(patch).length > 0, 'nothing to change');
+  .refine((patch) => Object.keys(patch).length > 0, 'nothing to change')
+  .refine(startsByDue, START_AFTER_DUE);
 export type TaskPatch = z.infer<typeof taskPatchSchema>;
 
 export const taskRollSchema = z.strictObject({ date: calendarDateSchema });

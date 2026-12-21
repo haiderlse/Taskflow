@@ -10,7 +10,7 @@ import { listProjectSummaries, getProject, getProjectDetail, createProject, patc
 import { createMilestone, listMilestones } from '../milestones/store';
 import { addUpdate, listUpdates } from '../updates/store';
 import { listEvents } from '../events/store';
-import { loadBrief, loadHistory, todayOf } from '../portfolio/store';
+import { loadBrief, loadGantt, loadHistory, todayOf } from '../portfolio/store';
 import { briefQuerySchema } from '../../../src/shared/exec/recordViews';
 import { briefToMarkdown } from '../../../src/shared/exec/brief';
 
@@ -85,6 +85,13 @@ export function projectsRouter(db: Database.Database, clock: () => string = nowI
   });
 
   /** The same events with a title for everything they mention: what the project page shows. */
+  /** What the project's Gantt chart draws: milestones, tasks with their dates, and what waits on what. */
+  router.get('/:id/gantt', (req, res) => {
+    const gantt = loadGantt(db, req.params.id, todayOf(db, clock()));
+    if (!gantt) throw notFound();
+    ok(res, gantt);
+  });
+
   router.get('/:id/history', (req, res) => {
     const { limit } = eventListQuerySchema.pick({ limit: true }).parse(req.query);
     const history = loadHistory(db, req.params.id, limit);

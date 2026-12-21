@@ -11,7 +11,7 @@ import { takeBackNext } from '../tasks/repeat';
 import { takenBy } from '../people/store';
 import { restoreNoteLinks } from '../notes/store';
 import type { EntityType, Event } from '../../../src/shared/exec/eventSchemas';
-import { OPEN_STATUSES, type Task, type TaskStatus } from '../../../src/shared/exec/schemas';
+import { OPEN_STATUSES, startsByDue, type Task, type TaskStatus } from '../../../src/shared/exec/schemas';
 
 type Fields = Record<string, unknown>;
 
@@ -66,6 +66,9 @@ function assertRestorable(db: Database.Database, event: Event, result: Fields): 
         'undoing this alone would leave a delegated or waiting task with no owner; undo the status change made with it first',
         related()
       );
+    }
+    if (!startsByDue(result as { startDate?: string | null; dueDate?: string | null })) {
+      throw conflict('undoing this alone would leave the task starting after it is due; move its start date first', related());
     }
     if (result.projectId !== null && !exists(db, 'projects', result.projectId)) {
       throw conflict('the project this would put the task back in no longer exists');

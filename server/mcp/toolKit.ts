@@ -53,7 +53,7 @@ export const pick = (args: Record<string, unknown>, names: string[]): Record<str
   Object.fromEntries(names.filter((name) => args[name] !== undefined).map((name) => [name, args[name]]));
 
 export const taskLine = (task: Task): string =>
-  `${task.title} (id ${task.id}, ${task.status}${task.dueDate ? `, due ${task.dueDate}` : ''}${task.repeat ? `, repeats ${task.repeat}` : ''}${task.ownerName ? `, with ${task.ownerName}` : ''})`;
+  `${task.title} (id ${task.id}, ${task.status}${task.startDate ? `, starts ${task.startDate}` : ''}${task.dueDate ? `, due ${task.dueDate}` : ''}${task.repeat ? `, repeats ${task.repeat}` : ''}${task.ownerName ? `, with ${task.ownerName}` : ''})`;
 
 /** The notes tied to a task or a person, as the last lines of its answer; nothing when there are none. */
 export const linkedNoteLines = (notes: readonly NoteRef[] | undefined): string[] =>

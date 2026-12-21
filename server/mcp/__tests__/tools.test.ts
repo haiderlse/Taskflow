@@ -183,6 +183,19 @@ describe('writing at once', () => {
     expect((await taskOf(taskId)).followUpDate).toBe('2026-12-16');
   });
 
+  it('create_task and update_task take a start date, and a start after the due date is refused', async () => {
+    const created = await call('create_task', { title: 'Shoot the product photos', startDate: '2026-12-15', dueDate: '2026-12-20' });
+    expect(created.text).toMatch(/^Created task Shoot the product photos \(id [0-9a-f-]{36}, inbox, starts 2026-12-15, due 2026-12-20\)\.$/);
+    const taskId = idIn(created.text);
+    const moved = await call('update_task', { taskId, startDate: '2026-12-17' });
+    expect(moved.text).toContain('starts 2026-12-17, due 2026-12-20');
+    expect(await taskOf(taskId)).toMatchObject({ startDate: '2026-12-17', dueDate: '2026-12-20' });
+    const late = await call('update_task', { taskId, startDate: '2026-12-21' });
+    expect(late.isError).toBe(true);
+    expect(late.text).toContain('startDate must not be after dueDate');
+    expect((await call('update_task', { taskId, startDate: null })).text).not.toContain('starts');
+  });
+
   it('update_task changes a task the app created itself', async () => {
     const created = await call('create_task', { title: 'Draft the email' });
     const res = await call('update_task', { taskId: idIn(created.text), title: 'Draft the outreach email', dueDate: '2026-12-20' });

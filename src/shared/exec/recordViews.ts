@@ -85,12 +85,27 @@ export const timelineDotSchema = z.object({
 });
 export type TimelineDot = z.infer<typeof timelineDotSchema>;
 
+/** A task with a start date: drawn as a bar from its start to its due date (a start alone is one day). */
+export const timelineTaskBarSchema = z.object({
+  taskId: z.string(),
+  title: z.string(),
+  status: taskStatusSchema,
+  startDate: calendarDateSchema,
+  dueDate: calendarDateSchema,
+  /** The part inside the window. */
+  from: calendarDateSchema,
+  to: calendarDateSchema,
+});
+export type TimelineTaskBar = z.infer<typeof timelineTaskBarSchema>;
+
 export const timelineRowSchema = z.object({
   projectId: z.string(),
   name: z.string(),
   area: areaSchema,
   rag: ragSchema,
   bars: z.array(timelineBarSchema),
+  /** Tasks that have a start date; the rest of the dated tasks are in `dots`. */
+  taskBars: z.array(timelineTaskBarSchema),
   dots: z.array(timelineDotSchema),
 });
 export type TimelineRow = z.infer<typeof timelineRowSchema>;
@@ -104,6 +119,32 @@ export const timelineSchema = z.object({
 export type Timeline = z.infer<typeof timelineSchema>;
 
 export const TIMELINE_MAX_DAYS = 800;
+
+/** One task as the Gantt chart needs it. */
+export const ganttTaskSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  status: taskStatusSchema,
+  milestoneId: z.string().nullable(),
+  startDate: calendarDateSchema.nullable(),
+  dueDate: calendarDateSchema.nullable(),
+});
+export type GanttTask = z.infer<typeof ganttTaskSchema>;
+
+/** "taskId waits on blockedById"; both are tasks of the project. */
+export const ganttLinkSchema = z.object({ taskId: z.string(), blockedById: z.string() });
+export type GanttLink = z.infer<typeof ganttLinkSchema>;
+
+/** One project for its Gantt chart: milestones in order, every task that is not killed, and what waits on what. */
+export const ganttSchema = z.object({
+  projectId: z.string(),
+  name: z.string(),
+  today: calendarDateSchema,
+  milestones: z.array(milestoneSchema),
+  tasks: z.array(ganttTaskSchema),
+  links: z.array(ganttLinkSchema),
+});
+export type Gantt = z.infer<typeof ganttSchema>;
 
 const idList = z
   .string()

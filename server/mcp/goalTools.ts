@@ -109,7 +109,7 @@ export const GOAL_TOOLS: Tool[] = [
   },
   {
     name: 'upsert_goal',
-    description: `Add a goal, or change one. With \`goalId\` it changes that goal. Without it, the goal that already has this \`title\` (in any case) is changed, and when there is none a new goal is added, which needs \`area\` and is done at once. Send only the fields that change. Link the projects that work towards the goal with \`linkProjectIds\` (a project may support several goals) and take one off with \`unlinkProjectIds\`. A goal is never deleted: end it with status achieved or dropped. ${PROPOSALS} For a goal: ending it (achieved or dropped) always, and any change or link on a goal this key did not add in the last 24 hours; each waits on its own.`,
+    description: `Add a goal, or change one. With \`goalId\` it changes that goal. Without it, the goal that already has this \`title\` (in any case) is changed, and when there is none a new goal is added, which needs \`area\` and is done at once. Send only the fields that change. Link the projects that work towards the goal with \`linkProjectIds\` (a project may support several goals) and take one off with \`unlinkProjectIds\`. A goal is never deleted: end it with status achieved or dropped. ${PROPOSALS} For a goal: ending it (achieved or dropped) always, adding one that is already ended, and any change or link on a goal this key did not add in the last 24 hours; each waits on its own.`,
     input: {
       goalId: id.optional().describe('From list_goals or search. Leave out to find the goal by title, or to add one'),
       title: z.string().min(1).max(200).optional().describe('The objective in a line: "Ten paying customers by March"'),

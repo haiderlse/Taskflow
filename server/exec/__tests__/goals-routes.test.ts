@@ -389,6 +389,32 @@ describe('keys', () => {
     expect((await one(id)).status).toBe('none');
   });
 
+  it('makes a propose key ask before adding a goal that is already ended, and adds it when Ali approves', async () => {
+    const hermes = as(await newKey('hermes', ['propose']));
+    for (const status of ['achieved', 'dropped']) {
+      const res = await hermes.post('/goals', { title: `Was ${status}`, area: 'build', status });
+      expect([res.status, res.body.data.summary]).toEqual([202, `Add goal “Was ${status}” as already ${status}`]);
+    }
+    expect((await ali.get('/goals')).body.data).toEqual([]);
+    // Every other status is added at once, and a bad body is refused before anything is queued.
+    expect((await hermes.post('/goals', { title: 'Open', area: 'build', status: 'off_track' })).status).toBe(201);
+    expect((await hermes.post('/goals', { title: ' ', area: 'build', status: 'achieved' })).status).toBe(400);
+    expect((await hermes.post('/goals/', { title: 'Slash', area: 'build', status: 'dropped' })).status).toBe(202);
+    const proposals = await pending();
+    expect(proposals).toHaveLength(3);
+    expect((await ali.post(`/proposals/${proposals[0].id}/approve`)).body.data.status).toBe('approved');
+    const added = ((await ali.get('/goals')).body.data as Goal[]).find((goal) => goal.title === 'Was achieved');
+    expect(added?.status).toBe('achieved');
+    expect((await events(added?.id ?? ''))[0].actor).toBe('ali (proposed by app:hermes)');
+  });
+
+  it('lets a write key, like Ali, add a goal that is already ended', async () => {
+    const writer = as(await newKey('importer', ['write']));
+    expect((await writer.post('/goals', { title: 'Done last year', area: 'build', status: 'achieved' })).status).toBe(201);
+    expect((await ali.post('/goals', { title: 'Given up', area: 'build', status: 'dropped' })).status).toBe(201);
+    expect(await pending()).toEqual([]);
+  });
+
   it('makes a propose key ask before changing or relinking a goal of Ali’s, and does it when he approves', async () => {
     const hermes = as(await newKey('hermes', ['propose']));
     const eluvo = await project('Eluvo');

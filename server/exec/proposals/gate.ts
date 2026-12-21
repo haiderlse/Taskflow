@@ -9,7 +9,7 @@ import { taskDependencyCreateSchema } from '../../../src/shared/exec/dependencyS
 import { personPatchSchema, personUpsertSchema, type PersonRecord } from '../../../src/shared/exec/peopleSchemas';
 import { upsertPatch } from '../../../src/shared/exec/people';
 import { linkKey, noteLinkSchema, notePatchSchema, type Note } from '../../../src/shared/exec/noteSchemas';
-import { GOAL_STATUS_LABELS, goalPatchSchema, goalProjectLinkSchema, type Goal, type GoalStatus } from '../../../src/shared/exec/goalSchemas';
+import { GOAL_ENDED, GOAL_STATUS_LABELS, goalCreateSchema, goalPatchSchema, goalProjectLinkSchema, type Goal, type GoalStatus } from '../../../src/shared/exec/goalSchemas';
 
 /**
  * What a key with the `propose` scope may do at once, and what waits for Ali.
@@ -27,7 +27,8 @@ import { GOAL_STATUS_LABELS, goalPatchSchema, goalProjectLinkSchema, type Goal, 
  *
  * Waits for Ali always, the key's own items included: closing or killing a
  * task, tying a task to a weekly outcome, a Must Ship or a day, deleting,
- * marking received, undoing, and ending a goal (achieved or dropped).
+ * marking received, undoing, and ending a goal (achieved or dropped), which
+ * includes adding one that is already ended.
  *
  * Anything outside the project record (weeks, Must Ships, settings, deep work)
  * is refused: those are Ali's own commitments.
@@ -405,6 +406,18 @@ const CREATES: { method: string; pattern: RegExp; under?: EntityType }[] = [
 ];
 
 const UNDO = /^\/events\/([^/]+)\/undo$/;
+const NEW_GOAL = /^\/goals$/;
+
+/**
+ * Adding a goal is the app's to do, but ending one is Ali's call, so a goal
+ * that would be born achieved or dropped waits like the change would. Null
+ * when the request is not that; a body the route would refuse throws here.
+ */
+function endedGoalCreate(request: GateRequest): string | null {
+  if (request.method !== 'POST' || !NEW_GOAL.test(clean(request.path))) return null;
+  const goal = goalCreateSchema.parse(request.body);
+  return GOAL_ENDED.includes(goal.status) ? `Add goal ${quote(goal.title)} as already ${goal.status}` : null;
+}
 const UPSERT = /^\/people\/upsert$/;
 
 const clean = (path: string): string => (path.length > 1 ? path.replace(/\/+$/, '') : path);
@@ -445,6 +458,8 @@ const undoChanges = (event: Event): ProposalChange[] =>
  */
 export function judge(request: GateRequest, lookup: Lookup): Verdict {
   const path = clean(request.path);
+  const ended = endedGoalCreate(request);
+  if (ended !== null) return propose(ended);
   if (CREATES.some((create) => create.method === request.method && create.pattern.test(path))) return DIRECT;
 
   if (request.method === 'POST' && UNDO.test(path)) {

@@ -175,6 +175,19 @@ of it to move one; or select a row (click, tap, or Tab then Enter) and type the
 dates. Either way the change is an ordinary task change: it is in the history
 and the toast offers Undo. A task's start date is never after its due date.
 
+## How a project is run
+
+"Edit brief" on a project's page sets its vision, goal, success criteria (one a
+line), owner, and start and target dates. The criteria are ticked on the page as
+they are met. The page says what is still to set; nothing is filled in for you.
+
+"Add milestone or gate" adds a dated step or a gate, each with an owner. A gate is
+a checkpoint that a decision closes: **Go** or **Stop** closes it, **Hold** keeps
+it open, each with a note, and the decision can be taken back. A gate cannot be
+ticked off as done. An app with the propose scope may add a gate, but deciding one
+always waits for you. Gates are flags on the timeline and the project's Gantt
+chart, which also draws the target date.
+
 ## All tasks three ways, and the dashboard
 
 `/tasks` shows the open tasks as a List (by project), a Board (`?view=board`, a
@@ -189,7 +202,9 @@ dragged to another day gets that due date. Every move has an Undo.
 `/dashboard` (linked from Portfolio and Review) counts the work: what is open,
 overdue, due this week and waiting on others, tasks finished per week for 12
 weeks, open tasks by area, project and status, overdue by project, and who has
-had things longest. It reads the same task lists as the other screens.
+had things longest. A table says how each project is run: its owner, target date,
+success criteria met, milestones done, next gate, and what is still to set. Pick a
+project at the top (or "Dashboard" on its page) to see only that one.
 
 ## Today and the Must Ship
 

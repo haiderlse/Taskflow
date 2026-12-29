@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
 import { formatDay } from '../../shared/exec/dates';
 import { MILESTONE_STATUS_LABELS } from '../../lib/labels';
+import { GATE_DECISION_LABELS, isGate } from '../../shared/exec/structure';
 import type { GanttModel } from '../../shared/exec/gantt';
 import { STATE_WORDS } from './words';
 
@@ -25,10 +26,10 @@ export function GanttTable({ name, model, today }: { name: string; model: GanttM
         {model.groups.map((group) => (
           <Fragment key={group.key}>
             <tr>
-              <th scope="row">{group.milestone ? `Milestone: ${group.title}` : group.title}</th>
+              <th scope="row">{group.milestone ? `${isGate(group.milestone) ? 'Gate' : 'Milestone'}: ${group.title}` : group.title}</th>
               <td>{day(group.milestone?.startDate ?? null, today)}</td>
               <td>{day(group.milestone?.dueDate ?? null, today)}</td>
-              <td>{group.milestone ? MILESTONE_STATUS_LABELS[group.milestone.status] : ''}</td>
+              <td>{group.milestone ? (group.milestone.decision ? GATE_DECISION_LABELS[group.milestone.decision] : MILESTONE_STATUS_LABELS[group.milestone.status]) : ''}</td>
               <td />
             </tr>
             {group.rows.map((row) => (

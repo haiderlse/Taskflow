@@ -16,7 +16,7 @@ const TILES: Tile[] = [
 const BODY = 'flex h-full min-h-20 flex-col justify-between gap-1';
 
 /** Five numbers that say where things stand. Plain counts: no target, no trend arrow, no colour to read. */
-export function StatTiles({ stats }: { stats: Stats }) {
+export function StatTiles({ stats, project }: { stats: Stats; /** Set when the numbers are of one project: All tasks cannot show that list, so the tiles do not link. */ project?: string }) {
   return (
     <ul aria-label="Where things stand" className="grid grid-cols-2 gap-3 md:grid-cols-5">
       {TILES.map((tile) => {
@@ -28,7 +28,7 @@ export function StatTiles({ stats }: { stats: Stats }) {
         );
         return (
           <li key={tile.key} className={`${CARD} last:max-md:col-span-2`}>
-            {tile.to ? <Link to={tile.to} className={`${BODY} rounded hover:underline`}>{body}</Link> : <div className={BODY}>{body}</div>}
+            {tile.to && !project ? <Link to={tile.to} className={`${BODY} rounded hover:underline`}>{body}</Link> : <div className={BODY}>{body}</div>}
           </li>
         );
       })}

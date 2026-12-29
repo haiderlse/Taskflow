@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
+import { gapsOf } from '../shared/exec/structure';
 import { ScreenShell } from '../components/ScreenShell';
 import { LoadError } from '../components/LoadError';
 import { Loading } from '../components/Loading';
@@ -61,12 +62,15 @@ export default function ProjectDetail() {
       actions={
         <>
           <Link to={`/projects/${id}/gantt`} className={SECONDARY}>Gantt chart</Link>
+          <Link to={`/dashboard?project=${id}`} className={SECONDARY}>Dashboard</Link>
           <Link to={`/projects/${id}/canvas`} className={SECONDARY}><Icon name="canvas" className="h-4 w-4" />Canvas</Link>
         </>
       }
     >
       <BriefHeader
         project={project}
+        today={today}
+        gaps={brief.data ? gapsOf(project, brief.data.milestones.map((entry) => entry.milestone)) : []}
         pending={save.isPending}
         onSave={(patch, done) => save.mutate({ id, patch }, { onSuccess: done, onError: report('update the project') })}
       />

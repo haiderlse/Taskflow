@@ -16,6 +16,8 @@ const X = (date: string) => LABEL_WIDTH + DAY * Math.round((Date.parse(date) - D
 const task = (id: string, title: string, overrides: Partial<GanttTask> = {}): GanttTask => ({ id, title, status: 'later', milestoneId: null, startDate: null, dueDate: null, ...overrides });
 const gantt = (overrides: Partial<Gantt> = {}): Gantt => ({
   projectId: P,
+  startDate: null,
+  targetDate: null,
   name: 'Eluvo',
   today: '2026-12-13',
   milestones: [makeMilestone({ id: M1, projectId: P, title: 'Coach sign-off', startDate: '2026-12-07', dueDate: '2026-12-18', status: 'active' })],

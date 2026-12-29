@@ -6,6 +6,8 @@ import { spanOf, type GanttModel, type TaskDates } from '../../shared/exec/gantt
 import type { Gantt, GanttTask } from '../../shared/exec/recordViews';
 import type { Zoom } from '../../shared/exec/timeline';
 import { ROW, dayWidth, layoutArrows, layoutGantt, type GroupLine } from './ganttLayout';
+import { GateFlag } from '../timeline/GateFlag';
+import { isGate } from '../../shared/exec/structure';
 import { GanttRowBar } from './GanttRowBar';
 import { useBarDrag, type DragPreview } from './useBarDrag';
 import { arrowLabel, datesInWords, milestoneLabel } from './words';
@@ -34,7 +36,8 @@ function GroupRow({ line, today }: { line: GroupLine; today: string }) {
         {group.title.length > 24 && <title>{group.title}</title>}
         {clip(group.title, 24)}
       </text>
-      {group.milestone && box && (
+      {group.milestone && isGate(group.milestone) && box && <GateFlag x={box.x + box.width / 2} y={y} decision={group.milestone.decision} label={milestoneLabel(group, today)} />}
+      {group.milestone && !isGate(group.milestone) && box && (
         <rect role="img" aria-label={milestoneLabel(group, today)} x={box.x} y={y - MILESTONE_HEIGHT / 2} width={Math.max(box.width, 3)} height={MILESTONE_HEIGHT} rx={2} strokeWidth={1.5} className={BAR_FILL[group.milestone.status]}>
           <title>{milestoneLabel(group, today)}</title>
         </rect>
@@ -99,6 +102,12 @@ export function GanttChart({ gantt, model, from, to, zoom, selectedId, pending, 
             </g>
           );
         })}
+        {gantt.targetDate !== null && gantt.targetDate >= from && gantt.targetDate <= to && (
+          <g className="pointer-events-none">
+            <line role="img" aria-label={`Target date, ${formatDay(gantt.targetDate, today)}`} x1={scale.end(gantt.targetDate)} x2={scale.end(gantt.targetDate)} y1={AXIS_HEIGHT - 8} y2={bottom} strokeWidth={1.5} strokeDasharray="6 4" className="stroke-brand" />
+            <text aria-hidden="true" x={scale.end(gantt.targetDate) - 4} y={layout.height - 1} textAnchor="end" className="fill-brand-strong text-[10px] font-medium dark:fill-[#a9c1f5]">Target</text>
+          </g>
+        )}
         {showToday && (
           <g className="pointer-events-none">
             <line role="img" aria-label={`Today, ${formatDay(today)}`} x1={scale.mid(today)} x2={scale.mid(today)} y1={AXIS_HEIGHT - 8} y2={bottom} strokeWidth={1.5} className="stroke-red-600" />

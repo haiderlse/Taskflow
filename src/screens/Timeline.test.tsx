@@ -19,8 +19,8 @@ const row = (overrides: Partial<TimelineRow> = {}): TimelineRow => ({ projectId:
 
 const eluvo = row({
   bars: [
-    { milestoneId: 'm1', title: 'Coach sign-off', status: 'active', startDate: '2026-12-07', dueDate: '2026-12-18', from: '2026-12-13', to: '2026-12-18' },
-    { milestoneId: 'm2', title: 'Pilot', status: 'planned', startDate: '2026-12-21', dueDate: '2026-12-21', from: '2026-12-21', to: '2026-12-21' },
+    { milestoneId: 'm1', title: 'Coach sign-off', status: 'active', kind: 'milestone', decision: null, startDate: '2026-12-07', dueDate: '2026-12-18', from: '2026-12-13', to: '2026-12-18' },
+    { milestoneId: 'm2', title: 'Pilot', status: 'planned', kind: 'milestone', decision: null, startDate: '2026-12-21', dueDate: '2026-12-21', from: '2026-12-21', to: '2026-12-21' },
   ],
   dots: [
     { taskId: 't1', title: 'Sign off the wording', status: 'waiting', date: '2026-12-17' },
@@ -121,7 +121,7 @@ describe('TimelineChart', () => {
   });
 
   it('labels a bar beside it, inside it when it runs to the right edge, and before it when it is too short for that', () => {
-    const bar = (title: string, from: string, to: string) => ({ milestoneId: title, title, status: 'planned' as const, startDate: from, dueDate: to, from, to });
+    const bar = (title: string, from: string, to: string) => ({ milestoneId: title, title, status: 'planned' as const, kind: 'milestone' as const, decision: null, startDate: from, dueDate: to, from, to });
     const { container } = draw(timeline({ rows: [row({ bars: [bar('Beside', '2026-12-14', '2026-12-15'), bar('Inside', '2026-12-16', TO), bar('Before the bar', '2026-12-26', TO)] })] }));
     const places = [...container.querySelectorAll('text[data-place]')].map((label) => [label.textContent, label.getAttribute('data-place')]);
     expect(places).toEqual([['Beside', 'right'], ['Inside', 'inside'], ['Before the bar', 'left']]);

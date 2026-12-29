@@ -5,6 +5,7 @@ import { ApiError } from '../http';
 import { writeContext, type Stamp, type Write } from '../actor';
 import { recordChanges, recordEvent } from '../events/store';
 import { applyTaskChange, getTask } from '../tasks/store';
+import { standingAfter } from './gate';
 import { releaseAnchors } from '../updates/store';
 import { CLOSED_MILESTONE_STATUSES } from '../../../src/shared/exec/projectSchemas';
 import type { Milestone, MilestoneCreate, MilestonePatch } from '../../../src/shared/exec/projectSchemas';
@@ -27,6 +28,11 @@ export function listMilestones(db: Database.Database, projectId: string): Milest
 export const MILESTONE_EVENT_KINDS: Readonly<Record<string, EventKind>> = {
   status: 'status_changed',
   closedAt: 'status_changed',
+  // A gate's decision, its note and its status are one event, so one undo takes all of it back.
+  kind: 'status_changed',
+  decision: 'status_changed',
+  decisionNote: 'status_changed',
+  decidedAt: 'status_changed',
   startDate: 'due_set',
   dueDate: 'due_set',
   sortOrder: 'moved',
@@ -75,10 +81,10 @@ export function patchMilestone(db: Database.Database, id: string, patch: Milesto
   if (startDate && dueDate && startDate > dueDate) {
     throw new ApiError(400, 'VALIDATION', 'startDate must not be after dueDate; send both dates to move the milestone');
   }
-  const status = patch.status ?? current.status;
+  const standing = standingAfter(current, patch, ctx.now);
   // Closing stamps the moment; reopening clears it; done ↔ dropped keeps the first closing time.
-  const closedAt = isClosed(status) ? (current.closedAt ?? ctx.now) : null;
-  return db.transaction(() => change(db, current, { ...patch, closedAt }, ctx))();
+  const closedAt = isClosed(standing.status) ? (current.closedAt ?? ctx.now) : null;
+  return db.transaction(() => change(db, current, { ...patch, ...standing, closedAt }, ctx))();
 }
 
 /**

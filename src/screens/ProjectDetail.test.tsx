@@ -66,7 +66,8 @@ describe('/projects/:id', () => {
     servePage({ project });
     renderRoute(`/projects/${project.id}`);
     const brief = await screen.findByRole('region', { name: 'Brief' });
-    expect(within(brief).getAllByText('Not set')).toHaveLength(5);
+    expect(within(brief).getAllByText('Not set')).toHaveLength(9);
+    expect(within(brief).getByText('Still to set: vision, goal, success criteria, owner, target date, milestones, gates.')).toBeInTheDocument();
     expect(within(brief).getByText('No RAG')).toBeInTheDocument();
   });
 
@@ -241,5 +242,36 @@ describe('/projects/:id', () => {
     const notes = await screen.findByRole('region', { name: 'Linked notes' });
     expect(within(notes).getByRole('link', { name: 'Go with Orchard' })).toHaveAttribute('href', `/notes?note=${note.id}`);
     expect(notes).toHaveTextContent('Go with Orchard · Decision · Thu 10 Dec');
+  });
+
+  it('shows and ticks the success criteria, and sends the vision, owner and dates from the brief form', async () => {
+    const project = makeProject({ name: 'Shop', successCriteria: [{ text: '100 orders a day', met: false }, { text: 'Licence held', met: true }] });
+    const calls = servePage({ project });
+    const patches = () => calls.filter((call) => call.method === 'PATCH').map((call) => call.body);
+    renderRoute(`/projects/${project.id}`);
+    const brief = await screen.findByRole('region', { name: 'Brief' });
+    expect(brief).toHaveTextContent('1 of 2 met');
+    await userEvent.click(within(brief).getByRole('checkbox', { name: '100 orders a day' }));
+    await waitFor(() => expect(patches()).toEqual([{ successCriteria: [{ text: '100 orders a day', met: true }, { text: 'Licence held', met: true }] }]));
+
+    await userEvent.click(within(brief).getByRole('button', { name: 'Edit brief' }));
+    const form = screen.getByRole('form', { name: 'Edit brief' });
+    await userEvent.type(within(form).getByLabelText(/^Vision/), 'A shop people trust');
+    await userEvent.type(within(form).getByLabelText(/^Success criteria/), '{Enter}Rent under 500k');
+    await userEvent.type(within(form).getByLabelText('Owner'), 'Sara');
+    fireEvent.change(within(form).getByLabelText('Start date'), { target: { value: '2027-04-01' } });
+    fireEvent.change(within(form).getByLabelText('Target date'), { target: { value: '2027-03-31' } });
+    await userEvent.click(within(form).getByRole('button', { name: 'Save brief' }));
+    expect(within(form).getByRole('alert')).toHaveTextContent('The start is after the target date.');
+    fireEvent.change(within(form).getByLabelText('Start date'), { target: { value: '2027-01-01' } });
+    await userEvent.click(within(form).getByRole('button', { name: 'Save brief' }));
+    await waitFor(() => expect(patches()).toHaveLength(2));
+    expect(patches()[1]).toEqual({
+      vision: 'A shop people trust',
+      successCriteria: [{ text: '100 orders a day', met: false }, { text: 'Licence held', met: true }, { text: 'Rent under 500k', met: false }],
+      ownerName: 'Sara',
+      startDate: '2027-01-01',
+      targetDate: '2027-03-31',
+    });
   });
 });

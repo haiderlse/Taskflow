@@ -5,6 +5,7 @@ import type { Project, Task } from './schemas';
 import type { Milestone, Update } from './projectSchemas';
 import type { Brief } from './recordViews';
 import type { NoteRef } from './noteSchemas';
+import { GATE_DECISION_LABELS, isGate } from './structure';
 import { GOAL_STATUS_LABELS, type GoalRef } from './goalSchemas';
 
 export const BRIEF_UPDATES = 10;
@@ -80,9 +81,16 @@ const goalText = (goal: GoalRef): string => `${inline(goal.title)} (${GOAL_STATU
 function milestoneLines(entry: Brief['milestones'][number], index: number, today: string): string[] {
   const { milestone, done, total, openTasks } = entry;
   const due = milestone.dueDate ? `due ${formatDay(milestone.dueDate, today)}` : 'no due date';
-  const closed = milestone.status === 'done' ? ' · done' : '';
+  const gate = isGate(milestone);
+  const decided = milestone.decision ? `${GATE_DECISION_LABELS[milestone.decision].toUpperCase()}${milestone.decisionNote ? ` (${inline(milestone.decisionNote)})` : ''}` : 'not decided';
+  const standing = [
+    ...(gate ? [decided] : []),
+    ...(gate && total === 0 ? [] : [`${done} of ${total} done`]),
+    ...(milestone.ownerName ? [`owner ${inline(milestone.ownerName)}`] : []),
+    ...(!gate && milestone.status === 'done' ? ['done'] : []),
+  ].join(' · ');
   return [
-    `${index + 1}. ${inline(milestone.title)}: ${due} · ${done} of ${total} done${closed}`,
+    `${index + 1}. ${gate ? 'GATE ' : ''}${inline(milestone.title)}: ${due} · ${standing}`,
     ...openTasks.map((task) => `   ${taskLine(task, today)}`),
   ];
 }
@@ -97,16 +105,26 @@ export function briefToMarkdown(brief: Brief): string {
   const planned = brief.milestones.filter((entry) => entry.milestone.status !== 'dropped');
   const dropped = brief.milestones.filter((entry) => entry.milestone.status === 'dropped');
   const otherTasks = [...brief.otherTasks, ...dropped.flatMap((entry) => entry.openTasks)];
+  const dates = [
+    project.startDate ? `starts ${formatDay(project.startDate, today)}` : '',
+    project.targetDate ? `target ${formatDay(project.targetDate, today)}` : '',
+  ].filter(Boolean).join(', ');
   const lines = [
     `# ${inline(project.name)}  ·  ${project.area}  ·  ${project.rag === 'none' ? 'NO RAG' : project.rag.toUpperCase()}`,
     ...status,
+    `Vision: ${orNotSet(project.vision)}`,
     `Goal: ${orNotSet(project.goal)}`,
     `Why: ${orNotSet(project.why)}`,
+    `Owner: ${orNotSet(project.ownerName ?? '')}`,
+    `Dates: ${dates || '(not set)'}`,
     `Next move: ${orNotSet(project.nextMove)}`,
     // Left out when there are none: `Goal:` above is the project's own.
     ...(brief.goals.length > 0 ? [`Supports: ${brief.goals.map(goalText).join(' · ')}`] : []),
     `People: ${people.join(', ') || '(none)'}`,
     `Links: ${links.join(' · ') || '(none)'}`,
+    '',
+    '## Success criteria',
+    ...(project.successCriteria.length > 0 ? project.successCriteria.map((criterion) => `- [${criterion.met ? 'x' : ' '}] ${inline(criterion.text)}`) : ['None set.']),
     '',
     '## Milestones',
     // Numbered by place among all milestones, dropped ones included: the number is the position the reorder route takes.

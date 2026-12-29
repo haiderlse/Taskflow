@@ -19,8 +19,8 @@ export function Milestones({ brief }: { brief: Brief }) {
   return (
     <section aria-label="Milestones" className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 className={SECTION_TITLE}>Milestones</h2>
-        {!adding && <button type="button" onClick={() => setAdding(true)} className={SECONDARY}>Add milestone</button>}
+        <h2 className={SECTION_TITLE}>Milestones and gates</h2>
+        {!adding && <button type="button" onClick={() => setAdding(true)} className={SECONDARY}>Add milestone or gate</button>}
       </div>
       {adding && (
         <div className={CARD}>

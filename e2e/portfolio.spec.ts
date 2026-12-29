@@ -35,7 +35,7 @@ test('a project from nothing to the portfolio, its page, the timeline and its br
   await expect(page.getByRole('region', { name: 'Updates' })).toContainText('RAG none → amber: Wording changed since 28 Nov');
 
   // A milestone with two tasks; one gets a due date, the other is closed.
-  await page.getByRole('button', { name: 'Add milestone' }).click();
+  await page.getByRole('button', { name: 'Add milestone or gate' }).click();
   const newMilestone = page.getByRole('form', { name: 'Add milestone' });
   await newMilestone.getByLabel('Milestone').fill('Coach sign-off');
   await newMilestone.getByLabel('Starts').fill(dayFromToday(-2));

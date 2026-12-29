@@ -257,7 +257,7 @@ describe('Milestones', () => {
         {
           url: `/api/exec/milestones/${signOff.id}`,
           method: 'PATCH',
-          body: { title: 'Coach sign-off and brand', startDate: '2026-12-19', dueDate: '2026-12-21', definitionOfDone: 'Kiran has signed' },
+          body: { title: 'Coach sign-off and brand', startDate: '2026-12-19', dueDate: '2026-12-21', definitionOfDone: 'Kiran has signed', kind: 'milestone', ownerName: null },
         },
       ])
     );
@@ -283,7 +283,7 @@ describe('Milestones', () => {
     const calls = serve();
     renderWithProviders(<Milestones brief={makeBrief({ project })} />);
     expect(screen.getByText(/No milestones yet/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Add milestone' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add milestone or gate' }));
     const form = screen.getByRole('form', { name: 'Add milestone' });
     expect(within(form).getByRole('button', { name: 'Add milestone' })).toBeDisabled();
     await userEvent.type(within(form).getByLabelText('Milestone'), 'Public launch');
@@ -291,9 +291,54 @@ describe('Milestones', () => {
     await userEvent.click(within(form).getByRole('button', { name: 'Add milestone' }));
     await waitFor(() =>
       expect(writes(calls)).toEqual([
-        { url: `/api/exec/projects/${project.id}/milestones`, method: 'POST', body: { title: 'Public launch', startDate: null, dueDate: '2027-01-15', definitionOfDone: '' } },
+        { url: `/api/exec/projects/${project.id}/milestones`, method: 'POST', body: { title: 'Public launch', startDate: null, dueDate: '2027-01-15', definitionOfDone: '', kind: 'milestone', ownerName: null } },
       ])
     );
     await waitFor(() => expect(screen.queryByRole('form', { name: 'Add milestone' })).toBeNull());
+  });
+
+  it('adds a gate with its owner and what must be true to pass', async () => {
+    const { project } = plan();
+    const calls = serve();
+    renderWithProviders(<Milestones brief={makeBrief({ project })} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Add milestone or gate' }));
+    await userEvent.selectOptions(screen.getByLabelText('Kind'), 'gate');
+    const form = screen.getByRole('form', { name: 'Add gate' });
+    await userEvent.type(within(form).getByLabelText('Gate'), 'Sign the lease?');
+    fireEvent.change(within(form).getByLabelText('Decide by'), { target: { value: '2027-01-15' } });
+    await userEvent.type(within(form).getByLabelText('What must be true to pass'), 'Rent agreed');
+    await userEvent.type(within(form).getByLabelText('Owner'), 'Umair');
+    await userEvent.click(within(form).getByRole('button', { name: 'Add gate' }));
+    await waitFor(() =>
+      expect(writes(calls).map((call) => call.body)).toEqual([{ title: 'Sign the lease?', startDate: null, dueDate: '2027-01-15', definitionOfDone: 'Rent agreed', kind: 'gate', ownerName: 'Umair' }])
+    );
+  });
+
+  it('decides a gate with a note, and offers no Done in its status', async () => {
+    const project = makeProject();
+    const gate = makeMilestone({ projectId: project.id, title: 'Sign the lease?', kind: 'gate', ownerName: 'Umair', definitionOfDone: 'Rent agreed', decision: 'hold', decisionNote: 'Rent too high' });
+    const calls = serve();
+    renderWithProviders(<Milestones brief={makeBrief({ project, milestones: [{ milestone: gate, done: 0, total: 0, openTasks: [] }] })} />);
+    const section = screen.getByRole('region', { name: 'Sign the lease?' });
+    expect(section).toHaveTextContent('Gate: Hold');
+    expect(section).toHaveTextContent('Owner: Umair');
+    expect(section).toHaveTextContent('To pass: Rent agreed');
+    expect(section).toHaveTextContent('On hold. Rent too high');
+    expect(within(section).queryByRole('option', { name: 'Done' })).toBeNull();
+    expect(within(section).queryByRole('progressbar')).toBeNull();
+    await userEvent.type(within(section).getByLabelText('Why (optional)'), 'Rent came down');
+    await userEvent.click(within(section).getByRole('button', { name: 'Go' }));
+    await waitFor(() => expect(writes(calls)).toEqual([{ url: `/api/exec/milestones/${gate.id}`, method: 'PATCH', body: { decision: 'go', decisionNote: 'Rent came down' } }]));
+  });
+
+  it('says how a gate was decided, and takes the decision back', async () => {
+    const project = makeProject();
+    const gate = makeMilestone({ projectId: project.id, title: 'Sign the lease?', kind: 'gate', status: 'done', decision: 'go', decisionNote: 'Rent agreed', decidedAt: '2026-12-10T05:00:00.000Z' });
+    const calls = serve();
+    renderWithProviders(<Milestones brief={makeBrief({ project, milestones: [{ milestone: gate, done: 0, total: 0, openTasks: [] }] })} />);
+    await userEvent.click(screen.getByRole('button', { name: /Sign the lease/, expanded: false }));
+    expect(screen.getByRole('region', { name: 'Sign the lease?' })).toHaveTextContent('Decided: Go on Thu 10 Dec. Rent agreed');
+    await userEvent.click(screen.getByRole('button', { name: 'Take back the decision on Sign the lease?' }));
+    await waitFor(() => expect(writes(calls)[0].body).toEqual({ decision: null, status: 'active' }));
   });
 });

@@ -32,7 +32,7 @@ export default function Timeline() {
           <TimelineChart timeline={timeline} zoom={zoom} />
           {!dated && <p className="text-ink-muted">Nothing is dated in this window. Give a milestone or a task a due date and it appears here.</p>}
           <p className="text-sm text-ink-muted">
-            Bars are milestones: outlined is planned, solid is active, grey is done. A thinner bar is a task from its start to its due date, and a dot is a task on its due date: red is overdue, grey is done, and a number means several fall on one day.
+            Bars are milestones: outlined is planned, solid is active, grey is done. A flag is a gate. A thinner bar is a task from its start to its due date, and a dot is a task on its due date: red is overdue, grey is done, and a number means several fall on one day.
           </p>
         </>
       )}

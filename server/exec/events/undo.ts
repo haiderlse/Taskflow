@@ -13,7 +13,7 @@ import { restoreNoteLinks } from '../notes/store';
 import { restoreGoalProjects } from '../goals/store';
 import { periodInOrder } from '../../../src/shared/exec/goalSchemas';
 import type { EntityType, Event } from '../../../src/shared/exec/eventSchemas';
-import { OPEN_STATUSES, startsByDue, type Task, type TaskStatus } from '../../../src/shared/exec/schemas';
+import { OPEN_STATUSES, startsByDue, startsByTarget, type Task, type TaskStatus } from '../../../src/shared/exec/schemas';
 
 type Fields = Record<string, unknown>;
 
@@ -89,6 +89,9 @@ function assertRestorable(db: Database.Database, event: Event, result: Fields): 
   }
   if (event.entityType === 'goal' && !periodInOrder(result as { periodStart?: string | null; periodEnd?: string | null })) {
     throw conflict('undoing this would end the goal’s period before it starts; change the other date first');
+  }
+  if (event.entityType === 'project' && !startsByTarget(result as { startDate?: string | null; targetDate?: string | null })) {
+    throw conflict('undoing this alone would leave the project starting after its target date; move its start date first', related());
   }
   if (event.entityType === 'milestone' && !exists(db, 'projects', result.projectId)) {
     throw conflict('the project of this milestone no longer exists');

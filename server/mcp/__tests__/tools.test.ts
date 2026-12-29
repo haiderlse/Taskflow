@@ -138,6 +138,14 @@ describe('reading', () => {
 });
 
 describe('writing at once', () => {
+  it('sets up a project to be run: vision, success criteria, owner, dates and a gate', async () => {
+    const projectId = idIn((await call('create_project', { name: 'Shop', vision: 'A shop people trust', successCriteria: [{ text: '100 orders a day' }], ownerName: 'Sara', targetDate: '2027-03-31' })).text);
+    const gate = await call('create_milestone', { projectId, title: 'Sign the lease?', kind: 'gate', ownerName: 'Umair', position: 1 });
+    expect(gate.text).toContain('1. Gate: Sign the lease? (id');
+    const brief = (await call('get_project_brief', { projectId })).text;
+    for (const line of ['Vision: A shop people trust', 'Owner: Sara', 'target Wed 31 Mar 2027', '- [ ] 100 orders a day', 'GATE Sign the lease?']) expect(brief).toContain(line);
+  });
+
   it('create_project, create_milestone, create_task and add_update make their items as the app', async () => {
     const project = await call('create_project', { name: 'Scout', area: 'build', goal: 'find leads', reason: 'Ali asked in chat' });
     expect(project.text).toMatch(/^Created project “Scout” \(id [0-9a-f-]{36}\)\.$/);

@@ -18,6 +18,8 @@ function toBar(milestone: Milestone, from: string, to: string): TimelineBar | nu
     milestoneId: milestone.id,
     title: milestone.title,
     status: milestone.status,
+    kind: milestone.kind,
+    decision: milestone.decision,
     startDate,
     dueDate,
     from: startDate < from ? from : startDate,

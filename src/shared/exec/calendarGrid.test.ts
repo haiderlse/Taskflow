@@ -73,7 +73,7 @@ describe('monthGrid', () => {
 });
 
 const row = (overrides: Partial<TimelineRow>): TimelineRow => ({ projectId: 'p1', name: 'Supply Chain', area: 'job', rag: 'none', bars: [], taskBars: [], dots: [], ...overrides });
-const bar = (milestoneId: string, title: string, dueDate: string, status: 'planned' | 'active' | 'done' | 'dropped' = 'active') => ({ milestoneId, title, status, startDate: dueDate, dueDate, from: dueDate, to: dueDate });
+const bar = (milestoneId: string, title: string, dueDate: string, status: 'planned' | 'active' | 'done' | 'dropped' = 'active') => ({ milestoneId, title, status, kind: 'milestone' as const, decision: null, startDate: dueDate, dueDate, from: dueDate, to: dueDate });
 
 describe('milestonesIn', () => {
   it('keeps the milestones due inside the window, each with its project, and drops the dropped', () => {

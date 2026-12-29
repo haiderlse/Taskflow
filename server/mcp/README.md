@@ -310,3 +310,10 @@ moves to that day instead of piling up: there is always one task, due on its
 current day, and the move is in the history under `system`. A task that is
 only late stays overdue until it is done. Killing the task, or setting `repeat` to null, ends the series.
 
+## Vision, success criteria, owners and gates
+
+`create_project` and `update_project` take `vision`, `successCriteria` (a list of
+`{ text, met }`, replaced whole), `ownerName`, `startDate` and `targetDate`.
+`create_milestone` takes `kind: "gate"` and `ownerName`. `update_milestone` also
+takes `decision` (`go`, `hold`, `stop`, or null to take it back) and
+`decisionNote`; with a propose-scope key a decision always waits for Ali.

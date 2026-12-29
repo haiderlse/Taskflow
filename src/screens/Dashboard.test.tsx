@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { renderRoute } from '../test/render';
 import { failure, stubFetch } from '../test/fetch';
-import { FRIDAY, supply, viewsApi } from '../test/viewsApi';
+import { makeMilestone } from '../test/fixtures';
+import { FRIDAY, eluvo, supply, viewsApi } from '../test/viewsApi';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -81,5 +82,29 @@ describe('Dashboard', () => {
     stubFetch(() => failure(500, 'INTERNAL', 'the database is busy'));
     renderRoute('/dashboard');
     expect((await screen.findAllByRole('alert'))[0]).toHaveTextContent('the database is busy');
+  });
+
+  it('says how each project is run, and what is still to set', async () => {
+    friday();
+    const project = { ...eluvo, ownerName: 'Kiran', targetDate: '2026-12-01', successCriteria: [{ text: 'Ten coaches', met: true }, { text: 'Paid pilot', met: false }] };
+    const gate = makeMilestone({ title: 'Launch?', kind: 'gate', dueDate: '2026-12-22' });
+    const card = { project, currentMilestone: null, openTasks: 1, overdue: 0, nextGate: gate, milestones: { done: 1, total: 3 }, gaps: ['vision'], owedToMe: 0, lastUpdateDate: null, daysSinceUpdate: null, stale: true, goals: [] };
+    viewsApi({ portfolio: { today: '2026-12-18', areas: [{ area: 'business', cards: [card] }] } });
+    renderRoute('/dashboard');
+    const row = await screen.findByRole('row', { name: /Eluvo/ });
+    expect(within(row).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['No RAG', 'Kiran', 'Tue 1 Dec, late', '1 of 2', '1 of 3', 'Launch?Tue 22 Dec', 'vision']);
+  });
+
+  it('narrows everything to one project, and back', async () => {
+    friday();
+    viewsApi();
+    renderRoute(`/dashboard?project=${supply.id}`);
+    const tiles = within(await screen.findByRole('list', { name: 'Where things stand' })).getAllByRole('listitem').map((tile) => tile.textContent);
+    expect(tiles).toEqual(['3Open tasks', '1Overdue', '2Due this week', '1Waiting on others', '1Finished in the last 7 days']);
+    expect(rows(await chart('Open tasks by owner'))).toEqual(['No owner named2', 'Umair1']);
+    expect(screen.queryByRole('figure', { name: 'Open tasks by area' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Gantt chart' })).toHaveAttribute('href', `/projects/${supply.id}/gantt`);
+    fireEvent.change(screen.getByLabelText('Project'), { target: { value: '' } });
+    expect(await chart('Open tasks by area')).toBeInTheDocument();
   });
 });

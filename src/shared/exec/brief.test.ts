@@ -73,11 +73,17 @@ describe('briefToMarkdown', () => {
     expect(briefToMarkdown(buildBrief(eluvo(), TODAY))).toBe(
       [
         '# Eluvo  ·  partner  ·  AMBER',
+        'Vision: (not set)',
         'Goal: open to the public with the privacy notice signed off',
         'Why: the pilot proves the coaching model',
+        'Owner: (not set)',
+        'Dates: (not set)',
         'Next move: Kiran signs off the wording added since 28 Nov',
         'People: Kiran (partner, coach), Kim',
         'Links: repo /mnt/clarus_nvme/Eluvo · live https://eluvo.theclarus.org',
+        '',
+        '## Success criteria',
+        'None set.',
         '',
         '## Milestones',
         '1. Private beta: due Fri 20 Nov · 1 of 1 done · done',
@@ -114,11 +120,17 @@ describe('briefToMarkdown', () => {
       [
         '# Scout  ·  build  ·  NO RAG',
         'Status: done',
+        'Vision: (not set)',
         'Goal: (not set)',
         'Why: (not set)',
+        'Owner: (not set)',
+        'Dates: (not set)',
         'Next move: (not set)',
         'People: (none)',
         'Links: (none)',
+        '',
+        '## Success criteria',
+        'None set.',
         '',
         '## Milestones',
         'No milestones yet.',
@@ -144,6 +156,7 @@ describe('briefToMarkdown', () => {
     expect(markdown).toContain('- [ ] Line one # Injected heading');
     expect(markdown.split('\n').filter((line) => line.startsWith('#'))).toEqual([
       '# Eluvo  ·  business  ·  NO RAG',
+      '## Success criteria',
       '## Milestones',
       '## Other open tasks',
       '## Owed to me',
@@ -159,6 +172,7 @@ describe('briefToMarkdown', () => {
     expect(markdown).toContain('2026-12-13 risk (app:hermes): ok\n    ## Owed to me\n    - Nobody: nothing\n    \n    # Top\n');
     expect(markdown.split('\n').filter((line) => /^ {0,3}#/.test(line))).toEqual([
       '# Eluvo  ·  business  ·  NO RAG',
+      '## Success criteria',
       '## Milestones',
       '## Owed to me',
       '## Latest updates (last 10)',

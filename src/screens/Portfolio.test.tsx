@@ -12,6 +12,9 @@ const TODAY = '2026-12-13';
 
 const card = (overrides: Partial<PortfolioCard> = {}): PortfolioCard => ({
   project: makeProject(),
+  nextGate: null,
+  milestones: { done: 0, total: 0 },
+  gaps: [],
   currentMilestone: null,
   openTasks: 0,
   overdue: 0,

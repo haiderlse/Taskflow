@@ -28,7 +28,7 @@ import { GOAL_ENDED, GOAL_STATUS_LABELS, goalCreateSchema, goalPatchSchema, goal
  * Waits for Ali always, the key's own items included: closing or killing a
  * task, tying a task to a weekly outcome, a Must Ship or a day, deleting,
  * marking received, undoing, and ending a goal (achieved or dropped), which
- * includes adding one that is already ended.
+ * includes adding one that is already ended, and deciding a gate.
  *
  * Anything outside the project record (weeks, Must Ships, settings, deep work)
  * is refused: those are Ali's own commitments.
@@ -92,7 +92,7 @@ function subjectOf(type: EntityType, id: string, lookup: Lookup): Subject | null
   }
   if (type === 'milestone') {
     const milestone = lookup.milestone(id);
-    return milestone && { type, id, label: `milestone ${quote(milestone.title)}`, row: milestone };
+    return milestone && { type, id, label: `${milestone.kind} ${quote(milestone.title)}`, row: milestone };
   }
   if (type === 'person') {
     const person = lookup.person(id);
@@ -172,6 +172,12 @@ function firmGoalChange(s: Subject, change: ProposalChange): string | null {
   if (change.field === 'status' && change.after === 'achieved') return `mark ${s.label} as achieved`;
   if (change.field === 'status' && change.after === 'dropped') return `drop ${s.label}`;
   return null;
+}
+
+/** Passing or stopping a gate is Ali's decision: it waits even on a gate the key has just added. */
+function firmGateChange(s: Subject, change: ProposalChange): string | null {
+  if (change.field !== 'decision') return null;
+  return change.after === null ? `take back the decision on ${s.label}` : `decide ${String(change.after)} on ${s.label}`;
 }
 
 /** What a goal's standing and its progress are is his to say on a goal the key did not just add. */
@@ -284,7 +290,7 @@ const RULES: Rule[] = [
           if (change.field === 'startDate') return `move the start of ${s.label} ${fromTo(change)}`;
           if (change.field === 'dueDate') return `move the due date of ${s.label} ${fromTo(change)}`;
           return null;
-        }),
+        }, (change) => firmGateChange(s, change)),
     }),
   },
   {
@@ -313,6 +319,7 @@ const RULES: Rule[] = [
           if (change.field === 'rag') return `change the RAG of ${s.label} ${fromTo(change)}`;
           if (change.field === 'status') return `set ${s.label} to ${shown(change.after)}`;
           if (change.field === 'goal') return `change the goal of ${s.label}`;
+          if (change.field === 'targetDate') return `move the target date of ${s.label} ${fromTo(change)}`;
           return null;
         }),
     }),

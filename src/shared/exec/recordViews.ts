@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { areaSchema, calendarDateSchema, projectSchema, ragSchema, taskSchema, taskStatusSchema } from './schemas';
-import { milestoneSchema, milestoneStatusSchema, updateSchema } from './projectSchemas';
+import { gateDecisionSchema, milestoneKindSchema, milestoneSchema, milestoneStatusSchema, updateSchema } from './projectSchemas';
 import { entityTypeSchema, eventSchema } from './eventSchemas';
 import { noteRefSchema } from './noteSchemas';
 import { goalRefSchema } from './goalSchemas';
@@ -24,6 +24,12 @@ export const portfolioCardSchema = z.object({
   openTasks: count,
   /** Open tasks whose due date has passed. */
   overdue: count,
+  /** The first gate in order that is not decided, or is on hold. */
+  nextGate: milestoneSchema.nullable(),
+  /** Milestones and gates done, out of those not dropped. */
+  milestones: z.object({ done: count, total: count }),
+  /** What the project has not set yet: vision, goal, success criteria, owner, target date, milestones, gates. */
+  gaps: z.array(z.string()),
   /** Delegated or waiting tasks. */
   owedToMe: count,
   lastUpdateDate: calendarDateSchema.nullable(),
@@ -73,6 +79,8 @@ export const timelineBarSchema = z.object({
   milestoneId: z.string(),
   title: z.string(),
   status: milestoneStatusSchema,
+  kind: milestoneKindSchema,
+  decision: gateDecisionSchema.nullable(),
   /** The milestone's own dates. A milestone with one date starts and ends on it. */
   startDate: calendarDateSchema,
   dueDate: calendarDateSchema,
@@ -145,6 +153,9 @@ export const ganttSchema = z.object({
   projectId: z.string(),
   name: z.string(),
   today: calendarDateSchema,
+  /** The project's own dates. */
+  startDate: calendarDateSchema.nullable(),
+  targetDate: calendarDateSchema.nullable(),
   milestones: z.array(milestoneSchema),
   tasks: z.array(ganttTaskSchema),
   links: z.array(ganttLinkSchema),

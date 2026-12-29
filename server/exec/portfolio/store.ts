@@ -87,7 +87,7 @@ export function loadGantt(db: Database.Database, projectId: string, today: strin
        ORDER BY d.created_at, d.task_id, d.blocked_by_id`
     )
     .all(projectId, projectId) as GanttLink[];
-  return { projectId, name: project.name, today, milestones: listMilestones(db, projectId), tasks, links };
+  return { projectId, name: project.name, today, startDate: project.startDate, targetDate: project.targetDate, milestones: listMilestones(db, projectId), tasks, links };
 }
 
 type Named = { id: string; title: string };

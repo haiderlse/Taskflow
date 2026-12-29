@@ -1,7 +1,7 @@
 import { stubFetch, json, failure, type FetchCall } from './fetch';
 import { SETTINGS, makeProjectSummary, makeTask } from './fixtures';
 import type { Settings, Task } from '../shared/exec/schemas';
-import type { Timeline } from '../shared/exec/recordViews';
+import type { Portfolio, Timeline } from '../shared/exec/recordViews';
 
 /** What the board, the calendar and the dashboard tests share: a small portfolio on Friday 18 December 2026, and an API that answers for it. */
 
@@ -21,7 +21,7 @@ export const shipped = makeTask({ title: 'Send the price list', status: 'done', 
 export const longAgo = makeTask({ title: 'Signed the lease', status: 'done', closedAt: '2026-10-01T05:00:00.000Z' });
 export const DONE = [shipped, longAgo];
 
-const milestone = (milestoneId: string, title: string, dueDate: string) => ({ milestoneId, title, status: 'active' as const, startDate: dueDate, dueDate, from: dueDate, to: dueDate });
+const milestone = (milestoneId: string, title: string, dueDate: string) => ({ milestoneId, title, status: 'active' as const, kind: 'milestone' as const, decision: null, startDate: dueDate, dueDate, from: dueDate, to: dueDate });
 export const TIMELINE: Timeline = {
   from: '2026-11-29',
   to: '2027-01-02',
@@ -32,16 +32,17 @@ export const TIMELINE: Timeline = {
 /** Friday 18 December 2026, 10:00 in Karachi: the instant the tests freeze the clock at. */
 export const FRIDAY = new Date('2026-12-18T05:00:00Z');
 
-type Options = { open?: Task[]; settings?: Settings; refuse?: string };
+type Options = { portfolio?: Portfolio; open?: Task[]; settings?: Settings; refuse?: string };
 
 /** `refuse` makes every change of a task fail with that message, the way the server words a refusal. */
-export function viewsApi({ open = OPEN, settings = SETTINGS, refuse }: Options = {}): FetchCall[] {
+export function viewsApi({ portfolio = { today: '2026-12-18', areas: [] }, open = OPEN, settings = SETTINGS, refuse }: Options = {}): FetchCall[] {
   let store = [...open];
   return stubFetch((url, init) => {
     const method = init?.method ?? 'GET';
     const parsed = new URL(url, 'http://local');
     const path = parsed.pathname;
     if (path.endsWith('/settings')) return json(settings);
+    if (path.endsWith('/portfolio')) return json(portfolio);
     if (path.endsWith('/projects')) return json([supply, eluvo, old]);
     if (path.endsWith('/timeline')) return json(TIMELINE);
     if (path.endsWith('/tasks/sources')) return json([]);

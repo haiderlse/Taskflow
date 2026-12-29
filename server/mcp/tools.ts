@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { AREAS, PROJECT_STATUSES, RAGS, TASK_STATUSES, type Project, type ProjectSummary, type Settings, type Task } from '../../src/shared/exec/schemas';
-import { MILESTONE_STATUSES, type Milestone } from '../../src/shared/exec/projectSchemas';
+import { GATE_DECISIONS, MILESTONE_KINDS, MILESTONE_STATUSES, type Milestone } from '../../src/shared/exec/projectSchemas';
 import type { TaskDependencies, TaskRef } from '../../src/shared/exec/dependencySchemas';
 import { PROPOSAL_STATUSES } from '../../src/shared/exec/accessSchemas';
 import { describeRepeat } from '../../src/shared/exec/repeat';
@@ -48,13 +48,21 @@ function dependencies(data: unknown): string {
   return blocks.length > 0 ? `${waits} It blocks: ${blocks.map(refLine).join('; ')}.` : waits;
 }
 
+const vision = z.string().max(2000).describe('Where this is heading: what it looks like when it has worked');
+const successCriteria = z
+  .array(z.object({ text: z.string().min(1).max(300), met: z.boolean().default(false) }))
+  .max(20)
+  .describe('What must be true for the project to have succeeded, each checkable, and whether it is met yet. This replaces the whole list: read it first with get_project_brief (json)');
+const ownerName = z.string().min(1).max(120).describe('Who answers for it. Use a name you were given; do not guess one');
+const milestoneKind = z.enum(MILESTONE_KINDS).describe('milestone: a dated step. gate: a checkpoint that a decision closes (go, hold or stop); its definitionOfDone is what must be true to pass');
+
 const acceptanceCriteria = z
   .string()
   .max(2000)
   .describe("What done looks like for this task, checkable by someone else (\"API answers 404 for an unknown SKU; test passes in CI\"). Stored as the task's expected output");
 
 const milestoneLine = (milestone: Milestone): string =>
-  `${milestone.sortOrder}. ${milestone.title} (id ${milestone.id}, ${milestone.status}${milestone.dueDate ? `, due ${milestone.dueDate}` : ''})`;
+  `${milestone.sortOrder}. ${milestone.kind === 'gate' ? 'Gate: ' : ''}${milestone.title} (id ${milestone.id}, ${milestone.status}${milestone.decision ? `, decision ${milestone.decision}` : ''}${milestone.dueDate ? `, due ${milestone.dueDate}` : ''})`;
 
 function captured(data: unknown): string {
   const { task, duplicate, sources } = data as CaptureResult;
@@ -133,7 +141,7 @@ export const TOOLS: Tool[] = [
   {
     name: 'get_project_brief',
     description:
-      'The one document to read before doing anything on a project: goal, why, next move, people, links, milestones with their open tasks, what others owe Ali, the latest updates, the standalone notes linked to it and the long context. Markdown by default; ask for json to get ids of milestones and tasks.',
+      'The one document to read before doing anything on a project: vision, goal, why, success criteria, owner, dates, gates, next move, people, links, milestones with their open tasks, what others owe Ali, the latest updates, the standalone notes linked to it and the long context. Markdown by default; ask for json to get ids of milestones and tasks.',
     input: { projectId: id.describe('From get_portfolio or search'), format: z.enum(['md', 'json']).default('md') },
     run: async (args, api) => answer(await api('GET', `/projects/${segment(args.projectId)}/brief?format=${segment(args.format ?? 'md')}`)),
   },
@@ -196,22 +204,27 @@ export const TOOLS: Tool[] = [
     input: {
       name: z.string().min(1).max(120),
       area: z.enum(AREAS).default('business'),
+      vision: vision.optional(),
       goal: z.string().max(500).optional(),
       why: z.string().max(4000).optional(),
+      successCriteria: successCriteria.optional(),
+      ownerName: ownerName.optional(),
+      startDate: date.optional(),
+      targetDate: date.optional().describe('When it should be finished'),
       nextMove: z.string().max(500).optional(),
       notes: z.string().max(20000).optional().describe('The long context: people, numbers, constraints'),
       reason,
     },
     run: async (args, api) => {
       const context = args.area === 'build' ? 'build' : 'work';
-      const created = await api('POST', '/projects', { ...pick(args, ['name', 'area', 'goal', 'why', 'nextMove', 'notes', 'reason']), context });
+      const created = await api('POST', '/projects', { ...pick(args, ['name', 'area', 'vision', 'goal', 'why', 'successCriteria', 'ownerName', 'startDate', 'targetDate', 'nextMove', 'notes', 'reason']), context });
       return answer(created, (data) => `Created project “${(data as Project).name}” (id ${(data as Project).id}).`);
     },
   },
   {
     name: 'create_milestone',
     description:
-      'Add a milestone (a dated stage of a project, with a definition of done: its acceptance criteria) to a project. Done at once. It goes at the end unless `position` says where (1 is first), so create milestones in order or give each its position.',
+      'Add a milestone (a dated stage of a project, with a definition of done: its acceptance criteria) or a gate (a checkpoint Ali decides) to a project. Done at once. It goes at the end unless `position` says where (1 is first), so create milestones in order or give each its position.',
     input: {
       projectId: id,
       title: z.string().min(1).max(200),
@@ -219,11 +232,13 @@ export const TOOLS: Tool[] = [
       startDate: date.optional(),
       dueDate: date.optional(),
       status: z.enum(MILESTONE_STATUSES).optional(),
+      kind: milestoneKind.optional(),
+      ownerName: ownerName.optional(),
       position: z.number().int().min(1).optional().describe('Where it goes among the project\'s milestones; 1 is first'),
       reason,
     },
     run: async (args, api) => {
-      const created = await api('POST', `/projects/${segment(args.projectId)}/milestones`, pick(args, ['title', 'definitionOfDone', 'startDate', 'dueDate', 'status', 'reason']));
+      const created = await api('POST', `/projects/${segment(args.projectId)}/milestones`, pick(args, ['title', 'definitionOfDone', 'startDate', 'dueDate', 'status', 'kind', 'ownerName', 'reason']));
       if (created.kind !== 'ok' || args.position === undefined) {
         return answer(created, (data) => `Created milestone “${(data as Milestone).title}” (id ${(data as Milestone).id}).`);
       }
@@ -237,7 +252,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: 'update_milestone',
-    description: `Change a milestone: title, definition of done, dates, status, or its position in the project (1 is first). ${PROPOSALS} For a milestone: any change to one this key did not create in the last 24 hours.`,
+    description: `Change a milestone or a gate: title, definition of done, dates, status, owner, a gate's decision, or its position in the project (1 is first). ${PROPOSALS} For a milestone: any change to one this key did not create in the last 24 hours, and the decision on a gate always.`,
     input: {
       milestoneId: id.describe('From get_project_brief (json) or search'),
       title: z.string().min(1).max(200).optional(),
@@ -245,11 +260,15 @@ export const TOOLS: Tool[] = [
       startDate: date.nullable().optional().describe('null clears it'),
       dueDate: date.nullable().optional().describe('null clears it'),
       status: z.enum(MILESTONE_STATUSES).optional(),
+      kind: milestoneKind.optional(),
+      ownerName: ownerName.nullable().optional(),
+      decision: z.enum(GATE_DECISIONS).nullable().optional().describe("Gates only, and Ali's to make: go or stop closes the gate, hold keeps it open, null takes the decision back"),
+      decisionNote: z.string().max(2000).optional().describe('Why the gate was decided that way'),
       position: z.number().int().min(1).optional(),
       reason,
     },
     run: async (args, api) => {
-      const patch = pick(args, ['title', 'definitionOfDone', 'startDate', 'dueDate', 'status']);
+      const patch = pick(args, ['title', 'definitionOfDone', 'startDate', 'dueDate', 'status', 'kind', 'ownerName', 'decision', 'decisionNote']);
       if (Object.keys(patch).length === 0 && args.position === undefined) return { text: 'Nothing to change: send at least one field besides milestoneId.', isError: true };
       const said: string[] = [];
       if (Object.keys(patch).length > 0) {
@@ -404,12 +423,17 @@ export const TOOLS: Tool[] = [
   ...GOAL_TOOLS,
   {
     name: 'update_project',
-    description: `Change a project's card: name, area, goal, why, next move, RAG colour, the long notes, or its status (active, done, archived: archiving is how a project is put away; nothing is deleted). Send only the fields that change. ${PROPOSALS}`,
+    description: `Change a project's card: name, area, vision, goal, why, success criteria, owner, start and target dates, next move, RAG colour, the long notes, or its status (active, done, archived: archiving is how a project is put away; nothing is deleted). Send only the fields that change. ${PROPOSALS}`,
     input: {
       projectId: id.describe('From get_portfolio, list_projects or search'),
       name: z.string().min(1).max(120).optional(),
       area: z.enum(AREAS).optional(),
+      vision: vision.optional(),
       goal: z.string().max(500).optional().describe('What finished means, in one line'),
+      successCriteria: successCriteria.optional(),
+      ownerName: ownerName.nullable().optional(),
+      startDate: date.nullable().optional().describe('null clears it'),
+      targetDate: date.nullable().optional().describe('When it should be finished; null clears it'),
       why: z.string().max(4000).optional(),
       nextMove: z.string().max(500).optional().describe('The one next step, in one line'),
       rag: z.enum(RAGS).optional().describe('green, amber, red, or none'),
@@ -418,7 +442,7 @@ export const TOOLS: Tool[] = [
       reason,
     },
     run: async (args, api) => {
-      const patch = pick(args, ['name', 'area', 'goal', 'why', 'nextMove', 'rag', 'notes', 'status']);
+      const patch = pick(args, ['name', 'area', 'vision', 'goal', 'why', 'successCriteria', 'ownerName', 'startDate', 'targetDate', 'nextMove', 'rag', 'notes', 'status']);
       if (Object.keys(patch).length === 0) return { text: 'Nothing to change: send at least one field besides projectId.', isError: true };
       const changed = await api('PATCH', `/projects/${segment(args.projectId)}`, { ...patch, ...pick(args, ['reason']) });
       return answer(changed, (data) => {

@@ -1,5 +1,6 @@
 import { formatDay } from '../../shared/exec/dates';
 import { MILESTONE_STATUS_LABELS } from '../../lib/labels';
+import { GATE_DECISION_LABELS, isGate } from '../../shared/exec/structure';
 import type { GanttArrow, GanttGroup, GanttRow, GanttSpan } from '../../shared/exec/gantt';
 import type { GanttTask } from '../../shared/exec/recordViews';
 
@@ -24,6 +25,7 @@ export function milestoneLabel(group: GanttGroup, today: string): string {
   const { milestone, span } = group;
   if (!milestone || !span) return group.title;
   const dates = span.startDate === span.dueDate ? formatDay(span.dueDate, today) : `${formatDay(span.startDate, today)} to ${formatDay(span.dueDate, today)}`;
+  if (isGate(milestone)) return `Gate ${milestone.title}, ${dates}, ${milestone.decision ? GATE_DECISION_LABELS[milestone.decision].toLowerCase() : 'not decided'}`;
   return `Milestone ${milestone.title}, ${dates}, ${MILESTONE_STATUS_LABELS[milestone.status].toLowerCase()}`;
 }
 

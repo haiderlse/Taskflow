@@ -78,6 +78,16 @@ export const openByStatus = (tasks: readonly Task[]): Count<TaskStatus>[] => OPE
 export const overdueByProject = (tasks: readonly Task[], projects: readonly ProjectRef[], today: string): NamedCount[] =>
   perProject(tasks.filter((task) => isOpen(task) && task.dueDate !== null && task.dueDate < today), projects);
 
+/** Open tasks by whoever they are with; a task with no owner is Ali's own to do. */
+export function openByOwner(tasks: readonly Task[]): NamedCount[] {
+  const counts = new Map<string, number>();
+  for (const task of tasks.filter(isOpen)) {
+    const owner = task.ownerName?.trim() ?? '';
+    counts.set(owner, (counts.get(owner) ?? 0) + 1);
+  }
+  return [...counts.entries()].map(([key, count]) => ({ key: key || NONE, label: key || 'No owner named', count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+}
+
 export type WaitingItem = { id: string; title: string; days: number };
 export type WaitingOwner = { owner: string; count: number; longestDays: number; items: WaitingItem[] };
 

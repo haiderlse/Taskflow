@@ -184,6 +184,21 @@ const projectNotes = z.string().max(20000, 'notes are too long');
 const people = z.array(personSchema).max(50, 'too many people');
 const links = z.array(linkSchema).max(50, 'too many links');
 
+/** Something that must be true for the project to have succeeded, and whether it is yet. */
+export const successCriterionSchema = z.strictObject({
+  text: z.string().trim().min(1, 'a success criterion needs words').max(300, 'a success criterion is too long (300 characters at most)'),
+  met: z.boolean().default(false),
+});
+export type SuccessCriterion = z.infer<typeof successCriterionSchema>;
+export const SUCCESS_CRITERIA_MAX = 20;
+export const VISION_MAX = 2000;
+const vision = z.string().trim().max(VISION_MAX, `vision is too long (${VISION_MAX} characters at most)`);
+const successCriteria = z.array(successCriterionSchema).max(SUCCESS_CRITERIA_MAX, `at most ${SUCCESS_CRITERIA_MAX} success criteria`);
+/** Who answers for a project, a milestone or a gate. */
+const responsible = z.string().trim().min(1, 'ownerName must not be blank').max(120, 'ownerName is too long').nullable();
+/** True unless both dates are set and the target comes first. */
+export const startsByTarget = ({ startDate, targetDate }: { startDate?: string | null; targetDate?: string | null }): boolean => !startDate || !targetDate || startDate <= targetDate;
+
 export const projectSchema = z.object({
   id: uuid,
   name: z.string(),
@@ -194,6 +209,12 @@ export const projectSchema = z.object({
   area: areaSchema,
   goal: z.string(),
   why: z.string(),
+  /** Where this is heading: what the world looks like when it has worked. */
+  vision: z.string(),
+  successCriteria: z.array(successCriterionSchema),
+  ownerName: z.string().nullable(),
+  startDate: calendarDateSchema.nullable(),
+  targetDate: calendarDateSchema.nullable(),
   rag: ragSchema,
   nextMove: z.string(),
   people: z.array(personSchema),
@@ -323,12 +344,17 @@ export const projectCreateSchema = z.strictObject({
   area: areaSchema.optional(),
   goal: oneLine.default(''),
   why: longText.default(''),
+  vision: vision.default(''),
+  successCriteria: successCriteria.default([]),
+  ownerName: responsible.default(null),
+  startDate: calendarDateSchema.nullable().default(null),
+  targetDate: calendarDateSchema.nullable().default(null),
   rag: ragSchema.default('none'),
   nextMove: oneLine.default(''),
   people: people.default([]),
   links: links.default([]),
   sortOrder: z.number().int().nullable().default(null),
-});
+}).refine(startsByTarget, 'startDate must not be after targetDate');
 export type ProjectCreate = z.infer<typeof projectCreateSchema>;
 export type ProjectInput = z.input<typeof projectCreateSchema>;
 
@@ -341,6 +367,11 @@ export const projectPatchSchema = z
     area: areaSchema.optional(),
     goal: oneLine.optional(),
     why: longText.optional(),
+    vision: vision.optional(),
+    successCriteria: successCriteria.optional(),
+    ownerName: responsible.optional(),
+    startDate: calendarDateSchema.nullable().optional(),
+    targetDate: calendarDateSchema.nullable().optional(),
     rag: ragSchema.optional(),
     nextMove: oneLine.optional(),
     people: people.optional(),
@@ -365,4 +396,4 @@ export const projectDetailSchema = z.object({
 export type ProjectDetail = z.infer<typeof projectDetailSchema>;
 
 /** The field primitives, for schema modules that live beside this one (todaySchemas.ts). */
-export const fields = { uuid, timestamp, hhmm, weekday, title: outcomeTitle, longText };
+export const fields = { uuid, timestamp, hhmm, weekday, title: outcomeTitle, longText, responsible };

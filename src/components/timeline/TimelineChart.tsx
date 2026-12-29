@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
 import { AXIS_HEIGHT, LABEL_WIDTH, PAD, WIDTH, axisTicks, clip, dayScale, laneY, layoutRows, type DotGroup, type RowLayout } from './layout';
+import { FLAG_WIDTH, GateFlag } from './GateFlag';
+import { GATE_DECISION_LABELS } from '../../shared/exec/structure';
 import { MILESTONE_STATUS_LABELS } from '../../lib/labels';
 import { formatDay } from '../../shared/exec/dates';
 import { OPEN_STATUSES } from '../../shared/exec/schemas';
@@ -25,20 +27,26 @@ const BAR_HEIGHT = 15;
 const CHAR = 6.2;
 
 function Bar({ bar, project, scale, y, today }: { bar: TimelineBar; project: string; scale: Scale; y: number; today: string }) {
-  const x = scale.start(bar.from);
-  const width = scale.end(bar.to) - x;
+  const gate = bar.kind === 'gate';
+  const x = gate ? scale.mid(bar.to) : scale.start(bar.from);
+  const width = gate ? FLAG_WIDTH : scale.end(bar.to) - x;
   const title = clip(bar.title, 36);
   const textWidth = title.length * CHAR;
   // Beside the bar when there is room; inside a long bar that runs to the edge; before it as a last resort.
   const place = x + width + 6 + textWidth < WIDTH - PAD ? 'right' : width > textWidth + 12 ? 'inside' : 'left';
   const textX = place === 'right' ? x + width + 6 : place === 'inside' ? x + 6 : x - 6;
   const span = bar.startDate === bar.dueDate ? formatDay(bar.dueDate, today) : `${formatDay(bar.startDate, today)} to ${formatDay(bar.dueDate, today)}`;
-  const label = `${project}: milestone ${bar.title}, ${span}, ${MILESTONE_STATUS_LABELS[bar.status].toLowerCase()}`;
+  const standing = gate ? (bar.decision ? GATE_DECISION_LABELS[bar.decision] : 'not decided') : MILESTONE_STATUS_LABELS[bar.status];
+  const label = `${project}: ${bar.kind} ${bar.title}, ${span}, ${standing.toLowerCase()}`;
   return (
     <g>
-      <rect role="img" aria-label={label} x={x} y={y - BAR_HEIGHT / 2} width={Math.max(width, 3)} height={BAR_HEIGHT} rx={3} strokeWidth={1.5} className={BAR_FILL[bar.status]}>
-        <title>{label}</title>
-      </rect>
+      {gate ? (
+        <GateFlag x={x} y={y} decision={bar.decision} label={label} />
+      ) : (
+        <rect role="img" aria-label={label} x={x} y={y - BAR_HEIGHT / 2} width={Math.max(width, 3)} height={BAR_HEIGHT} rx={3} strokeWidth={1.5} className={BAR_FILL[bar.status]}>
+          <title>{label}</title>
+        </rect>
+      )}
       <text
         aria-hidden="true"
         data-place={place}
@@ -97,7 +105,7 @@ function Row({ layout, scale, today }: { layout: RowLayout; scale: Scale; today:
       <Link to={`/projects/${row.projectId}`}>
         <text x={PAD} y={layout.y + 22} className="fill-ink text-[13px] font-medium underline-offset-2 hover:underline dark:fill-paper">
           <title>{row.name}</title>
-          {clip(row.name, 26)}
+          {clip(row.name, 23)}
         </text>
       </Link>
       {row.bars.map((bar, lane) => <Bar key={bar.milestoneId} bar={bar} project={row.name} scale={scale} y={laneY(layout, lane)} today={today} />)}

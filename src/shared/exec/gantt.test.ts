@@ -16,13 +16,18 @@ const milestone = (id: string, sortOrder: number, overrides: Partial<Milestone> 
   startDate: null,
   dueDate: null,
   status: 'planned',
+  kind: 'milestone',
+  ownerName: null,
+  decision: null,
+  decisionNote: '',
+  decidedAt: null,
   closedAt: null,
   createdAt: '2026-12-01T00:00:00.000Z',
   updatedAt: '2026-12-01T00:00:00.000Z',
   ...overrides,
 });
 const task = (id: string, overrides: Partial<GanttTask> = {}): GanttTask => ({ id, title: `Task ${id}`, status: 'later', milestoneId: null, startDate: null, dueDate: null, ...overrides });
-const gantt = (overrides: Partial<Gantt> = {}): Gantt => ({ projectId: 'p1', name: 'Eluvo', today: TODAY, milestones: [], tasks: [], links: [], ...overrides });
+const gantt = (overrides: Partial<Gantt> = {}): Gantt => ({ projectId: 'p1', name: 'Eluvo', today: TODAY, startDate: null, targetDate: null, milestones: [], tasks: [], links: [], ...overrides });
 
 describe('spanOf', () => {
   it('runs from start to due, and is one day when only one date is set', () => {

@@ -2,9 +2,10 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { FIELD, PRIMARY, SECONDARY } from '../ui';
 import { useAreaNames } from '../../api/areas';
 import { PROJECT_STATUS_LABELS, RAG_LABELS } from '../../lib/labels';
-import { linksToText, peopleToText, textToLinks, textToPeople } from '../../lib/recordText';
+import { OwnerField } from './OwnerField';
+import { criteriaToText, linksToText, peopleToText, textToCriteria, textToLinks, textToPeople } from '../../lib/recordText';
 import type { WithReason } from '../../api/record';
-import { AREAS, PROJECT_STATUSES, RAGS, type Area, type Project, type ProjectPatch, type ProjectStatus, type Rag } from '../../shared/exec/schemas';
+import { AREAS, PROJECT_STATUSES, RAGS, VISION_MAX, startsByTarget, type Area, type Project, type ProjectPatch, type ProjectStatus, type Rag } from '../../shared/exec/schemas';
 
 type Props = { project: Project; pending: boolean; onSave: (patch: WithReason<ProjectPatch>) => void; onCancel: () => void };
 
@@ -22,7 +23,12 @@ const draftOf = (project: Project) => ({
   area: project.area,
   status: project.status,
   rag: project.rag,
+  vision: project.vision,
   goal: project.goal,
+  criteria: criteriaToText(project.successCriteria),
+  owner: project.ownerName ?? '',
+  startDate: project.startDate ?? '',
+  targetDate: project.targetDate ?? '',
   why: project.why,
   nextMove: project.nextMove,
   people: peopleToText(project.people),
@@ -44,12 +50,20 @@ export function BriefForm({ project, pending, onSave, onCancel }: Props) {
     const links = textToLinks(draft.links);
     if (!people.ok) return setError(people.error);
     if (!links.ok) return setError(links.error);
+    const criteria = textToCriteria(draft.criteria, project.successCriteria);
+    if (!criteria.ok) return setError(criteria.error);
+    if (!startsByTarget(draft)) return setError('The start is after the target date.');
     if (!draft.name.trim()) return setError('The project needs a name.');
     const patch: WithReason<ProjectPatch> = {
       ...(draft.name.trim() !== original.name ? { name: draft.name.trim() } : {}),
       ...(draft.area !== original.area ? { area: draft.area } : {}),
       ...(draft.status !== original.status ? { status: draft.status } : {}),
       ...(draft.rag !== original.rag ? { rag: draft.rag } : {}),
+      ...(draft.vision.trim() !== original.vision ? { vision: draft.vision.trim() } : {}),
+      ...(draft.criteria !== original.criteria ? { successCriteria: criteria.value } : {}),
+      ...(draft.owner.trim() !== original.owner ? { ownerName: draft.owner.trim() || null } : {}),
+      ...(draft.startDate !== original.startDate ? { startDate: draft.startDate || null } : {}),
+      ...(draft.targetDate !== original.targetDate ? { targetDate: draft.targetDate || null } : {}),
       ...(draft.goal.trim() !== original.goal ? { goal: draft.goal.trim() } : {}),
       ...(draft.why !== original.why ? { why: draft.why } : {}),
       ...(draft.nextMove.trim() !== original.nextMove ? { nextMove: draft.nextMove.trim() } : {}),
@@ -87,12 +101,27 @@ export function BriefForm({ project, pending, onSave, onCancel }: Props) {
           <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={2000} className={`${FIELD} w-full`} />
         </Labelled>
       )}
+      <Labelled label="Vision (where this is heading)">
+        <textarea rows={2} value={draft.vision} onChange={(e) => set('vision', e.target.value)} maxLength={VISION_MAX} className={`${FIELD} w-full`} />
+      </Labelled>
       <Labelled label="Goal">
         <input value={draft.goal} onChange={(e) => set('goal', e.target.value)} maxLength={500} className={`${FIELD} w-full`} />
       </Labelled>
       <Labelled label="Why">
         <textarea rows={2} value={draft.why} onChange={(e) => set('why', e.target.value)} maxLength={4000} className={`${FIELD} w-full`} />
       </Labelled>
+      <Labelled label="Success criteria (one a line: what must be true for it to have worked)">
+        <textarea rows={3} value={draft.criteria} onChange={(e) => set('criteria', e.target.value)} className={`${FIELD} w-full`} />
+      </Labelled>
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+        <OwnerField value={draft.owner} onChange={(value) => set('owner', value)} />
+        <Labelled label="Start date">
+          <input type="date" value={draft.startDate} onChange={(e) => set('startDate', e.target.value)} className={`${FIELD} block`} />
+        </Labelled>
+        <Labelled label="Target date">
+          <input type="date" value={draft.targetDate} onChange={(e) => set('targetDate', e.target.value)} className={`${FIELD} block`} />
+        </Labelled>
+      </div>
       <Labelled label="Next move">
         <input value={draft.nextMove} onChange={(e) => set('nextMove', e.target.value)} maxLength={500} className={`${FIELD} w-full`} />
       </Labelled>

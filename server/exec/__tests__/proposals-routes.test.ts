@@ -252,3 +252,18 @@ describe('reading the queue', () => {
     expect(proposal).toMatchObject({ target: null, changes: [] });
   });
 });
+
+describe('a gate', () => {
+  it('may be added by the app, but its decision always waits for Ali', async () => {
+    const { projectId } = await eluvo();
+    const gate = (await app_().post(`/projects/${projectId}/milestones`, { title: 'Launch?', kind: 'gate' })).body.data;
+    expect((await app_().patch(`/milestones/${gate.id}`, { dueDate: '2026-12-30' })).status).toBe(200);
+    const asked = await app_().patch(`/milestones/${gate.id}`, { decision: 'go', decisionNote: 'All ten coaches agreed' });
+    expect(asked.status).toBe(202);
+    const [waiting] = await pending();
+    expect(waiting.summary).toBe('Decide go on gate “Launch?”');
+    expect((await ali.get(`/projects/${projectId}/milestones`)).body.data[1]).toMatchObject({ decision: null, status: 'planned' });
+    expect((await ali.post(`/proposals/${waiting.id}/approve`)).status).toBe(200);
+    expect((await ali.get(`/projects/${projectId}/milestones`)).body.data[1]).toMatchObject({ decision: 'go', status: 'done', decisionNote: 'All ten coaches agreed' });
+  });
+});

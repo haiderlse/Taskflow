@@ -3,7 +3,9 @@ import { ProgressBar } from '../ProgressBar';
 import { TaskRows } from './TaskRows';
 import { AddTaskForm } from './AddTaskForm';
 import { MilestoneForm } from './MilestoneForm';
-import { CARD, QUIET, SMALL_FIELD, DANGER_SOLID } from '../ui';
+import { GateDecision } from './GateDecision';
+import { GATE_DECISION_LABELS, isGate } from '../../shared/exec/structure';
+import { CARD, PILL, QUIET, SMALL_FIELD, DANGER_SOLID } from '../ui';
 import { useDeleteMilestone, useUpdateMilestone } from '../../api/record';
 import { useReportError } from '../../api/errors';
 import { MILESTONE_STATUS_LABELS } from '../../lib/labels';
@@ -43,6 +45,10 @@ export function MilestoneSection({ entry, project, today, position, count, movin
   const save = (patch: Parameters<typeof update.mutate>[0]['patch'], done?: () => void) =>
     update.mutate({ id: milestone.id, patch }, { onSuccess: done, onError: report('update the milestone') });
 
+  const gate = isGate(milestone);
+  // A gate is not ticked off: its decision closes it, so Done is offered only where it already is.
+  const statuses = MILESTONE_STATUSES.filter((status) => !gate || status !== 'done' || milestone.status === 'done');
+
   const onDragStart = (event: DragEvent) => {
     event.dataTransfer.setData(MILESTONE_DRAG_TYPE, milestone.id);
     event.dataTransfer.effectAllowed = 'move';
@@ -61,26 +67,29 @@ export function MilestoneSection({ entry, project, today, position, count, movin
   return (
     <section aria-label={milestone.title} onDragOver={onDragOver} onDrop={onDrop} className={`${CARD} space-y-3`}>
       <div draggable onDragStart={onDragStart} className="flex cursor-grab flex-wrap items-center gap-x-3 gap-y-2">
-        <h3 className="min-w-0 flex-1 font-medium">
+        <h3 className="min-w-0 flex-1 font-medium max-md:basis-full">
           <button type="button" aria-expanded={open} onClick={() => setOpen((current) => !current)} className="text-left">
             <span aria-hidden="true" className="mr-2 inline-block w-3 text-ink-muted">{open ? '▾' : '▸'}</span>
             {milestone.title}
           </button>
+          {gate && <span className={`${PILL} ml-2 font-normal`}>{milestone.decision ? `Gate: ${GATE_DECISION_LABELS[milestone.decision]}` : 'Gate'}</span>}
         </h3>
-        <span className="text-sm text-ink-muted">{dates(milestone.startDate, milestone.dueDate, today)}</span>
+        <span className="text-sm text-ink-muted">{gate && milestone.dueDate ? `decide by ${formatDay(milestone.dueDate, today)}` : dates(milestone.startDate, milestone.dueDate, today)}</span>
+        {milestone.ownerName && <span className="text-sm text-ink-muted">Owner: {milestone.ownerName}</span>}
         <select
           aria-label={`Status of ${milestone.title}`}
           value={milestone.status}
           onChange={(e) => save({ status: e.target.value as MilestoneStatus })}
           className={SMALL_FIELD}
         >
-          {MILESTONE_STATUSES.map((status) => <option key={status} value={status}>{MILESTONE_STATUS_LABELS[status]}</option>)}
+          {statuses.map((status) => <option key={status} value={status}>{MILESTONE_STATUS_LABELS[status]}</option>)}
         </select>
       </div>
-      <ProgressBar label={`${milestone.title} progress`} done={done} total={total} />
+      {(!gate || total > 0) && <ProgressBar label={`${milestone.title} progress`} done={done} total={total} />}
       {open && mode === 'view' && (
         <>
-          {milestone.definitionOfDone && <p className="whitespace-pre-wrap text-sm"><span className="text-ink-muted">Done when: </span>{milestone.definitionOfDone}</p>}
+          {milestone.definitionOfDone && <p className="whitespace-pre-wrap text-sm"><span className="text-ink-muted">{gate ? 'To pass: ' : 'Done when: '}</span>{milestone.definitionOfDone}</p>}
+          {gate && milestone.status !== 'dropped' && <GateDecision gate={milestone} today={today} pending={update.isPending} onDecide={(patch, done) => save(patch, done)} />}
           <TaskRows tasks={openTasks} today={today} />
           <AddTaskForm project={project} milestoneId={milestone.id} label={`New task in ${milestone.title}`} />
           <div className="flex flex-wrap gap-1">

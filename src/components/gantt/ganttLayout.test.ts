@@ -10,7 +10,7 @@ const DAY = (WIDTH - PAD - LABEL_WIDTH) / 14;
 const scale = dayScale(FROM, TO);
 
 const task = (id: string, overrides: Partial<GanttTask> = {}): GanttTask => ({ id, title: `Task ${id}`, status: 'later', milestoneId: null, startDate: null, dueDate: null, ...overrides });
-const gantt = (tasks: GanttTask[], links: Gantt['links'] = []): Gantt => ({ projectId: 'p1', name: 'Eluvo', today: FROM, milestones: [], tasks, links });
+const gantt = (tasks: GanttTask[], links: Gantt['links'] = []): Gantt => ({ projectId: 'p1', name: 'Eluvo', today: FROM, startDate: null, targetDate: null, milestones: [], tasks, links });
 const model = (tasks: GanttTask[], links: Gantt['links'] = []) => buildGantt(gantt(tasks, links), FROM, TO);
 
 describe('dayWidth', () => {

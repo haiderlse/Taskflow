@@ -1,0 +1,69 @@
+import { describe, it, expect } from 'vitest';
+import { CARD_HEIGHT, CARD_WIDTH, centreOf, freeSpot, resettle, segmentAt, type Box, type PlacedThought } from './canvas';
+
+const box = (id: string, x: number, y: number, width: number, height: number) => ({ id, x, y, width, height });
+const card = (id: string, x: number, y: number, segmentId: string | null = null): PlacedThought => ({ id, x, y, segmentId });
+const overlaps = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+describe('segmentAt', () => {
+  const left = box('left', 0, 0, 400, 300);
+  const right = box('right', 500, 0, 400, 300);
+
+  it('is the segment that holds the middle of the card', () => {
+    expect(segmentAt(card('a', 20, 20), [left, right])?.id).toBe('left');
+    expect(segmentAt(card('a', 520, 20), [left, right])?.id).toBe('right');
+    // Hanging over the edge, but more in than out.
+    expect(segmentAt(card('a', 400 - CARD_WIDTH / 2 - 1, 20), [left, right])?.id).toBe('left');
+  });
+
+  it('is nothing for a card outside every segment', () => {
+    expect(segmentAt(card('a', 400 - CARD_WIDTH / 2 + 1, 20), [left, right])).toBeNull();
+    expect(segmentAt(card('a', 0, 5000), [left, right])).toBeNull();
+    expect(segmentAt(card('a', 0, 0), [])).toBeNull();
+  });
+
+  it('uses the height the card really has', () => {
+    expect(segmentAt({ ...card('a', 20, 250), height: 60 }, [left])?.id).toBe('left');
+    expect(segmentAt({ ...card('a', 20, 250), height: 200 }, [left])).toBeNull();
+  });
+
+  it('prefers the smaller of two that overlap', () => {
+    const inner = box('inner', 10, 10, 300, 200);
+    expect(segmentAt(card('a', 20, 20), [left, inner])?.id).toBe('inner');
+    expect(segmentAt(card('a', 20, 20), [inner, left])?.id).toBe('inner');
+  });
+});
+
+describe('resettle', () => {
+  const ideas = box('ideas', 0, 0, 400, 300);
+  const other = box('other', 1000, 0, 400, 300);
+
+  it('takes in loose cards the segment now covers and lets go of its own that it no longer does', () => {
+    const cards = [card('loose in', 20, 20), card('mine in', 20, 100, 'ideas'), card('mine out', 700, 0, 'ideas'), card('loose out', 700, 400)];
+    expect(resettle('ideas', cards, [ideas, other])).toEqual([{ id: 'loose in', segmentId: 'ideas' }, { id: 'mine out', segmentId: null }]);
+  });
+
+  it("hands a card it let go to the segment it is now in, and never takes another segment's card", () => {
+    expect(resettle('ideas', [card('a', 1020, 20, 'ideas')], [ideas, other])).toEqual([{ id: 'a', segmentId: 'other' }]);
+    expect(resettle('ideas', [card('b', 20, 20, 'other')], [ideas, other])).toEqual([]);
+  });
+});
+
+describe('freeSpot', () => {
+  const size = { width: CARD_WIDTH, height: CARD_HEIGHT };
+
+  it('is centred on the point when nothing is there', () => {
+    expect(centreOf({ ...freeSpot({ x: 300, y: 200 }, size, []), ...size })).toEqual({ x: 300, y: 200 });
+  });
+
+  it('steps aside for what is already there, so twelve quick thoughts never cover each other', () => {
+    const placed: Box[] = [];
+    for (let i = 0; i < 12; i += 1) {
+      const spot = { ...freeSpot({ x: 0, y: 0 }, size, placed), ...size };
+      expect(placed.some((other) => overlaps(other, spot))).toBe(false);
+      placed.push(spot);
+    }
+    // And they stay near the point they were dropped at.
+    expect(Math.max(...placed.map((spot) => Math.hypot(centreOf(spot).x, centreOf(spot).y)))).toBeLessThan(700);
+  });
+});

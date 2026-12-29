@@ -453,6 +453,26 @@ describe('/projects/:id/canvas', () => {
     expect(screen.getByRole('link', { name: 'The company' })).toHaveAttribute('href', '/canvas/areas/job');
   });
 
+  it('keeps a name that is being typed when the saved names arrive late', async () => {
+    const answerNow = globalThis.fetch;
+    let arrive = () => {};
+    const late = new Promise<void>((resolve) => (arrive = resolve));
+    vi.stubGlobal('fetch', async (path: string, init: RequestInit = {}) => {
+      if (path.endsWith('/areas') && (init.method ?? 'GET') === 'GET') await late;
+      return answerNow(path, init);
+    });
+    await call('PATCH', '/areas/build', { name: 'Workshop' });
+    renderRoute('/settings');
+    const form = await screen.findByRole('form', { name: 'Names of project groups' });
+    const field = within(form).getByRole('textbox', { name: 'Job' });
+    await userEvent.clear(field);
+    await userEvent.type(field, 'The com');
+    arrive();
+    await waitFor(() => expect(within(form).getByRole('textbox', { name: 'Build' })).toHaveValue('Workshop'));
+    await userEvent.type(field, 'pany');
+    expect(field).toHaveValue('The company');
+  });
+
   it('shows the name given to a group of projects wherever the group is shown, and keeps the projects in it', async () => {
     await call('PATCH', `/projects/${projectId}`, { area: 'job' });
     renderRoute('/settings');

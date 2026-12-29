@@ -59,6 +59,7 @@ test('a project has a canvas drawn from what it holds, and it stays as it was le
 
   // From the page of all canvases to this one.
   await page.goto('/canvas/projects');
+  await expect(page.getByRole('link', { name: /Open the shop/ })).toBeVisible();
   await page.screenshot({ path: info.outputPath('all-canvases.png') });
   await page.getByRole('link', { name: /Open the shop/ }).click();
   await expect(page).toHaveURL(new RegExp(`/projects/${id}/canvas$`));
@@ -96,7 +97,8 @@ test('a project has a canvas drawn from what it holds, and it stays as it was le
   await addTask(page, id, 'Hire a guard');
   await page.reload();
   await page.getByRole('button', { name: 'Add 1 new card' }).click();
-  await expect(thought(page, 'Hire a guard')).toBeVisible();
+  // On the screen, not only on the canvas.
+  await expect(thought(page, 'Hire a guard')).toBeInViewport({ ratio: 0.9 });
   expect(places(await stored(page, id)).filter(([key]) => places(before).some(([other]) => other === key))).toEqual(places(before));
   await page.waitForTimeout(600);
   await page.screenshot({ path: info.outputPath('with-news.png') });

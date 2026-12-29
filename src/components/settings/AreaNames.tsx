@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useAreaNames, useNameArea } from '../../api/areas';
 import { useReportError } from '../../api/errors';
 import { AREA_LABELS, AREA_NAME_MAX } from '../../shared/exec/areas';
@@ -12,19 +12,21 @@ export function AreaNames() {
   const rename = useNameArea();
   const report = useReportError();
   const toast = useToast();
-  const [draft, setDraft] = useState(names);
-  useEffect(() => setDraft(names), [names]);
+  // Only what was typed here: names that arrive meanwhile fill the other fields and leave this alone.
+  const [typed, setTyped] = useState<Partial<Record<Area, string>>>({});
+  const draft = { ...names, ...typed };
   const changed = AREAS.filter((area) => draft[area].trim() !== names[area]);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     try {
       for (const area of changed) await rename.mutateAsync({ area, name: draft[area].trim() });
+      setTyped({});
       toast.show('Names saved.');
     } catch (error) {
       report('save the names')(error as Parameters<ReturnType<typeof report>>[0]);
     }
   };
-  const set = (area: Area, name: string) => setDraft((current) => ({ ...current, [area]: name }));
+  const set = (area: Area, name: string) => setTyped((current) => ({ ...current, [area]: name }));
   return (
     <form aria-label="Names of project groups" onSubmit={(event) => void submit(event)} className={`${CARD} space-y-3`}>
       <h2 className={SECTION_TITLE}>Names of project groups</h2>

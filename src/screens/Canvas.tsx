@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Background, Controls, ReactFlow, ReactFlowProvider, useReactFlow, type EdgeTypes, type NodeTypes } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import '../components/canvas/canvas.css';
-import { areaCanvas, projectCanvas, useAddNews, useCanvas, useCanvasSaves, type CanvasAddress } from '../api/canvas';
+import { areaCanvas, projectCanvas, useAddNews, useCanvas, useCanvasSaves, type CanvasAddress, type LoadedCanvas } from '../api/canvas';
 import { errorMessage } from '../api/errors';
 import { CanvasActionsProvider, type CanvasActions } from '../components/canvas/CanvasActions';
 import { LinkArrow } from '../components/canvas/LinkArrow';
@@ -86,7 +86,7 @@ function Heading({ project, area }: Partial<Pick<OwnedCanvas, 'project' | 'area'
 }
 
 /** Offers what has been gained since the canvas was drawn. */
-function News({ address, count, onAdded }: { address: NonNullable<CanvasAddress>; count: number; onAdded: () => void }) {
+function News({ address, count, onAdded }: { address: NonNullable<CanvasAddress>; count: number; onAdded: (loaded: LoadedCanvas) => void }) {
   const add = useAddNews(address);
   const toast = useToast();
   if (count === 0) return null;
@@ -109,6 +109,7 @@ function CanvasScreen({ address }: { address: CanvasAddress }) {
   const toast = useToast();
   const [ready, setReady] = useState(false);
   const [editingId, edit] = useState<string | null>(null);
+  const [arriving, setArriving] = useState<readonly string[]>([]);
   const area = useRef<HTMLDivElement>(null);
   useSaveOnLeaving(queue);
 
@@ -178,12 +179,13 @@ function CanvasScreen({ address }: { address: CanvasAddress }) {
     edit(selected[0].id);
   };
 
-  /** Moves over to the segment that was just added on the right. */
-  const showNewest = () =>
-    requestAnimationFrame(() => {
-      const newest = flow.getNodes().filter(isSegment).at(-1);
-      if (newest) void flow.fitView({ nodes: [{ id: newest.id }], padding: 0.2, maxZoom: 1, duration: 400 });
-    });
+  /** Remembers which segments were just added, to move over to them once they are drawn. */
+  const awaitNew = ({ canvas }: LoadedCanvas) => setArriving(canvas.segments.map((segment) => segment.id).filter((id) => !flow.getNode(id)));
+  useEffect(() => {
+    if (arriving.length === 0 || !arriving.every((id) => map.nodes.some((node) => node.id === id))) return;
+    setArriving([]);
+    requestAnimationFrame(() => void flow.fitView({ nodes: arriving.map((id) => ({ id })), padding: 0.2, maxZoom: 1, duration: 400 }));
+  }, [arriving, map.nodes, flow]);
 
   if (address && loaded.error?.code === 'NOT_FOUND') return <div className="p-6"><EmptyState title="There is no such canvas."><Link to="/canvas/projects" className={LINK}>Project canvases</Link></EmptyState></div>;
   // A whole project does not fit on a phone in letters that can be read: it opens on where the project stands.
@@ -200,7 +202,7 @@ function CanvasScreen({ address }: { address: CanvasAddress }) {
             <Icon name="plus" className="h-4 w-4" />
             New Segment
           </button>
-          {address && ready && <News address={address} count={data?.canvas.news ?? 0} onAdded={showNewest} />}
+          {address && ready && <News address={address} count={data?.canvas.news ?? 0} onAdded={awaitNew} />}
           <SaveState queue={queue} />
         </div>
       </div>

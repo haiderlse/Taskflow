@@ -323,3 +323,50 @@ describe('an overdue repeating task', () => {
     }
   });
 });
+
+describe('ticking a repeating task again and again', () => {
+  const doneCount = () => db.prepare("SELECT count(*) FROM tasks WHERE status = 'done'").pluck().get() as number;
+
+  it('closes one round, however fast or often the next one is ticked the same day', async () => {
+    const first = await captured({ title: 'Financials', repeat: 'monthly:1', dueDate: '2027-01-01' });
+    expect((await patch(first.id, { status: 'done' })).status).toBe(200);
+    for (let tick = 0; tick < 71; tick += 1) {
+      now = new Date(Date.parse(FRIDAY) + tick * 270_000).toISOString(); // up to five hours later
+      const refused = await patch(nextOf(first.id) as string, { status: 'done' });
+      expect(refused.status).toBe(409);
+      expect(refused.body.error).toBe('it was already done today, and the next one is for Mon 1 Feb; if that one is done too, set its date to today first');
+    }
+    expect(doneCount()).toBe(1);
+    expect(open()).toHaveLength(1);
+    expect(open()[0]).toMatchObject({ due_date: '2027-02-01', repeated_from: first.id });
+  });
+
+  it('holds for a task that is owed and received, too', async () => {
+    const owed = await captured({ title: 'File from Fahad', repeat: 'daily' });
+    await patch(owed.id, { status: 'waiting', ownerName: 'Fahad', followUpDate: '2026-12-18' });
+    expect((await post(`/tasks/${owed.id}/receive`, {})).status).toBe(200);
+    expect((await post(`/tasks/${nextOf(owed.id)}/receive`, {})).status).toBe(409);
+    expect(doneCount()).toBe(1);
+  });
+
+  it('can be finished the next day, or the same day once its date is moved to today', async () => {
+    const first = await captured({ title: 'Scan', repeat: 'weekly:mon', dueDate: '2026-12-21' });
+    await patch(first.id, { status: 'done' });
+    const second = nextOf(first.id) as string;
+    expect((await patch(second, { dueDate: '2026-12-18' })).status).toBe(200);
+    expect((await patch(second, { status: 'done' })).status).toBe(200);
+    const third = nextOf(second) as string;
+    expect((await patch(third, { status: 'done' })).status).toBe(409);
+    now = '2026-12-19T05:00:00.000Z';
+    expect((await patch(third, { status: 'done' })).status).toBe(200);
+  });
+
+  it('still lets a tick be undone and made again', async () => {
+    const first = await captured({ title: 'Daily', repeat: 'daily' });
+    await patch(first.id, { status: 'done' });
+    expect((await patch(first.id, { status: 'inbox' })).status).toBe(200);
+    expect((await patch(first.id, { status: 'done' })).status).toBe(200);
+    expect(doneCount()).toBe(1);
+    expect(open()).toHaveLength(1);
+  });
+});

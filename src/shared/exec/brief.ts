@@ -1,4 +1,4 @@
-import { formatDay } from './dates';
+import { writtenDay } from './dates';
 import { localClock } from './time';
 import { isOpen, isOwed, milestoneProgress } from './portfolio';
 import type { Project, Task } from './schemas';
@@ -64,12 +64,12 @@ const block = (text: string): string =>
 const orNotSet =(text: string): string => inline(text) || '(not set)';
 
 const taskLine = (task: Task, today: string): string =>
-  `- [ ] ${inline(task.title)}${task.dueDate ? ` (${formatDay(task.dueDate, today)})` : ''}`;
+  `- [ ] ${inline(task.title)}${task.dueDate ? ` (${writtenDay(task.dueDate, today)})` : ''}`;
 
 function owedLine(task: Task, today: string): string {
   const dates = [
-    task.dueDate ? `due ${formatDay(task.dueDate, today)}` : '',
-    task.followUpDate ? `chase ${formatDay(task.followUpDate, today)}` : '',
+    task.dueDate ? `due ${writtenDay(task.dueDate, today)}` : '',
+    task.followUpDate ? `chase ${writtenDay(task.followUpDate, today)}` : '',
   ].filter(Boolean);
   return `- ${inline(task.ownerName ?? 'Someone')}: ${inline(task.title)}${dates.length > 0 ? ` (${dates.join(', ')})` : ''}`;
 }
@@ -80,7 +80,7 @@ const goalText = (goal: GoalRef): string => `${inline(goal.title)} (${GOAL_STATU
 
 function milestoneLines(entry: Brief['milestones'][number], index: number, today: string): string[] {
   const { milestone, done, total, openTasks } = entry;
-  const due = milestone.dueDate ? `due ${formatDay(milestone.dueDate, today)}` : 'no due date';
+  const due = milestone.dueDate ? `due ${writtenDay(milestone.dueDate, today)}` : 'no due date';
   const gate = isGate(milestone);
   const decided = milestone.decision ? `${GATE_DECISION_LABELS[milestone.decision].toUpperCase()}${milestone.decisionNote ? ` (${inline(milestone.decisionNote)})` : ''}` : 'not decided';
   const standing = [
@@ -106,8 +106,8 @@ export function briefToMarkdown(brief: Brief): string {
   const dropped = brief.milestones.filter((entry) => entry.milestone.status === 'dropped');
   const otherTasks = [...brief.otherTasks, ...dropped.flatMap((entry) => entry.openTasks)];
   const dates = [
-    project.startDate ? `starts ${formatDay(project.startDate, today)}` : '',
-    project.targetDate ? `target ${formatDay(project.targetDate, today)}` : '',
+    project.startDate ? `starts ${writtenDay(project.startDate, today)}` : '',
+    project.targetDate ? `target ${writtenDay(project.targetDate, today)}` : '',
   ].filter(Boolean).join(', ');
   const lines = [
     `# ${inline(project.name)}  ·  ${project.area}  ·  ${project.rag === 'none' ? 'NO RAG' : project.rag.toUpperCase()}`,

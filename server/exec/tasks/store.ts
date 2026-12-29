@@ -12,7 +12,7 @@ import { OPEN_STATUSES, START_AFTER_DUE, WAITING_STATUSES, startsByDue } from '.
 import type { Task, TaskCreate, TaskPatch, TaskListQuery } from '../../../src/shared/exec/schemas';
 import type { EventKind } from '../../../src/shared/exec/eventSchemas';
 import { transitionStamps, requiresOwner } from './transitions';
-import { createNextOccurrence, firstDue, takeBackNext } from './repeat';
+import { createNextOccurrence, firstDue, refuseSecondRound, takeBackNext } from './repeat';
 
 const toTask = (row: unknown): Task => toEntity<Task>(row, 'tasks');
 
@@ -135,6 +135,7 @@ export function applyTaskChange(
   kinds: Readonly<Record<string, EventKind>> = TASK_EVENT_KINDS,
   reason?: string
 ): Task {
+  if (current.status !== 'done' && fields.status === 'done') refuseSecondRound(db, current, ctx.now);
   // Checked against the dates the task will have, so sending one date alone cannot cross the other.
   if (!startsByDue({ ...current, ...fields })) {
     throw new ApiError(400, 'VALIDATION', `${START_AFTER_DUE}; send both dates to move the task`);

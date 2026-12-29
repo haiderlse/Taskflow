@@ -2,10 +2,11 @@ import type Database from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
 import { insertRow, placeholders, toEntity, updateRow } from '../rows';
 import { recordEvent, groupChanges } from '../events/store';
+import { ApiError } from '../http';
 import { getSettings } from '../settings/store';
 import type { Write } from '../actor';
 import { localClock } from '../../../src/shared/exec/time';
-import { addDays, daysBetween } from '../../../src/shared/exec/dates';
+import { addDays, daysBetween, formatDay } from '../../../src/shared/exec/dates';
 import { nextOccurrence, onOrAfter, onOrBefore } from '../../../src/shared/exec/repeat';
 import { OPEN_STATUSES, WAITING_STATUSES, type Task, type TaskStatus } from '../../../src/shared/exec/schemas';
 
@@ -92,6 +93,21 @@ export function createNextOccurrence(db: Database.Database, was: Task, done: Tas
     ctx
   );
   return next;
+}
+
+/**
+ * One round a day. Finishing a repeating task puts its next one in the list at
+ * once, often in the same place, so a second tick would close that one too, and
+ * a third the one after it. A next one that is not due yet cannot be finished
+ * on the day the one before it was: moving its date to today says it is meant.
+ */
+export function refuseSecondRound(db: Database.Database, task: Task, now: string): void {
+  if (task.repeat === null || task.repeatedFrom === null || task.dueDate === null) return;
+  const today = localDate(db, now);
+  if (task.dueDate <= today) return;
+  const closedAt = db.prepare("SELECT closed_at FROM tasks WHERE id = ? AND status = 'done'").pluck().get(task.repeatedFrom) as string | null | undefined;
+  if (!closedAt || localDate(db, closedAt) !== today) return;
+  throw new ApiError(409, 'CONFLICT', `it was already done today, and the next one is for ${formatDay(task.dueDate, today)}; if that one is done too, set its date to today first`);
 }
 
 /**

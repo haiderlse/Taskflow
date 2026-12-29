@@ -7,6 +7,7 @@ import { getUpdate } from '../updates/store';
 import { getEvent } from '../events/store';
 import { findPersonByName, getPerson } from '../people/store';
 import { getNote } from '../notes/store';
+import { getGoal } from '../goals/store';
 import type { EntityType } from '../../../src/shared/exec/eventSchemas';
 import type { Proposal, ProposalStatus, ProposalView, ProposedRequest } from '../../../src/shared/exec/accessSchemas';
 import { preview, type Lookup } from './gate';
@@ -51,6 +52,7 @@ export function lookupFor(db: Database.Database, actor: string, now: string): Lo
     update: (id) => getUpdate(db, id),
     person: (id) => getPerson(db, id),
     note: (id) => getNote(db, id),
+    goal: (id) => getGoal(db, id),
     personNamed: (name) => findPersonByName(db, name),
     event: (id) => getEvent(db, id),
     ownFresh: (type: EntityType, id: string) => {

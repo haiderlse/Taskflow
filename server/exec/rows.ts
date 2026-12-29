@@ -22,7 +22,8 @@ export type ExecTable =
   | 'notes'
   | 'segments'
   | 'thoughts'
-  | 'connections';
+  | 'connections'
+  | 'goals';
 
 /** Tables with a column that holds JSON or a yes or no. Reading or writing one of them must name the table. */
 const SPECS: Partial<Record<ExecTable, FieldSpec>> = {

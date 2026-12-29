@@ -5,6 +5,7 @@ import type { Project, Task } from './schemas';
 import type { Milestone, Update } from './projectSchemas';
 import type { Brief } from './recordViews';
 import type { NoteRef } from './noteSchemas';
+import { GOAL_STATUS_LABELS, type GoalRef } from './goalSchemas';
 
 export const BRIEF_UPDATES = 10;
 
@@ -18,6 +19,8 @@ export type BriefInput = {
   timeZone: string;
   /** The standalone notes tied to the project, newest first. */
   notes?: NoteRef[];
+  /** The goals the project supports. */
+  goals?: GoalRef[];
 };
 
 const LAST = '9999-12-31';
@@ -44,6 +47,7 @@ export function buildBrief(input: BriefInput, today: string): Brief {
       .map((update) => ({ ...update, date: localClock(new Date(update.occurredAt), input.timeZone).date })),
     context: input.project.notes,
     linkedNotes: input.notes ?? [],
+    goals: input.goals ?? [],
   };
 }
 
@@ -71,6 +75,8 @@ function owedLine(task: Task, today: string): string {
 
 const noteLine = (note: NoteRef): string => `- ${note.date ? `${note.date} ` : ''}${note.kind}: ${inline(note.title)} (note ${note.id})`;
 
+const goalText = (goal: GoalRef): string => `${inline(goal.title)} (${GOAL_STATUS_LABELS[goal.status].toLowerCase()}, goal ${goal.id})`;
+
 function milestoneLines(entry: Brief['milestones'][number], index: number, today: string): string[] {
   const { milestone, done, total, openTasks } = entry;
   const due = milestone.dueDate ? `due ${formatDay(milestone.dueDate, today)}` : 'no due date';
@@ -97,6 +103,8 @@ export function briefToMarkdown(brief: Brief): string {
     `Goal: ${orNotSet(project.goal)}`,
     `Why: ${orNotSet(project.why)}`,
     `Next move: ${orNotSet(project.nextMove)}`,
+    // Left out when there are none: `Goal:` above is the project's own.
+    ...(brief.goals.length > 0 ? [`Supports: ${brief.goals.map(goalText).join(' · ')}`] : []),
     `People: ${people.join(', ') || '(none)'}`,
     `Links: ${links.join(' · ') || '(none)'}`,
     '',

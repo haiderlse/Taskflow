@@ -6,6 +6,7 @@ import type { Event } from '../shared/exec/eventSchemas';
 import type { Brief } from '../shared/exec/recordViews';
 import type { PersonSummary } from '../shared/exec/peopleSchemas';
 import type { Note } from '../shared/exec/noteSchemas';
+import type { Goal, GoalProject } from '../shared/exec/goalSchemas';
 
 export const SETTINGS: Settings = {
   timezone: 'Asia/Karachi',
@@ -40,6 +41,7 @@ export function makeTask(overrides: Partial<Task> = {}): Task {
     mustShipId: null,
     milestoneId: null,
     scheduledDate: null,
+    startDate: null,
     dueDate: null,
     ownerName: null,
     expectedOutput: null,
@@ -199,7 +201,7 @@ export function makeEvent(overrides: Partial<Event> = {}): Event {
 /** An empty brief for a project, read on 13 Dec 2026, unless overridden. */
 export function makeBrief(overrides: Partial<Brief> = {}): Brief {
   const project = overrides.project ?? makeProject();
-  return { today: '2026-12-13', project, milestones: [], otherTasks: [], owedToMe: [], updates: [], context: project.notes, linkedNotes: [], ...overrides };
+  return { today: '2026-12-13', project, milestones: [], otherTasks: [], owedToMe: [], updates: [], context: project.notes, linkedNotes: [], goals: [], ...overrides };
 }
 
 /** A work Must Ship for Tuesday 29 Sep 2026, planned, unless overridden. */
@@ -308,6 +310,40 @@ export function makeNote(overrides: Partial<Note> = {}): Note {
     body: '',
     date: null,
     links: [],
+    createdAt: STAMP,
+    updatedAt: STAMP,
+    ...overrides,
+  };
+}
+
+/** A project as a goal lists it: active, with nothing in it yet, unless overridden. */
+export function makeGoalProject(overrides: Partial<GoalProject> = {}): GoalProject {
+  counter += 1;
+  return {
+    id: `30000000-0000-4000-8000-${String(counter).padStart(12, '0')}`,
+    name: `Project ${counter}`,
+    status: 'active',
+    rag: 'none',
+    progress: { percent: 0, basis: 'nothing', done: 0, total: 0 },
+    ...overrides,
+  };
+}
+
+/** A business goal with no status, no period and no project, counted from its projects, unless overridden. */
+export function makeGoal(overrides: Partial<Goal> = {}): Goal {
+  counter += 1;
+  return {
+    id: `c0000000-0000-4000-8000-${String(counter).padStart(12, '0')}`,
+    title: `Goal ${counter}`,
+    why: '',
+    area: 'business',
+    periodStart: null,
+    periodEnd: null,
+    status: 'none',
+    progressMode: 'projects',
+    manualPercent: 0,
+    percent: 0,
+    projects: [],
     createdAt: STAMP,
     updatedAt: STAMP,
     ...overrides,

@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import type { Project, ProjectPatch, Task, TaskPatch } from '../shared/exec/schemas';
 import type { Milestone, MilestoneCreate, MilestonePatch, TaskChase, Update, UpdateCreate } from '../shared/exec/projectSchemas';
 import type { Event } from '../shared/exec/eventSchemas';
-import type { Brief, History, Portfolio, Timeline } from '../shared/exec/recordViews';
+import type { Brief, Gantt, History, Portfolio, Timeline } from '../shared/exec/recordViews';
 import { api, ApiError, EXEC_API_BASE } from './client';
 import { daysKey, projectsKey, tasksKey, weeksKey } from './keys';
 
@@ -39,6 +39,10 @@ export const useTimeline = (from: string, to: string, enabled: boolean) =>
     enabled,
     placeholderData: keepPreviousData,
   });
+
+/** One project for its Gantt chart. It sits under the projects key, so every write to a task or milestone refreshes it. */
+export const useGantt = (id: string, enabled: boolean) =>
+  useQuery<Gantt, ApiError>({ queryKey: [...projectsKey, id, 'gantt'], queryFn: () => api.get<Gantt>(`/projects/${id}/gantt`), enabled });
 
 function useRecordMutation<TVariables, TData>(mutationFn: (variables: TVariables) => Promise<TData>) {
   const queryClient = useQueryClient();

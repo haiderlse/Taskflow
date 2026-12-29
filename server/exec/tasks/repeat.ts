@@ -5,6 +5,7 @@ import { recordEvent, groupChanges } from '../events/store';
 import { getSettings } from '../settings/store';
 import type { Write } from '../actor';
 import { localClock } from '../../../src/shared/exec/time';
+import { addDays, daysBetween } from '../../../src/shared/exec/dates';
 import { nextOccurrence, onOrAfter, onOrBefore } from '../../../src/shared/exec/repeat';
 import { OPEN_STATUSES, WAITING_STATUSES, type Task, type TaskStatus } from '../../../src/shared/exec/schemas';
 
@@ -29,6 +30,10 @@ const statusAfter = (was: TaskStatus, ownerName: string | null): TaskStatus => {
   // Handed off only when there is someone to hand it to: a waiting task always has an owner.
   return WAITING_STATUSES.includes(was) && ownerName !== null ? was : 'later';
 };
+
+/** A start date moved by as many days as the due date moved, so the bar keeps its length. */
+const shiftedStart = (task: Task, dueDate: string): string | null =>
+  task.startDate === null || task.dueDate === null ? null : addDays(task.startDate, daysBetween(task.dueDate, dueDate));
 
 /**
  * Called when a task has just become done. If it repeats, the next one is
@@ -55,6 +60,8 @@ export function createNextOccurrence(db: Database.Database, was: Task, done: Tas
     projectId: done.projectId,
     milestoneId: done.milestoneId,
     askedBy: done.askedBy,
+    // The next one keeps the length of the last one's bar.
+    startDate: shiftedStart(done, dueDate),
     dueDate,
     repeat: done.repeat,
     type: done.type,
@@ -141,9 +148,10 @@ export function rollOverdueRepeats(db: Database.Database, now: string): Task[] {
         const dueDate = onOrBefore(task.repeat as string, today);
         if (dueDate <= (task.dueDate as string) || rollWasUndone(db, task.id, dueDate)) return [];
         const ctx: Write = { actor: SYSTEM, reason: `Rolled forward: it repeats and was not done on ${task.dueDate}`, now, writeId: randomUUID() };
-        updateRow(db, 'tasks', task.id, { dueDate, updatedAt: now });
+        const startDate = shiftedStart(task, dueDate);
+        updateRow(db, 'tasks', task.id, { dueDate, ...(startDate === null ? {} : { startDate }), updatedAt: now });
         const moved = toEntity<Task>(db.prepare('SELECT * FROM tasks WHERE id = ?').get(task.id), 'tasks');
-        groupChanges(task, moved, { dueDate: 'due_set' }).forEach((group) =>
+        groupChanges(task, moved, { dueDate: 'due_set', startDate: 'due_set' }).forEach((group) =>
           recordEvent(db, { entityType: 'task', entityId: task.id, projectId: task.projectId, ...group }, ctx)
         );
         return [moved];

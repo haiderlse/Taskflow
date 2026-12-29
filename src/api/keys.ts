@@ -10,6 +10,8 @@ export const canvasGlancesKey = [...canvasesKey, 'glances'] as const;
 export const canvasKey = (canvasId: string | null) => [...canvasesKey, 'one', canvasId] as const;
 export const settingsKey = ['exec', 'settings'] as const;
 export const projectsKey = ['exec', 'projects'] as const;
+/** Under the projects key: a goal's progress is counted from its projects, so any write to the record refreshes it. */
+export const goalsKey = [...projectsKey, 'goals'] as const;
 export const weeksKey = ['exec', 'weeks'] as const;
 export const mustShipsKey = ['exec', 'mustShips'] as const;
 export const daysKey = ['exec', 'days'] as const;

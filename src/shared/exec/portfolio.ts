@@ -3,6 +3,7 @@ import { AREAS, OPEN_STATUSES, WAITING_STATUSES } from './schemas';
 import type { Project, Task } from './schemas';
 import type { Milestone } from './projectSchemas';
 import type { MilestoneProgress, Portfolio, PortfolioCard } from './recordViews';
+import type { GoalRef } from './goalSchemas';
 
 export const STALE_AFTER_DAYS = 14;
 
@@ -12,6 +13,8 @@ export type PortfolioInput = {
   tasks: Task[];
   /** Project id → the calendar date of its latest update, in the settings time zone. */
   lastUpdateDate: Record<string, string>;
+  /** Project id → the goals it supports. */
+  goals?: Record<string, GoalRef[]>;
 };
 
 export const isOpen = (task: Task): boolean => OPEN_STATUSES.includes(task.status);
@@ -47,6 +50,7 @@ function toCard(project: Project, input: PortfolioInput, today: string): Portfol
     lastUpdateDate,
     daysSinceUpdate,
     stale: daysSinceUpdate === null || daysSinceUpdate > STALE_AFTER_DAYS,
+    goals: input.goals?.[project.id] ?? [],
   };
 }
 

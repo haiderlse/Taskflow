@@ -13,6 +13,7 @@ import { HistoryTimeline } from '../components/project/HistoryTimeline';
 import { Candidates } from '../components/project/Candidates';
 import { FIELD, SECONDARY, SECTION_TITLE } from '../components/ui';
 import { LinkedNotes } from '../components/notes/LinkedNotes';
+import { SupportsLine } from '../components/goals/SupportsLine';
 import { useProject } from '../api/projects';
 import { useBrief, useSaveProject } from '../api/record';
 import { errorMessage, useReportError } from '../api/errors';
@@ -57,13 +58,19 @@ export default function ProjectDetail() {
     <ScreenShell
       title={project.name}
       back={{ to: '/projects', label: 'All projects' }}
-      actions={<Link to={`/projects/${id}/canvas`} className={SECONDARY}><Icon name="canvas" className="h-4 w-4" />Canvas</Link>}
+      actions={
+        <>
+          <Link to={`/projects/${id}/gantt`} className={SECONDARY}>Gantt chart</Link>
+          <Link to={`/projects/${id}/canvas`} className={SECONDARY}><Icon name="canvas" className="h-4 w-4" />Canvas</Link>
+        </>
+      }
     >
       <BriefHeader
         project={project}
         pending={save.isPending}
         onSave={(patch, done) => save.mutate({ id, patch }, { onSuccess: done, onError: report('update the project') })}
       />
+      <SupportsLine goals={brief.data?.goals} />
       {brief.isError && <LoadError what="milestones and tasks" error={brief.error} onRetry={() => void brief.refetch()} />}
       {!brief.data && !brief.isError && <Loading what="milestones" lines={4} />}
       {brief.data && (

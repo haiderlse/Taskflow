@@ -9,11 +9,12 @@ import { taskDependencyCreateSchema } from '../../../src/shared/exec/dependencyS
 import { personPatchSchema, personUpsertSchema, type PersonRecord } from '../../../src/shared/exec/peopleSchemas';
 import { upsertPatch } from '../../../src/shared/exec/people';
 import { linkKey, noteLinkSchema, notePatchSchema, type Note } from '../../../src/shared/exec/noteSchemas';
+import { GOAL_ENDED, GOAL_STATUS_LABELS, goalCreateSchema, goalPatchSchema, goalProjectLinkSchema, type Goal, type GoalStatus } from '../../../src/shared/exec/goalSchemas';
 
 /**
  * What a key with the `propose` scope may do at once, and what waits for Ali.
  *
- * At once: capture an ask, create a project, milestone, task, person or note, add an update
+ * At once: capture an ask, create a project, milestone, task, person, note or goal, add an update
  * (to a project's log, or the one line of latest news on any task), chase, and change
  * an item the same key created in the last 24 hours ("its own fresh items"),
  * which is how it files a new task and gives it a first due date.
@@ -22,11 +23,12 @@ import { linkKey, noteLinkSchema, notePatchSchema, type Note } from '../../../sr
  * (making a task wait on another, or stop waiting, included), named by its sensitive part (a due date, a milestone's dates or status, a
  * project's RAG, goal or status). A person the key did not just add is changed
  * the same way, by a patch or by an upsert that finds them; so is a note, its
- * links included.
+ * links included, and a goal with the projects linked to it.
  *
  * Waits for Ali always, the key's own items included: closing or killing a
  * task, tying a task to a weekly outcome, a Must Ship or a day, deleting,
- * marking received, undoing.
+ * marking received, undoing, and ending a goal (achieved or dropped), which
+ * includes adding one that is already ended.
  *
  * Anything outside the project record (weeks, Must Ships, settings, deep work)
  * is refused: those are Ali's own commitments.
@@ -42,6 +44,7 @@ export type Lookup = {
   update: (id: string) => Update | null;
   person: (id: string) => PersonRecord | null;
   note: (id: string) => Note | null;
+  goal: (id: string) => Goal | null;
   /** Whoever goes by this name, as a name or an alias. */
   personNamed: (name: string) => PersonRecord | null;
   event: (id: string) => Event | null;
@@ -98,6 +101,10 @@ function subjectOf(type: EntityType, id: string, lookup: Lookup): Subject | null
   if (type === 'note') {
     const note = lookup.note(id);
     return note && { type, id, label: `note ${quote(note.title)}`, row: note };
+  }
+  if (type === 'goal') {
+    const goal = lookup.goal(id);
+    return goal && { type, id, label: `goal ${quote(goal.title)}`, row: goal };
   }
   const update = lookup.update(id);
   return update && { type, id, label: `an update of ${update.occurredAt.slice(0, 10)}`, row: update };
@@ -160,6 +167,23 @@ function repeatChange(s: Subject, change: ProposalChange): string | null {
   return `make ${s.label} repeat ${words.charAt(0).toLowerCase()}${words.slice(1)}${firstDay}`;
 }
 
+/** Ending a goal is Ali's call: it waits even on a goal the key has just added. */
+function firmGoalChange(s: Subject, change: ProposalChange): string | null {
+  if (change.field === 'status' && change.after === 'achieved') return `mark ${s.label} as achieved`;
+  if (change.field === 'status' && change.after === 'dropped') return `drop ${s.label}`;
+  return null;
+}
+
+/** What a goal's standing and its progress are is his to say on a goal the key did not just add. */
+function sensitiveGoalChange(s: Subject, change: ProposalChange): string | null {
+  if (change.field === 'status') return `set ${s.label} to ${GOAL_STATUS_LABELS[change.after as GoalStatus].toLowerCase()}`;
+  if (change.field === 'manualPercent') return `set the progress of ${s.label} ${fromTo(change)}`;
+  if (change.field === 'progressMode') return `count the progress of ${s.label} ${change.after === 'manual' ? 'by hand' : 'from its projects'}`;
+  return null;
+}
+
+const projectLabel = (id: string, lookup: Lookup): string => subjectOf('project', id, lookup)?.label ?? 'a project';
+
 const RULES: Rule[] = [
   {
     method: 'PATCH',
@@ -172,7 +196,10 @@ const RULES: Rule[] = [
           s,
           changes,
           own,
-          (change) => (change.field === 'dueDate' ? `move the due date of ${s.label} ${fromTo(change)}` : repeatChange(s, change)),
+          (change) => {
+            if (change.field === 'startDate') return `move the start of ${s.label} ${fromTo(change)}`;
+            return change.field === 'dueDate' ? `move the due date of ${s.label} ${fromTo(change)}` : repeatChange(s, change);
+          },
           (change) => firmTaskChange(s, change)
         ),
     }),
@@ -337,6 +364,33 @@ const RULES: Rule[] = [
       return { changes: [{ field: 'links', before: linkKey(link), after: null }], summary: (s, _changes, own) => (own ? null : `Unlink ${s.label} from ${from}`) };
     },
   },
+  {
+    method: 'PATCH',
+    pattern: /^\/goals\/([^/]+)$/,
+    type: 'goal',
+    read: (body, subject) => ({
+      changes: changesOf(goalPatchSchema.parse(body), subject.row),
+      summary: (s, changes, own) => summarise(s, changes, own, (change) => sensitiveGoalChange(s, change), (change) => firmGoalChange(s, change)),
+    }),
+  },
+  {
+    method: 'POST',
+    pattern: /^\/goals\/([^/]+)\/projects$/,
+    type: 'goal',
+    read: (body, _subject, _params, lookup) => {
+      const { projectId } = goalProjectLinkSchema.parse(body);
+      return { changes: [{ field: 'projects', before: null, after: projectId }], summary: (s, _changes, own) => (own ? null : `Link ${s.label} to ${projectLabel(projectId, lookup)}`) };
+    },
+  },
+  {
+    method: 'DELETE',
+    pattern: /^\/goals\/([^/]+)\/projects\/([^/]+)$/,
+    type: 'goal',
+    read: (_body, _subject, params, lookup) => {
+      const { projectId } = goalProjectLinkSchema.parse({ projectId: params[0] });
+      return { changes: [{ field: 'projects', before: projectId, after: null }], summary: (s, _changes, own) => (own ? null : `Unlink ${s.label} from ${projectLabel(projectId, lookup)}`) };
+    },
+  },
 ];
 
 /** Creating is always the app's to do; the item it creates is then its own for a day. */
@@ -345,6 +399,7 @@ const CREATES: { method: string; pattern: RegExp; under?: EntityType }[] = [
   { method: 'POST', pattern: /^\/tasks$/ },
   { method: 'POST', pattern: /^\/people$/ },
   { method: 'POST', pattern: /^\/notes$/ },
+  { method: 'POST', pattern: /^\/goals$/ },
   // Capture only ever makes an inbox item, and news on a task is the app's to report.
   { method: 'POST', pattern: /^\/capture$/ },
   { method: 'POST', pattern: /^\/capture\/text$/ },
@@ -354,6 +409,18 @@ const CREATES: { method: string; pattern: RegExp; under?: EntityType }[] = [
 ];
 
 const UNDO = /^\/events\/([^/]+)\/undo$/;
+const NEW_GOAL = /^\/goals$/;
+
+/**
+ * Adding a goal is the app's to do, but ending one is Ali's call, so a goal
+ * that would be born achieved or dropped waits like the change would. Null
+ * when the request is not that; a body the route would refuse throws here.
+ */
+function endedGoalCreate(request: GateRequest): string | null {
+  if (request.method !== 'POST' || !NEW_GOAL.test(clean(request.path))) return null;
+  const goal = goalCreateSchema.parse(request.body);
+  return GOAL_ENDED.includes(goal.status) ? `Add goal ${quote(goal.title)} as already ${goal.status}` : null;
+}
 const UPSERT = /^\/people\/upsert$/;
 
 const clean = (path: string): string => (path.length > 1 ? path.replace(/\/+$/, '') : path);
@@ -394,6 +461,8 @@ const undoChanges = (event: Event): ProposalChange[] =>
  */
 export function judge(request: GateRequest, lookup: Lookup): Verdict {
   const path = clean(request.path);
+  const ended = endedGoalCreate(request);
+  if (ended !== null) return propose(ended);
   if (CREATES.some((create) => create.method === request.method && create.pattern.test(path))) return DIRECT;
 
   if (request.method === 'POST' && UNDO.test(path)) {
@@ -413,7 +482,7 @@ export function judge(request: GateRequest, lookup: Lookup): Verdict {
   if (!found) {
     return {
       kind: 'forbidden',
-      message: 'a key with the propose scope can change only projects, milestones, tasks, updates, people and notes; this needs Ali or a key with the write scope',
+      message: 'a key with the propose scope can change only projects, milestones, tasks, updates, people, notes and goals; this needs Ali or a key with the write scope',
     };
   }
   const subject = subjectOf(found.rule.type, found.id, lookup);

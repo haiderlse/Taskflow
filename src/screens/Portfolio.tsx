@@ -28,6 +28,8 @@ export default function Portfolio() {
         <Link to="/people" className="underline">People</Link>
         <Link to="/notes" className="underline">Notes</Link>
         <Link to="/canvas/projects" className="underline">Canvases</Link>
+        <Link to="/goals" className="underline">Goals</Link>
+        <Link to="/dashboard" className="underline">Dashboard</Link>
       </p>
       {query.isError && <LoadError what="the portfolio" error={query.error} onRetry={() => void query.refetch()} />}
       {!query.data && !query.isError && <Loading what="the portfolio" lines={5} />}

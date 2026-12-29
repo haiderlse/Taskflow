@@ -39,7 +39,7 @@ export const linkEdge = (link: { id: string; sourceThoughtId: string; targetThou
   source: link.sourceThoughtId,
   target: link.targetThoughtId,
   zIndex: LAYER.link,
-  markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18 },
+  markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18, color: '#8a8d91' },
   data: { label: link.label },
 });
 

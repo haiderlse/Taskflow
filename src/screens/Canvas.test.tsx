@@ -145,6 +145,18 @@ describe('/canvas', () => {
     expect(card(FIRST)).toHaveAttribute('data-segment', segmentRow('Open Questions')?.id);
   });
 
+  it('moves the selected card with the arrow keys, out of its segment too, and opens it with Enter', async () => {
+    await open();
+    const node = nodeOf(card(SECOND));
+    fireEvent.click(node);
+    for (let i = 0; i < 12; i += 1) fireEvent.keyDown(node, { key: 'ArrowDown', shiftKey: true });
+    await allSaved();
+    expect(thought(SECOND).y).toBeGreaterThan(300);
+    expect(thought(SECOND).segmentId).toBeNull();
+    fireEvent.keyDown(node, { key: 'Enter' });
+    expect(await screen.findByRole('textbox', { name: 'Thought' })).toHaveFocus();
+  });
+
   it('saves one move once, half a second after it ends', async () => {
     await open();
     dragOnCanvas(card(FIRST), 10, 10);

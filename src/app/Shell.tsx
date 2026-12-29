@@ -76,8 +76,9 @@ function AddTask() {
 /** The seven-entry navigation (a slim rail on desktop, a bottom bar on phones), a bar to search from, and the white surface every screen sits on. */
 export function Shell() {
   useDeepWorkNotice();
-  // The canvas fills the surface edge to edge and scrolls inside itself; every other screen scrolls the page.
-  const onCanvas = useMatch('/canvas') !== null;
+  // A canvas fills the surface edge to edge and scrolls inside itself; every other screen scrolls the page.
+  const matches = [useMatch('/canvas'), useMatch('/canvas/areas/:area'), useMatch('/projects/:id/canvas')];
+  const onCanvas = matches.some((match) => match !== null);
   return (
     <CaptureShortcut>
     <div className={`relative bg-paper md:flex dark:bg-ink ${onCanvas ? 'flex h-dvh overflow-hidden' : 'min-h-screen'}`}>

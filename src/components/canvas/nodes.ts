@@ -1,17 +1,21 @@
 import { MarkerType, type Edge, type Node } from '@xyflow/react';
-import type { Canvas } from '../../shared/exec/canvasSchemas';
+import type { Canvas, CardState } from '../../shared/exec/canvasSchemas';
 import { cardBox, type Box, type PlacedThought } from '../../shared/exec/canvas';
 
 /** The canvas as React Flow draws it. Segments lie at the bottom, arrows over them, cards on top. */
 
-export type ThoughtNode = Node<{ content: string; segmentId: string | null }, 'thought'>;
-export type SegmentNode = Node<{ title: string; color: string }, 'segment'>;
+/** What in a project something was made from, whether it still takes on those words, and where that stands now. All empty for a card Ali wrote. */
+export type Origin = { source: string | null; follows: boolean; state: CardState | null };
+export const NO_ORIGIN: Origin = { source: null, follows: false, state: null };
+
+export type ThoughtNode = Node<{ content: string; segmentId: string | null } & Origin, 'thought'>;
+export type SegmentNode = Node<{ title: string; color: string } & Pick<Origin, 'source' | 'follows'>, 'segment'>;
 export type CanvasNode = ThoughtNode | SegmentNode;
 export type LinkEdge = Edge<{ label: string | null }, 'link'>;
 
 const LAYER = { segment: 0, link: 1, thought: 2 } as const;
 
-export const segmentNode = (segment: { id: string; title: string; color: string } & Box): SegmentNode => ({
+export const segmentNode = (segment: { id: string; title: string; color: string; source: string | null; follows: boolean } & Box): SegmentNode => ({
   id: segment.id,
   type: 'segment',
   position: { x: segment.x, y: segment.y },
@@ -21,16 +25,16 @@ export const segmentNode = (segment: { id: string; title: string; color: string 
   // Only its title bar is held, so a drag inside a segment still moves the canvas.
   dragHandle: '.canvas-segment-bar',
   ariaLabel: `Segment: ${segment.title}`,
-  data: { title: segment.title, color: segment.color },
+  data: { title: segment.title, color: segment.color, source: segment.source, follows: segment.follows },
 });
 
-export const thoughtNode = (thought: { id: string; content: string; segmentId: string | null; x: number; y: number }): ThoughtNode => ({
+export const thoughtNode = (thought: { id: string; content: string; segmentId: string | null; x: number; y: number } & Origin): ThoughtNode => ({
   id: thought.id,
   type: 'thought',
   position: { x: thought.x, y: thought.y },
   zIndex: LAYER.thought,
-  ariaLabel: `Thought: ${thought.content}`,
-  data: { content: thought.content, segmentId: thought.segmentId },
+  ariaLabel: `Thought: ${thought.content}${thought.state ? `. ${thought.state.label}` : ''}`,
+  data: { content: thought.content, segmentId: thought.segmentId, source: thought.source, follows: thought.follows, state: thought.state },
 });
 
 export const linkEdge = (link: { id: string; sourceThoughtId: string; targetThoughtId: string; label: string | null }): LinkEdge => ({

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type Database from 'better-sqlite3';
 import { ok, ApiError } from '../http';
 import { nowIso } from '../clock';
+import { todayOf } from '../portfolio/store';
 import {
   connectionCreateSchema,
   connectionPatchSchema,
@@ -11,6 +12,7 @@ import {
   thoughtPatchSchema,
 } from '../../../src/shared/exec/canvasSchemas';
 import { createConnection, createSegment, createThought, getCanvas, patchConnection, patchSegment, patchThought, removeFromCanvas } from '../canvas/store';
+import { addNews, hasCanvas, listCanvases, openCanvas, type CanvasOwner } from '../canvas/project';
 
 const there = <T>(found: T | null, what: string): T => {
   if (found === null) throw new ApiError(404, 'NOT_FOUND', `no such ${what}`);
@@ -21,6 +23,44 @@ const there = <T>(found: T | null, what: string): T => {
 export function canvasRouter(db: Database.Database): Router {
   const router = Router();
   router.get('/', (_req, res) => ok(res, getCanvas(db)));
+  return router;
+}
+
+const areaOf = (area: string): CanvasOwner => {
+  if (!hasCanvas(area)) throw new ApiError(404, 'NOT_FOUND', 'no such canvas');
+  return { area };
+};
+
+/** All canvases at a glance, and the ones that show a whole area. */
+export function canvasesRouter(db: Database.Database, clock: () => string = nowIso): Router {
+  const router = Router();
+  router.get('/', (_req, res) => {
+    const now = clock();
+    ok(res, listCanvases(db, now, todayOf(db, now)));
+  });
+  router.get('/areas/:area', (req, res) => {
+    const now = clock();
+    ok(res, openCanvas(db, areaOf(req.params.area), now, todayOf(db, now)));
+  });
+  router.post('/areas/:area/news', (req, res) => {
+    const now = clock();
+    ok(res, addNews(db, areaOf(req.params.area), now, todayOf(db, now)));
+  });
+  return router;
+}
+
+/** Mounted at /projects, beside the project's other routes. */
+export function projectCanvasRouter(db: Database.Database, clock: () => string = nowIso): Router {
+  const router = Router();
+  /** Draws it the first time it is asked for. */
+  router.get('/:id/canvas', (req, res) => {
+    const now = clock();
+    ok(res, there(openCanvas(db, { projectId: req.params.id }, now, todayOf(db, now)), 'project'));
+  });
+  router.post('/:id/canvas/news', (req, res) => {
+    const now = clock();
+    ok(res, there(addNews(db, { projectId: req.params.id }, now, todayOf(db, now)), 'project'));
+  });
   return router;
 }
 

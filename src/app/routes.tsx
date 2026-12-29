@@ -15,6 +15,7 @@ import Proposals from '../screens/Proposals';
 import People from '../screens/People';
 import PersonDetail from '../screens/PersonDetail';
 import Notes from '../screens/Notes';
+import ProjectCanvases from '../screens/ProjectCanvases';
 import Focus from '../screens/Focus';
 import Shutdown from '../screens/Shutdown';
 import Plan from '../screens/Plan';
@@ -26,6 +27,11 @@ import SettingsScreen from '../screens/Settings';
 const Legacy = lazy(() => import('./Legacy'));
 // The drawing library comes along only when the canvas is opened.
 const Canvas = lazy(() => import('../screens/Canvas'));
+const canvas = (
+  <Suspense fallback={<div className="p-6"><Loading what="the canvas" /></div>}>
+    <Canvas />
+  </Suspense>
+);
 
 export const routes: RouteObject[] = [
   {
@@ -39,17 +45,13 @@ export const routes: RouteObject[] = [
       { path: 'projects', element: <Portfolio /> },
       { path: 'projects/timeline', element: <Timeline /> },
       { path: 'projects/:id', element: <ProjectDetail /> },
+      { path: 'projects/:id/canvas', element: canvas },
       { path: 'people', element: <People /> },
       { path: 'people/:id', element: <PersonDetail /> },
       { path: 'notes', element: <Notes /> },
-      {
-        path: 'canvas',
-        element: (
-          <Suspense fallback={<div className="p-6"><Loading what="the canvas" /></div>}>
-            <Canvas />
-          </Suspense>
-        ),
-      },
+      { path: 'canvas', element: canvas },
+      { path: 'canvas/areas/:area', element: canvas },
+      { path: 'canvas/projects', element: <ProjectCanvases /> },
       { path: 'review', element: <Review /> },
       { path: 'proposals', element: <Proposals /> },
       { path: 'settings', element: <SettingsScreen /> },

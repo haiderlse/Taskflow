@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { FIELD, PRIMARY, SECONDARY } from '../ui';
-import { AREA_LABELS, PROJECT_STATUS_LABELS, RAG_LABELS } from '../../lib/labels';
+import { useAreaNames } from '../../api/areas';
+import { PROJECT_STATUS_LABELS, RAG_LABELS } from '../../lib/labels';
 import { linksToText, peopleToText, textToLinks, textToPeople } from '../../lib/recordText';
 import type { WithReason } from '../../api/record';
 import { AREAS, PROJECT_STATUSES, RAGS, type Area, type Project, type ProjectPatch, type ProjectStatus, type Rag } from '../../shared/exec/schemas';
@@ -30,6 +31,7 @@ const draftOf = (project: Project) => ({
 
 /** Edits the brief. Only what changed is sent, and a RAG change may carry a reason that lands in the update log. */
 export function BriefForm({ project, pending, onSave, onCancel }: Props) {
+  const areaNames = useAreaNames();
   const [draft, setDraft] = useState(() => draftOf(project));
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
@@ -66,7 +68,7 @@ export function BriefForm({ project, pending, onSave, onCancel }: Props) {
       <div className="flex flex-wrap gap-3">
         <Labelled label="Area">
           <select value={draft.area} onChange={(e) => set('area', e.target.value as Area)} className={`${FIELD} block`}>
-            {AREAS.map((area) => <option key={area} value={area}>{AREA_LABELS[area]}</option>)}
+            {AREAS.map((area) => <option key={area} value={area}>{areaNames[area]}</option>)}
           </select>
         </Labelled>
         <Labelled label="Status">

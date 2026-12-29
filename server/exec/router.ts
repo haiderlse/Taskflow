@@ -7,6 +7,7 @@ import type { Health } from '../../src/shared/exec/api';
 import { tasksRouter } from './routes/tasks';
 import { captureRouter, sharedTextBody, SHARED_TEXT_PATH } from './routes/capture';
 import { settingsRouter } from './routes/settings';
+import { areasRouter } from './routes/areas';
 import { projectsRouter } from './routes/projects';
 import { weeksRouter } from './routes/weeks';
 import { outcomesRouter } from './routes/outcomes';
@@ -20,7 +21,7 @@ import { portfolioRouter, timelineRouter, searchRouter } from './routes/portfoli
 import { keysRouter } from './routes/keys';
 import { peopleRouter } from './routes/people';
 import { notesRouter } from './routes/notes';
-import { canvasRouter, connectionsRouter, segmentsRouter, thoughtsRouter } from './routes/canvas';
+import { canvasRouter, canvasesRouter, connectionsRouter, projectCanvasRouter, segmentsRouter, thoughtsRouter } from './routes/canvas';
 import { calendarRouter, type CalendarOptions } from './routes/calendar';
 import { proposalGate, proposalsRouter } from './routes/proposals';
 import { createRunner } from './proposals/run';
@@ -68,7 +69,9 @@ export function execMounts(db: Database.Database, router: Router, clock: () => s
     ['/capture', captureRouter(db, clock)],
     ['/tasks', tasksRouter(db, clock)],
     ['/settings', settingsRouter(db, clock)],
+    ['/areas', areasRouter(db)],
     ['/projects', projectsRouter(db, clock)],
+    ['/projects', projectCanvasRouter(db, clock)],
     ['/weeks', weeksRouter(db, clock)],
     ['/outcomes', outcomesRouter(db, clock)],
     ['/must-ships', mustShipsRouter(db, clock)],
@@ -83,6 +86,7 @@ export function execMounts(db: Database.Database, router: Router, clock: () => s
     ['/people', peopleRouter(db, clock)],
     ['/notes', notesRouter(db, clock)],
     ['/canvas', canvasRouter(db)],
+    ['/canvases', canvasesRouter(db, clock)],
     ['/thoughts', thoughtsRouter(db, clock)],
     ['/segments', segmentsRouter(db, clock)],
     ['/connections', connectionsRouter(db)],

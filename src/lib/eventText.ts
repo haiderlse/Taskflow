@@ -27,6 +27,7 @@ function valueText(field: string, value: unknown, names: ReadonlyMap<string, str
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
   if (typeof value !== 'string') return 'changed';
   if (field.endsWith('Id')) return names.get(value) ?? 'another one';
+  if (field === 'area') return names.get(value) ?? value;
   if (isCalendarDate(value)) return formatDay(value, today);
   const text = value.replace(/\s+/g, ' ').replaceAll('_', ' ');
   return text.length > MAX ? `${text.slice(0, MAX - 1)}…` : text;

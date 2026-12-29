@@ -42,7 +42,8 @@ describe('011_thought_canvas', () => {
   });
 
   it('starts with a sample map: two segments, four thoughts inside them and two links', () => {
-    migrate(db, upTo11);
+    // The store reads the database as it is today, so the later migrations run too.
+    migrate(db);
     const canvas = getCanvas(db);
     expect(canvasSchema.safeParse(canvas).error).toBeUndefined();
     expect(canvas.segments.map((segment) => segment.title)).toEqual(['Core Idea', 'Open Questions']);

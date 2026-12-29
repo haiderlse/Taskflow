@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { LoadError } from '../LoadError';
 import { QUIET, SECONDARY, SECTION_TITLE } from '../ui';
 import { HISTORY_LIMIT, useProjectHistory, useUndoEvent } from '../../api/record';
+import { useAreaNames } from '../../api/areas';
 import { useReportError } from '../../api/errors';
 import { useToast } from '../Toast';
 import { canUndo, describeEvent } from '../../lib/eventText';
@@ -14,12 +15,13 @@ type Props = { projectId: string; timeZone: string; today: string };
 /** Everything that changed on the project, newest first, each change with who made it, why, and an Undo. */
 export function HistoryTimeline({ projectId, timeZone, today }: Props) {
   const events = useProjectHistory(projectId);
+  const areaNames = useAreaNames();
   const undo = useUndoEvent();
   const report = useReportError();
   const toast = useToast();
   const [all, setAll] = useState(false);
   const list = events.data?.events ?? [];
-  const names = useMemo(() => new Map(Object.entries(events.data?.names ?? {})), [events.data]);
+  const names = useMemo(() => new Map(Object.entries({ ...areaNames, ...events.data?.names })), [events.data, areaNames]);
   const shown = all ? list : list.slice(0, FIRST);
   return (
     <section aria-label="History" className="space-y-2">

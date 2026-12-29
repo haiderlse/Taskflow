@@ -13,6 +13,7 @@ import * as dep from '../../../src/shared/exec/dependencySchemas';
 import * as pe from '../../../src/shared/exec/peopleSchemas';
 import * as n from '../../../src/shared/exec/noteSchemas';
 import * as cv from '../../../src/shared/exec/canvasSchemas';
+import * as ar from '../../../src/shared/exec/areas';
 import * as cal from '../../../src/shared/exec/calendarSchemas';
 
 export type RouteDoc = {
@@ -103,6 +104,11 @@ export const ROUTES: RouteDoc[] = [
 
   // ---- The thought canvas ----
   { method: 'get', path: '/canvas', tag: 'canvas', summary: 'Everything on the thought canvas in one payload: segments, thoughts and connections. Positions are the top left corner in canvas units', response: cv.canvasSchema },
+  { method: 'get', path: '/canvases', tag: 'canvas', summary: "All canvases at a glance: the areas that have one, then every project that is not archived", response: z.array(cv.canvasGlanceSchema) },
+  { method: 'get', path: '/canvases/areas/:area', tag: 'canvas', summary: "An area's canvas: each of its projects in a segment of its own, with the way into that project's canvas. Drawn once, like a project's", response: cv.ownedCanvasSchema },
+  { method: 'post', path: '/canvases/areas/:area/news', tag: 'canvas', summary: "Add the projects an area has gained to its canvas. Nothing already there is moved", response: cv.ownedCanvasSchema },
+  { method: 'get', path: '/projects/:id/canvas', tag: 'canvas', summary: "A project's canvas. It is drawn from the project the first time it is asked for and never again; `news` counts what the project has gained since. The project itself is not changed", response: cv.ownedCanvasSchema },
+  { method: 'post', path: '/projects/:id/canvas/news', tag: 'canvas', summary: "Add what a project has gained to its canvas, in a segment of its own. Nothing already there is moved", response: cv.ownedCanvasSchema },
   { method: 'post', path: '/thoughts', tag: 'canvas', summary: 'Put a thought on the canvas, in a segment or loose. `id` may be sent, so the caller knows it beforehand', body: cv.thoughtCreateSchema, response: cv.thoughtSchema, status: 201 },
   { method: 'patch', path: '/thoughts/:id', tag: 'canvas', summary: "Change a thought's text, position or segment (`segmentId: null` takes it out)", body: cv.thoughtPatchSchema, response: cv.thoughtSchema },
   { method: 'delete', path: '/thoughts/:id', tag: 'canvas', summary: 'Delete a thought, and the connections it had', response: id },
@@ -130,6 +136,8 @@ export const ROUTES: RouteDoc[] = [
   { method: 'post', path: '/calendar/import', tag: 'access', summary: 'Run the calendar import once, now: coming events are filed into the inbox; answers how many were new', response: cal.calendarImportCountsSchema, ownerOnly: true },
 
   // ---- The weekly execution system (Ali's own commitments; a propose key cannot change these) ----
+  { method: 'get', path: '/areas', tag: 'execution', summary: 'Every area of projects with what it is called', response: z.array(ar.namedAreaSchema) },
+  { method: 'patch', path: '/areas/:area', tag: 'execution', summary: "Name an area; an empty name brings its usual one back. Only the label changes: projects and tasks stay under the same `area`", body: ar.areaPatchSchema, response: ar.namedAreaSchema },
   { method: 'get', path: '/settings', tag: 'execution', summary: 'The schedule and the time zone', response: s.settingsSchema },
   { method: 'put', path: '/settings', tag: 'execution', summary: 'Change the schedule', body: t.settingsUpdateSchema, response: s.settingsSchema },
   { method: 'get', path: '/weeks', tag: 'execution', summary: 'The planning week a date falls in, and the one before', query: s.weekQuerySchema, response: s.weekLookupSchema },

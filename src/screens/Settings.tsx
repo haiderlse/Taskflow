@@ -3,6 +3,7 @@ import { ScreenShell } from '../components/ScreenShell';
 import { LoadError } from '../components/LoadError';
 import { Loading } from '../components/Loading';
 import { BuildBlocksField } from '../components/settings/BuildBlocksField';
+import { AreaNames } from '../components/settings/AreaNames';
 import { ApiKeys } from '../components/settings/ApiKeys';
 import { useToast } from '../components/Toast';
 import { useSettings, useUpdateSettings } from '../api/settings';
@@ -103,6 +104,7 @@ export default function SettingsScreen() {
           onSave={(schedule) => update.mutate(schedule, { onSuccess: () => toast.show('Settings saved.'), onError: report('save the settings') })}
         />
       )}
+      <AreaNames />
       {settings.data && <ApiKeys timeZone={settings.data.timezone} />}
     </ScreenShell>
   );

@@ -11,13 +11,13 @@ const IDEAS = 'ideas';
 const LATER = 'later';
 const canvas: Canvas = {
   segments: [
-    { id: IDEAS, title: 'Ideas', color: '#4573d2', x: 0, y: 0, width: 400, height: 300, createdAt: AT },
-    { id: LATER, title: 'Later', color: '#5da283', x: 1000, y: 0, width: 400, height: 300, createdAt: AT },
+    { id: IDEAS, canvasId: null, source: null, follows: false, title: 'Ideas', color: '#4573d2', x: 0, y: 0, width: 400, height: 300, createdAt: AT },
+    { id: LATER, canvasId: null, source: null, follows: false, title: 'Later', color: '#5da283', x: 1000, y: 0, width: 400, height: 300, createdAt: AT },
   ],
   thoughts: [
-    { id: 'in', segmentId: IDEAS, content: 'Inside', x: 20, y: 50, createdAt: AT, updatedAt: AT },
-    { id: 'in2', segmentId: IDEAS, content: 'Inside too', x: 20, y: 180, createdAt: AT, updatedAt: AT },
-    { id: 'loose', segmentId: null, content: 'Loose', x: 0, y: 600, createdAt: AT, updatedAt: AT },
+    { id: 'in', canvasId: null, source: null, follows: false, state: null, segmentId: IDEAS, content: 'Inside', x: 20, y: 50, createdAt: AT, updatedAt: AT },
+    { id: 'in2', canvasId: null, source: null, follows: false, state: null, segmentId: IDEAS, content: 'Inside too', x: 20, y: 180, createdAt: AT, updatedAt: AT },
+    { id: 'loose', canvasId: null, source: null, follows: false, state: null, segmentId: null, content: 'Loose', x: 0, y: 600, createdAt: AT, updatedAt: AT },
   ],
   connections: [
     { id: 'l1', sourceThoughtId: 'in', targetThoughtId: 'in2', label: null },
@@ -151,6 +151,20 @@ describe('adding', () => {
     expect(segmentOf('loose')).toBe(id);
     expect(saves[0].slice(0, 3)).toEqual(['create', 'segments', id]);
     expect(saves.at(-1)).toEqual(['patch', 'thoughts', 'loose', { segmentId: id }]);
+  });
+
+  it('keeps the title of a new segment clear of the loose cards there, and leaves every card and segment where it was', () => {
+    const { map, node, segmentOf, saves } = setup();
+    const before = map().nodes.map((other) => [other.id, other.position, other.width, other.height]);
+    let id = '';
+    // The loose card at (0, 600) would lie right across the title.
+    act(() => void (id = map().addSegment({ x: 120, y: 750 })));
+    const segment = node(id);
+    expect(segment?.position.y).toBeLessThanOrEqual(600 - 46);
+    expect((segment?.position.y ?? 0) + (segment?.height ?? 0)).toBe(750 + 140);
+    expect(segmentOf('loose')).toBe(id);
+    expect(saves[0][3]).toMatchObject({ y: segment?.position.y, height: segment?.height });
+    expect(map().nodes.filter((other) => other.id !== id).map((other) => [other.id, other.position, other.width, other.height])).toEqual(before);
   });
 
   it('links two cards once, and never a card to itself or to a segment', () => {

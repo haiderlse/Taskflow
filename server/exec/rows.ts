@@ -19,7 +19,10 @@ export type ExecTable =
   | 'updates'
   | 'sources'
   | 'people'
-  | 'notes';
+  | 'notes'
+  | 'segments'
+  | 'thoughts'
+  | 'connections';
 
 /** Tables with a column that holds JSON. Reading or writing one of them must name the table. */
 const SPECS: Partial<Record<ExecTable, FieldSpec>> = {

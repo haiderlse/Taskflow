@@ -25,7 +25,7 @@ describe('the app shell', () => {
     expect(await screen.findByRole('link', { name: /plan your first week/i })).toHaveAttribute('href', '/plan');
   });
 
-  it('offers exactly the six primary destinations, in order', async () => {
+  it('offers exactly the seven primary destinations, in order', async () => {
     renderRoute('/');
     const nav = await screen.findByRole('navigation', { name: 'Primary' });
     expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual([
@@ -34,6 +34,7 @@ describe('the app shell', () => {
       'Week',
       'Inbox',
       'Portfolio',
+      'Canvas',
       'Review',
     ]);
   });

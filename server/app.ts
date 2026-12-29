@@ -8,6 +8,7 @@ import { tasksRouter } from './routes/tasks';
 import { BadRequestError } from './db/sql';
 import { prepareExecDb } from './exec/db/prepare';
 import { createExecRouter, refuseCrossSiteWrites } from './exec/router';
+import { CANVAS_PATHS } from './exec/routes/canvas';
 import { accessConfig, createAccessVerifier, verifyAccess } from './exec/auth/access';
 import { backupDir, backupSameDiskAllowed, calendarConfig, execDbPath, isLoopback, ownerEmail } from './config';
 import { hostName, resolveCaller } from './exec/auth/caller';
@@ -91,7 +92,16 @@ export function createApp(injected?: Database.Database, execInjected?: Database.
   const access = execOptions?.access ?? (accessSettings ? createAccessVerifier(accessSettings) : undefined);
   // Under the test runner the calendar's link comes from the test too: a test never fetches the real one.
   const calendar = execOptions?.calendar ?? (underTestRunner() ? undefined : { config: calendarConfig(process.env) });
-  app.use('/api/exec', createExecRouter(execDb, { ...execOptions, ownerEmail: owner, access, calendar }));
+  const exec = createExecRouter(execDb, { ...execOptions, ownerEmail: owner, access, calendar });
+  app.use('/api/exec', exec);
+  // The thought canvas also answers at /api/canvas, /api/thoughts and so on: the
+  // same router, so the same checks on who is asking.
+  for (const path of CANVAS_PATHS) {
+    app.use(`/api${path}`, (req, res, next) => {
+      req.url = path + req.url;
+      exec(req, res, next);
+    });
+  }
   // Under the test runner sign-in comes from the test, never from the machine's environment.
   const oauth = execOptions?.oauth ?? (underTestRunner() ? undefined : oauthConfig(process.env));
   // The connector for AIs that are not on this machine. Always needs a key or an approved app's token; see server/mcp/http.ts.

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useMatch, useNavigate } from 'react-router-dom';
 import { ApiStatus } from '../components/ApiStatus';
 import { CaptureShortcut, useQuickAdd } from '../components/CaptureShortcut';
 import { FocusShortcut } from '../components/FocusShortcut';
@@ -15,6 +15,7 @@ const NAV: { to: string; label: string; end: boolean; icon: IconName }[] = [
   { to: '/inbox', label: 'Inbox', end: false, icon: 'inbox' },
   // Portfolio took the place of the Projects list at the same address.
   { to: '/projects', label: 'Portfolio', end: false, icon: 'portfolio' },
+  { to: '/canvas', label: 'Canvas', end: false, icon: 'canvas' },
   { to: '/review', label: 'Review', end: false, icon: 'review' },
 ];
 
@@ -72,12 +73,14 @@ function AddTask() {
   );
 }
 
-/** The six-entry navigation (a slim rail on desktop, a bottom bar on phones), a bar to search from, and the white surface every screen sits on. */
+/** The seven-entry navigation (a slim rail on desktop, a bottom bar on phones), a bar to search from, and the white surface every screen sits on. */
 export function Shell() {
   useDeepWorkNotice();
+  // The canvas fills the surface edge to edge and scrolls inside itself; every other screen scrolls the page.
+  const onCanvas = useMatch('/canvas') !== null;
   return (
     <CaptureShortcut>
-    <div className="relative min-h-screen bg-paper md:flex dark:bg-ink">
+    <div className={`relative bg-paper md:flex dark:bg-ink ${onCanvas ? 'flex h-dvh overflow-hidden' : 'min-h-screen'}`}>
       <Link to="/" aria-label="Taskflow home" className="absolute left-[22px] top-2.5 hidden h-9 w-9 items-center justify-center rounded-xl bg-ink text-paper md:flex dark:bg-paper dark:text-ink">
         <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M5 12.5l4.5 4.5L19 7" />
@@ -112,7 +115,13 @@ export function Shell() {
             <span className="max-md:sr-only">Settings</span>
           </Link>
         </header>
-        <main className="min-w-0 flex-1 space-y-4 bg-paper-raised px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-5 md:rounded-tl-2xl md:border-l md:border-t md:border-line md:px-8 md:pb-10 md:pt-6 dark:border-ink-muted dark:bg-ink">
+        <main
+          className={`min-w-0 flex-1 bg-paper-raised md:rounded-tl-2xl md:border-l md:border-t md:border-line dark:border-ink-muted dark:bg-ink ${
+            onCanvas
+              ? 'flex min-h-0 flex-col overflow-hidden pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-0'
+              : 'space-y-4 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-5 md:px-8 md:pb-10 md:pt-6'
+          }`}
+        >
           <ApiStatus />
           <FocusShortcut />
           <Outlet />

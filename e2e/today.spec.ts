@@ -80,7 +80,9 @@ test('moves through the day: Build before the office, Close the day after shutdo
 
 test('edits the schedule and Today follows it', async ({ page }) => {
   await page.goto('/settings');
-  await page.getByRole('checkbox', { name: 'Tuesday' }).uncheck();
+  // The box itself is hidden behind its pill, which is what a person presses.
+  await page.locator('label').filter({ hasText: 'Tuesday' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Tuesday' })).not.toBeChecked();
   await page.getByRole('button', { name: 'Save settings' }).click();
   await expect(page.getByText('Settings saved.')).toBeVisible();
 

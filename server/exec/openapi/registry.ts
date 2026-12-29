@@ -12,6 +12,7 @@ import * as st from '../../../src/shared/exec/sharedTextSchemas';
 import * as dep from '../../../src/shared/exec/dependencySchemas';
 import * as pe from '../../../src/shared/exec/peopleSchemas';
 import * as n from '../../../src/shared/exec/noteSchemas';
+import * as cv from '../../../src/shared/exec/canvasSchemas';
 import * as cal from '../../../src/shared/exec/calendarSchemas';
 
 export type RouteDoc = {
@@ -99,6 +100,18 @@ export const ROUTES: RouteDoc[] = [
   { method: 'patch', path: '/notes/:id', tag: 'notes', summary: 'Change a note: kind, title, body or date. Links are changed at /notes/{id}/links', body: n.notePatchSchema, response: n.noteSchema, proposes: NOT_OWN },
   { method: 'post', path: '/notes/:id/links', tag: 'notes', summary: 'Tie a note to a task, a person or a project. Linking twice changes nothing', body: n.noteLinkSchema, response: n.noteSchema, proposes: NOT_OWN },
   { method: 'delete', path: '/notes/:id/links/:entityType/:entityId', tag: 'notes', summary: 'Untie a note from a task, a person or a project', response: n.noteSchema, proposes: NOT_OWN },
+
+  // ---- The thought canvas ----
+  { method: 'get', path: '/canvas', tag: 'canvas', summary: 'Everything on the thought canvas in one payload: segments, thoughts and connections. Positions are the top left corner in canvas units', response: cv.canvasSchema },
+  { method: 'post', path: '/thoughts', tag: 'canvas', summary: 'Put a thought on the canvas, in a segment or loose. `id` may be sent, so the caller knows it beforehand', body: cv.thoughtCreateSchema, response: cv.thoughtSchema, status: 201 },
+  { method: 'patch', path: '/thoughts/:id', tag: 'canvas', summary: "Change a thought's text, position or segment (`segmentId: null` takes it out)", body: cv.thoughtPatchSchema, response: cv.thoughtSchema },
+  { method: 'delete', path: '/thoughts/:id', tag: 'canvas', summary: 'Delete a thought, and the connections it had', response: id },
+  { method: 'post', path: '/segments', tag: 'canvas', summary: 'Add a segment: a titled, coloured area of the canvas', body: cv.segmentCreateSchema, response: cv.segmentSchema, status: 201 },
+  { method: 'patch', path: '/segments/:id', tag: 'canvas', summary: 'Move, resize, rename or recolour a segment. Its thoughts are not moved with it: their own positions are changed at /thoughts/{id}', body: cv.segmentPatchSchema, response: cv.segmentSchema },
+  { method: 'delete', path: '/segments/:id', tag: 'canvas', summary: 'Delete a segment; its thoughts stay on the canvas, in no segment', response: id },
+  { method: 'post', path: '/connections', tag: 'canvas', summary: 'Link one thought to another. Refused (409) when that link is there already', body: cv.connectionCreateSchema, response: cv.connectionSchema, status: 201 },
+  { method: 'patch', path: '/connections/:id', tag: 'canvas', summary: "Change a connection's label; null takes it off", body: cv.connectionPatchSchema, response: cv.connectionSchema },
+  { method: 'delete', path: '/connections/:id', tag: 'canvas', summary: 'Unlink two thoughts', response: id },
 
   // ---- History ----
   { method: 'get', path: '/events', tag: 'history', summary: 'The change history, newest first', query: e.eventListQuerySchema, response: z.array(e.eventSchema) },

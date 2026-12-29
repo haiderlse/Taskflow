@@ -14,6 +14,8 @@ const PATHS = {
   back: 'M15 6l-6 6 6 6',
   clock: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z M12 7.5V12l3 2',
   person: 'M12 12a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7z M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6',
+  canvas: 'M4 5h7v5H4z M13 14h7v5h-7z M7.5 10v6.5H13',
+  pencil: 'M5 19l1-4L15.5 5.5l3 3L9 18z M13.5 7.5l3 3',
   trash: 'M5 7h14 M10 7V4.5h4V7 M7 7l1 12.5h8L17 7',
   repeat: 'M5 11V9a3 3 0 0 1 3-3h10 M15.5 3.5L18 6l-2.5 2.5 M19 13v2a3 3 0 0 1-3 3H6 M8.5 20.5L6 18l2.5-2.5',
 } as const;

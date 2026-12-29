@@ -6,9 +6,11 @@ test('Today opens with the first-week banner and a working API', async ({ page }
   await expect(page.getByRole('link', { name: 'Plan your first week' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link')).toHaveText([
     'Today',
+    'All tasks',
     'Week',
     'Inbox',
     'Portfolio',
+    'Canvas',
     'Review',
   ]);
   await expect(page.getByRole('status')).toHaveCount(0);

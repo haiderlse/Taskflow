@@ -16,7 +16,7 @@ import { addDays } from '../shared/exec/dates';
 import { weekStartOf } from '../shared/exec/time';
 import { AREAS, OPEN_STATUSES, type Task } from '../shared/exec/schemas';
 import { TASK_TYPES, TYPE_LABELS, areaOf } from '../shared/exec/categories';
-import { AREA_LABELS } from '../lib/labels';
+import { useAreaNames } from '../api/areas';
 import { filterCounts, groupOpenTasks, isTaskFilter, matchesFilter, matchesSearch, type TaskFilter, type TaskGroup } from '../shared/exec/allTasks';
 
 /** `none` in the address means tasks with no area, or no type. */
@@ -27,6 +27,7 @@ const total = (groups: TaskGroup[]): number => groups.reduce((sum, group) => sum
 
 /** Every open task in one place, by project. The filter and the search live in the address, so a view can be linked to and survives a reload. */
 export default function AllTasks() {
+  const areaNames = useAreaNames();
   const { today, weekStartDay, ready } = useToday();
   // Without the settings the day is the UTC one: a list a few hours out beats no list.
   const settingsFailed = useSettings().isError;
@@ -70,11 +71,11 @@ export default function AllTasks() {
     const count = (keyOf: (task: Task) => string, value: string) => open.filter((task) => keyOf(task) === value).length;
     const typeKey = (task: Task) => task.type ?? NONE;
     return [
-      { name: 'Area', any: 'Any area', value: area, options: [...AREAS.map((value) => ({ value, label: AREA_LABELS[value], count: count(areaKey, value) })), { value: NONE, label: 'No area', count: count(areaKey, NONE) }], onChange: (value) => view({ area: value }) },
+      { name: 'Area', any: 'Any area', value: area, options: [...AREAS.map((value) => ({ value, label: areaNames[value], count: count(areaKey, value) })), { value: NONE, label: 'No area', count: count(areaKey, NONE) }], onChange: (value) => view({ area: value }) },
       { name: 'Type', any: 'Any type', value: type, options: [...TASK_TYPES.map((value) => ({ value, label: TYPE_LABELS[value], count: count(typeKey, value) })), { value: NONE, label: 'No type', count: count(typeKey, NONE) }], onChange: (value) => view({ type: value }) },
     ];
     // `view` reads the address, which the other dependencies already follow.
-  }, [all, area, type, areaKey, filter, query]);
+  }, [areaNames, all, area, type, areaKey, filter, query]);
   const groups = useMemo(() => {
     const shown = all.filter(
       (task) =>

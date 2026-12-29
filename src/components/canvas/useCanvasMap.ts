@@ -2,9 +2,9 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { EdgeChangeset, NodeChangeset } from '@xyflow/react';
 import type { CanvasQueue } from '../../api/canvas';
 import type { Canvas } from '../../shared/exec/canvasSchemas';
-import { CARD_HEIGHT, CARD_WIDTH, freeSpot, resettle, segmentAt, type Point } from '../../shared/exec/canvas';
+import { CARD_HEIGHT, CARD_WIDTH, aroundCards, freeSpot, resettle, segmentAt, type Point } from '../../shared/exec/canvas';
 import { newId } from '../../lib/newId';
-import { isSegment, isThought, linkEdge, nodeBox, placed, segmentBox, segmentNode, thoughtNode, toFlow, type CanvasNode, type LinkEdge, type SegmentNode, type ThoughtNode } from './nodes';
+import { NO_ORIGIN, isSegment, isThought, linkEdge, nodeBox, placed, segmentBox, segmentNode, thoughtNode, toFlow, type CanvasNode, type LinkEdge, type SegmentNode, type ThoughtNode } from './nodes';
 
 /** The colours a segment can wear: the tiles the rest of the app uses. */
 export const SEGMENT_COLORS = ['#4573d2', '#f1bd6c', '#5da283', '#f06a6a', '#8d84e8', '#4ecbc4'];
@@ -13,8 +13,8 @@ const NEW_SEGMENT = { width: 360, height: 280 };
 type Flow = { nodes: CanvasNode[]; edges: LinkEdge[] };
 
 const withSegment = (node: ThoughtNode, segmentId: string | null): ThoughtNode => ({ ...node, data: { ...node.data, segmentId } });
-const thoughtBody = (node: ThoughtNode) => ({ content: node.data.content, x: node.position.x, y: node.position.y, segmentId: node.data.segmentId });
-const segmentBody = (node: SegmentNode) => ({ title: node.data.title, color: node.data.color, x: node.position.x, y: node.position.y, width: node.width ?? 0, height: node.height ?? 0 });
+const thoughtBody = (node: ThoughtNode) => ({ content: node.data.content, x: node.position.x, y: node.position.y, segmentId: node.data.segmentId, ...(node.data.source ? { source: node.data.source, follows: node.data.follows } : {}) });
+const segmentBody = (node: SegmentNode) => ({ title: node.data.title, color: node.data.color, x: node.position.x, y: node.position.y, width: node.width ?? 0, height: node.height ?? 0, ...(node.data.source ? { source: node.data.source, follows: node.data.follows } : {}) });
 const linkBody = (edge: LinkEdge) => ({ sourceThoughtId: edge.source, targetThoughtId: edge.target, label: edge.data?.label ?? null });
 
 /** Cards whose segment changes, applied to the nodes and saved. */
@@ -28,8 +28,9 @@ function settle(nodes: CanvasNode[], changes: { id: string; segmentId: string | 
 /**
  * The map on the screen and everything that can be done to it. Each change is
  * made here at once and handed to the save queue; nothing waits for the server.
+ * `canvasId` says whose canvas it is; null for the one that belongs to nothing.
  */
-export function useCanvasMap(queue: CanvasQueue) {
+export function useCanvasMap(queue: CanvasQueue, canvasId: string | null = null) {
   const [flow, setFlow] = useState<Flow>({ nodes: [], edges: [] });
   const [overId, setOverId] = useState<string | null>(null);
   // The latest map, for handlers that run more than once between two renders.
@@ -109,6 +110,8 @@ export function useCanvasMap(queue: CanvasQueue) {
   const onEdgesChange = useCallback((changes: EdgeChangeset<LinkEdge>) => commit({ edges: changes.applyTo(latest.current.edges) }), [commit]);
 
   const actions = useMemo(() => {
+    const createSegment = (node: SegmentNode) => queue.create('segments', node.id, { ...segmentBody(node), ...(canvasId ? { canvasId } : {}) });
+    const createThought = (node: ThoughtNode) => queue.create('thoughts', node.id, { ...thoughtBody(node), ...(canvasId ? { canvasId } : {}) });
     const selectOnly = (nodes: CanvasNode[], id: string) => nodes.map((node) => (node.selected === (node.id === id) ? node : ({ ...node, selected: node.id === id } as CanvasNode)));
 
     /** As near the point as it goes without covering another card. Answers its id. */
@@ -116,20 +119,22 @@ export function useCanvasMap(queue: CanvasQueue) {
       const { nodes } = latest.current;
       const spot = freeSpot(point, { width: CARD_WIDTH, height: CARD_HEIGHT }, nodes.filter(isThought).map(nodeBox));
       const segmentId = segmentAt(spot, nodes.filter(isSegment).map(segmentBox))?.id ?? null;
-      const node = thoughtNode({ id: newId(), content, segmentId, ...spot });
-      queue.create('thoughts', node.id, thoughtBody(node));
+      const node = thoughtNode({ id: newId(), content, segmentId, ...spot, ...NO_ORIGIN });
+      createThought(node);
       commit({ nodes: [...nodes, node] });
       return node.id;
     };
 
-    /** As near the point as it goes without covering another segment; loose cards it lands on are its own from then on. */
+    /** As near the point as it goes without covering another segment, with its title clear of the cards there; loose cards it lands on are its own from then on. */
     const addSegment = (point: Point): string => {
       const { nodes } = latest.current;
       const segments = nodes.filter(isSegment);
       const used = segments.map((segment) => segment.data.color);
       const color = SEGMENT_COLORS.find((option) => !used.includes(option)) ?? SEGMENT_COLORS[segments.length % SEGMENT_COLORS.length];
-      const node = segmentNode({ id: newId(), title: 'New segment', color, ...freeSpot(point, NEW_SEGMENT, segments.map(nodeBox)), ...NEW_SEGMENT });
-      queue.create('segments', node.id, segmentBody(node));
+      const taken = segments.map(nodeBox);
+      const spot = { ...freeSpot(point, NEW_SEGMENT, taken), ...NEW_SEGMENT };
+      const node = segmentNode({ id: newId(), title: 'New segment', color, source: null, follows: false, ...aroundCards(spot, nodes.filter(isThought).map(nodeBox), taken) });
+      createSegment(node);
       const cards = nodes.filter(isThought).map(placed);
       const withNew = selectOnly([...segments, node, ...nodes.filter(isThought)], node.id);
       commit({ nodes: settle(withNew, resettle(node.id, cards, [...segments, node].map(segmentBox)), queue) });
@@ -151,12 +156,12 @@ export function useCanvasMap(queue: CanvasQueue) {
 
     const setText = (id: string, content: string): void => {
       queue.patch('thoughts', id, { content });
-      commit({ nodes: latest.current.nodes.map((node) => (node.id === id && isThought(node) ? { ...node, ariaLabel: `Thought: ${content}`, data: { ...node.data, content } } : node)) });
+      commit({ nodes: latest.current.nodes.map((node) => (node.id === id && isThought(node) ? { ...node, ariaLabel: `Thought: ${content}`, data: { ...node.data, content, follows: false } } : node)) });
     };
 
     const changeSegment = (id: string, data: Partial<SegmentNode['data']>): void => {
       queue.patch('segments', id, data);
-      commit({ nodes: latest.current.nodes.map((node) => (node.id === id && isSegment(node) ? { ...node, ariaLabel: `Segment: ${data.title ?? node.data.title}`, data: { ...node.data, ...data } } : node)) });
+      commit({ nodes: latest.current.nodes.map((node) => (node.id === id && isSegment(node) ? { ...node, ariaLabel: `Segment: ${data.title ?? node.data.title}`, data: { ...node.data, ...data, follows: false } } : node)) });
     };
     const setTitle = (id: string, title: string): void => {
       if (title.trim()) changeSegment(id, { title: title.trim() });
@@ -191,8 +196,8 @@ export function useCanvasMap(queue: CanvasQueue) {
         const back = goneThoughts.map((node) => (there(node.data.segmentId) ? node : withSegment(node, null)));
         const thoughts = [...now.nodes.filter(isThought), ...back];
         const links = goneEdges.filter((edge) => [edge.source, edge.target].every((id) => thoughts.some((node) => node.id === id)));
-        goneSegments.forEach((node) => queue.create('segments', node.id, segmentBody(node)));
-        back.forEach((node) => queue.create('thoughts', node.id, thoughtBody(node)));
+        goneSegments.forEach(createSegment);
+        back.forEach(createThought);
         links.forEach((edge) => queue.create('connections', edge.id, linkBody(edge)));
         const rejoin = leftBehind.filter((node) => thoughts.some((other) => other.id === node.id && other.data.segmentId === null)).map((node) => ({ id: node.id, segmentId: node.data.segmentId }));
         commit({ nodes: settle([...segments, ...thoughts], rejoin, queue), edges: [...now.edges, ...links] });
@@ -200,7 +205,7 @@ export function useCanvasMap(queue: CanvasQueue) {
     };
 
     return { addThought, addSegment, canLink, link, setText, setTitle, setColor, setLabel, remove };
-  }, [commit, queue]);
+  }, [commit, queue, canvasId]);
 
   return { ...flow, overId, load, onNodesChange, onEdgesChange, ...actions };
 }

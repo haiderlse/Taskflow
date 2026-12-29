@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo, useLayoutEffect, useRef, useState } from 'react';
 import { NodeResizeControl, NodeResizer, NodeToolbar, Position, type NodeProps } from '@xyflow/react';
 import { SEGMENT_TITLE_MAX } from '../../shared/exec/canvasSchemas';
 import { Icon } from '../Icon';
@@ -14,14 +14,19 @@ const COLOR_NAMES: Record<string, string> = { '#4573d2': 'Blue', '#f1bd6c': 'Yel
 function TitleEditor({ id, title }: { id: string; title: string }) {
   const { setTitle, edit } = useCanvasActions();
   const [draft, setDraft] = useState(title);
+  const field = useRef<HTMLInputElement>(null);
+  // Without scrolling to it: the browser would push the whole canvas aside to show a title near its edge.
+  useLayoutEffect(() => {
+    field.current?.focus({ preventScroll: true });
+    field.current?.select();
+  }, []);
   return (
     <input
-      autoFocus
+      ref={field}
       dir="auto"
       aria-label="Segment title"
       maxLength={SEGMENT_TITLE_MAX}
       value={draft}
-      onFocus={(event) => event.target.select()}
       onChange={(event) => {
         setDraft(event.target.value);
         setTitle(id, event.target.value);

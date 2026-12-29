@@ -1,4 +1,4 @@
-import { AREA_LABELS } from '../../lib/labels';
+import { useAreaNames } from '../../api/areas';
 import type { Area } from '../../shared/exec/schemas';
 
 type Props = { areas: { area: Area; count: number }[]; value: Area | null; onChange: (area: Area | null) => void };
@@ -8,6 +8,7 @@ const chip = (pressed: boolean) =>
 
 /** One chip per area that holds a project, plus All. */
 export function AreaFilter({ areas, value, onChange }: Props) {
+  const areaNames = useAreaNames();
   const total = areas.reduce((sum, entry) => sum + entry.count, 0);
   return (
     <div role="group" aria-label="Filter by area" className="flex flex-wrap gap-2">
@@ -16,7 +17,7 @@ export function AreaFilter({ areas, value, onChange }: Props) {
       </button>
       {areas.map(({ area, count }) => (
         <button key={area} type="button" aria-pressed={value === area} onClick={() => onChange(area)} className={chip(value === area)}>
-          {AREA_LABELS[area]} ({count})
+          {areaNames[area]} ({count})
         </button>
       ))}
     </div>

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import { Background, Controls, ReactFlow, ReactFlowProvider, useReactFlow, type EdgeTypes, type NodeTypes } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import '../components/canvas/canvas.css';
-import { useCanvas, useCanvasSaves } from '../api/canvas';
+import { areaCanvas, projectCanvas, useAddNews, useCanvas, useCanvasSaves, type CanvasAddress } from '../api/canvas';
 import { errorMessage } from '../api/errors';
 import { CanvasActionsProvider, type CanvasActions } from '../components/canvas/CanvasActions';
 import { LinkArrow } from '../components/canvas/LinkArrow';
@@ -10,14 +11,17 @@ import { QuickDump } from '../components/canvas/QuickDump';
 import { SaveState } from '../components/canvas/SaveState';
 import { SegmentBox } from '../components/canvas/SegmentBox';
 import { ThoughtCard } from '../components/canvas/ThoughtCard';
-import { isThought, nodeBox, type CanvasNode, type LinkEdge } from '../components/canvas/nodes';
+import { isSegment, isThought, nodeBox, type CanvasNode, type LinkEdge } from '../components/canvas/nodes';
 import { useCanvasMap } from '../components/canvas/useCanvasMap';
 import { Icon } from '../components/Icon';
 import { LoadError } from '../components/LoadError';
 import { Loading } from '../components/Loading';
+import { EmptyState } from '../components/EmptyState';
+import { RagBadge } from '../components/RagBadge';
 import { useToast } from '../components/Toast';
-import { SECONDARY, plural } from '../components/ui';
-import { centreOf, type Point } from '../shared/exec/canvas';
+import { LINK, SECONDARY, plural } from '../components/ui';
+import type { OwnedCanvas } from '../shared/exec/canvasSchemas';
+import { TITLE_BAR, centreOf, type Point } from '../shared/exec/canvas';
 import { isEditableTarget } from '../lib/keys';
 
 const NODE_TYPES: NodeTypes = { thought: ThoughtCard, segment: SegmentBox };
@@ -54,12 +58,52 @@ function useSaveOnLeaving(queue: ReturnType<typeof useCanvasSaves>['queue']) {
   }, [queue]);
 }
 
-function CanvasScreen() {
+/** Which canvas this is, and the way to the others: up from a project to its area where that has a canvas, and from there to all of them. */
+function Heading({ project, area }: Partial<Pick<OwnedCanvas, 'project' | 'area'>>) {
+  if (!project && !area) {
+    return (
+      <div className="flex items-center gap-3 max-md:w-full max-md:justify-between">
+        <h1 className="text-xl font-semibold tracking-tight">Canvas</h1>
+        <Link to="/canvas/projects" className={`${LINK} whitespace-nowrap text-sm`}>Project canvases</Link>
+      </div>
+    );
+  }
+  const up = project && area ? { to: `/canvas/areas/${area.area}`, label: area.name } : { to: '/canvas/projects', label: 'All canvases' };
+  return (
+    <div className="min-w-0 max-md:w-full md:max-w-[22rem]">
+      <Link to={up.to} className="-ml-1 inline-flex items-center gap-0.5 rounded-md px-1 text-sm text-ink-muted hover:text-ink dark:hover:text-paper">
+        <Icon name="back" className="h-4 w-4" />
+        {up.label}
+      </Link>
+      <div className="flex items-center gap-3">
+        <h1 className="min-w-0 truncate text-lg font-semibold tracking-tight" title={project?.name ?? area?.name}>
+          {project ? <Link to={`/projects/${project.id}`} className="underline-offset-2 hover:underline">{project.name}</Link> : area?.name}
+        </h1>
+        {project && <RagBadge rag={project.rag} />}
+      </div>
+    </div>
+  );
+}
+
+/** Offers what has been gained since the canvas was drawn. */
+function News({ address, count, onAdded }: { address: NonNullable<CanvasAddress>; count: number; onAdded: () => void }) {
+  const add = useAddNews(address);
+  const toast = useToast();
+  if (count === 0) return null;
+  return (
+    <button type="button" disabled={add.isPending} onClick={() => add.mutate(undefined, { onSuccess: onAdded, onError: (error) => toast.show(`Could not add them: ${errorMessage(error)}`) })} className={SECONDARY}>
+      <Icon name="plus" className="h-4 w-4" />
+      Add {plural(count, 'new card')}
+    </button>
+  );
+}
+
+function CanvasScreen({ address }: { address: CanvasAddress }) {
   const saves = useCanvasSaves();
   const { queue } = saves;
-  const loaded = useCanvas();
+  const loaded = useCanvas(address);
   const { data, refetch } = loaded;
-  const map = useCanvasMap(queue);
+  const map = useCanvasMap(queue, address?.id);
   const { load, remove: takeAway, addThought, addSegment } = map;
   const flow = useReactFlow<CanvasNode, LinkEdge>();
   const toast = useToast();
@@ -98,8 +142,12 @@ function CanvasScreen() {
         if (!node) return;
         const centre = centreOf(nodeBox(node));
         const at = flow.flowToScreenPosition(centre);
-        const visible = at.x > view.left && at.x < view.right && at.y > view.top && at.y < view.bottom;
-        if (!visible) void flow.setCenter(centre.x, centre.y, { zoom: flow.getZoom(), duration: 250 });
+        const seen = (point: Point) => point.x > view.left && point.x < view.right && point.y > view.top && point.y < view.bottom;
+        if (isSegment(node)) {
+          // Its title is about to be typed in, so that has to show too.
+          const title = flow.flowToScreenPosition({ x: centre.x, y: node.position.y });
+          if (!seen(at) || !seen({ ...title, y: title.y - TITLE_BAR })) void flow.fitView({ nodes: [{ id }], maxZoom: flow.getZoom(), duration: 250 });
+        } else if (!seen(at)) void flow.setCenter(centre.x, centre.y, { zoom: flow.getZoom(), duration: 250 });
       });
       return id;
     },
@@ -130,16 +178,29 @@ function CanvasScreen() {
     edit(selected[0].id);
   };
 
+  /** Moves over to the segment that was just added on the right. */
+  const showNewest = () =>
+    requestAnimationFrame(() => {
+      const newest = flow.getNodes().filter(isSegment).at(-1);
+      if (newest) void flow.fitView({ nodes: [{ id: newest.id }], padding: 0.2, maxZoom: 1, duration: 400 });
+    });
+
+  if (address && loaded.error?.code === 'NOT_FOUND') return <div className="p-6"><EmptyState title="There is no such canvas."><Link to="/canvas/projects" className={LINK}>Project canvases</Link></EmptyState></div>;
+  // A whole project does not fit on a phone in letters that can be read: it opens on where the project stands.
+  const first = data?.canvas.segments[0];
+  const start = address && first && window.innerWidth < 768 ? { ...FIT, nodes: [{ id: first.id }] } : FIT;
+
   return (
     <section className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-3 md:px-6 dark:border-ink-muted">
-        <h1 className="text-xl font-semibold tracking-tight max-md:sr-only">Canvas</h1>
+        <Heading project={data?.canvas.project} area={data?.canvas.area} />
         <QuickDump onAdd={(content) => addInView((middle) => addThought(content, middle))} />
         <div className="flex items-center gap-3 max-md:w-full max-md:justify-between">
           <button type="button" disabled={!ready} onClick={() => edit(addInView(addSegment))} className={SECONDARY}>
             <Icon name="plus" className="h-4 w-4" />
             New Segment
           </button>
+          {address && ready && <News address={address} count={data?.canvas.news ?? 0} onAdded={showNewest} />}
           <SaveState queue={queue} />
         </div>
       </div>
@@ -173,7 +234,7 @@ function CanvasScreen() {
                 minZoom={0.1}
                 maxZoom={2}
                 fitView
-                fitViewOptions={FIT}
+                fitViewOptions={start}
               >
                 <Background gap={24} size={1.5} />
                 <Controls showInteractive={false} fitViewOptions={FIT} />
@@ -181,7 +242,7 @@ function CanvasScreen() {
             </div>
             {map.nodes.length === 0 && (
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1 px-6 text-center">
-                <p className="font-medium">Nothing on your mind yet</p>
+                <p className="font-medium">{address ? 'Nothing here yet' : 'Nothing on your mind yet'}</p>
                 <p className="text-sm text-ink-muted">Type a thought above and press Enter. It lands here, ready to move, group and link.</p>
               </div>
             )}
@@ -192,11 +253,13 @@ function CanvasScreen() {
   );
 }
 
-/** Thoughts as cards on an endless canvas, grouped in coloured segments and joined by arrows. Everything saves itself. */
+/** Thoughts as cards on an endless canvas, grouped in coloured segments and joined by arrows. Everything saves itself. At a project's or an area's address, that one's own. */
 export default function Canvas() {
+  const { id, area } = useParams();
+  const address = useMemo(() => (id ? projectCanvas(id) : area ? areaCanvas(area) : null), [id, area]);
   return (
-    <ReactFlowProvider>
-      <CanvasScreen />
+    <ReactFlowProvider key={address?.path}>
+      <CanvasScreen address={address} />
     </ReactFlowProvider>
   );
 }

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { RagBadge } from '../RagBadge';
 import { BriefForm } from './BriefForm';
 import { SECONDARY, LINK } from '../ui';
-import { AREA_LABELS, PROJECT_STATUS_LABELS } from '../../lib/labels';
+import { useAreaNames } from '../../api/areas';
+import { PROJECT_STATUS_LABELS } from '../../lib/labels';
 import { briefMarkdownHref, type WithReason } from '../../api/record';
 import type { Link as ProjectLink, Project, ProjectPatch } from '../../shared/exec/schemas';
 
@@ -32,6 +33,7 @@ const notSet = <span className="text-ink-muted">Not set</span>;
 
 /** The top of the project page: the brief an agent reads, shown for a person and editable in place. */
 export function BriefHeader({ project, pending, onSave }: Props) {
+  const areaNames = useAreaNames();
   const [editing, setEditing] = useState(false);
   if (editing) {
     return (
@@ -44,7 +46,7 @@ export function BriefHeader({ project, pending, onSave }: Props) {
     <section aria-label="Brief" className="space-y-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <RagBadge rag={project.rag} />
-        <span className="text-sm">{AREA_LABELS[project.area]}</span>
+        <span className="text-sm">{areaNames[project.area]}</span>
         {project.status !== 'active' && <span className="text-sm text-ink-muted">{PROJECT_STATUS_LABELS[project.status]}</span>}
         <span className="flex-1" />
         <a href={briefMarkdownHref(project.id)} target="_blank" rel="noreferrer" className={`${LINK} text-sm`}>Brief as markdown</a>

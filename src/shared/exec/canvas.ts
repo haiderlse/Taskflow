@@ -12,6 +12,8 @@ export type PlacedThought = Point & { id: string; segmentId: string | null; heig
 export const CARD_WIDTH = 240;
 /** A card of two lines: what a card is taken to be until it has been drawn. */
 export const CARD_HEIGHT = 76;
+/** The strip at the top of a segment that its title is on: no loose card may start out over it. */
+export const TITLE_BAR = 52;
 const GAP = 24;
 
 export const centreOf = (box: Box): Point => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
@@ -56,6 +58,30 @@ export function freeSpot(point: Point, size: Size, taken: readonly Box[]): Point
     if (free.length > 0) return free[0];
   }
   return at(0, 0);
+}
+
+const covers = (a: Box, b: Box): boolean => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+/**
+ * A new segment, with its title clear of the cards already there. Its top edge
+ * goes up over a card that would cover the title, so the card ends up inside.
+ * Where another segment is in the way, the new one goes to open space instead.
+ * No card and no other segment is moved.
+ */
+export function aroundCards(spot: Box, cards: readonly Box[], segments: readonly Box[]): Box {
+  const bottom = spot.y + spot.height;
+  let box = spot;
+  // Each round goes above at least one more card, so there are never more rounds than cards.
+  for (let round = 0; round <= cards.length; round += 1) {
+    const title = { ...box, height: TITLE_BAR };
+    const inTheWay = cards.filter((card) => covers(title, card));
+    if (inTheWay.length === 0) break;
+    const y = Math.min(...inTheWay.map((card) => card.y)) - TITLE_BAR;
+    box = { ...box, y, height: bottom - y };
+  }
+  if (box === spot || !segments.some((segment) => clash(box, segment))) return box;
+  const size = { width: spot.width, height: spot.height };
+  return { ...freeSpot(centreOf(spot), size, [...segments, ...cards]), ...size };
 }
 
 export type Side = 'left' | 'right' | 'top' | 'bottom';

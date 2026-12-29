@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CARD_HEIGHT, CARD_WIDTH, centreOf, freeSpot, linkEnds, resettle, segmentAt, type Box, type PlacedThought } from './canvas';
+import { CARD_HEIGHT, CARD_WIDTH, TITLE_BAR, aroundCards, centreOf, freeSpot, linkEnds, resettle, segmentAt, type Box, type PlacedThought } from './canvas';
 
 const box = (id: string, x: number, y: number, width: number, height: number) => ({ id, x, y, width, height });
 const card = (id: string, x: number, y: number, segmentId: string | null = null): PlacedThought => ({ id, x, y, segmentId });
@@ -65,6 +65,40 @@ describe('freeSpot', () => {
     }
     // And they stay near the point they were dropped at.
     expect(Math.max(...placed.map((spot) => Math.hypot(centreOf(spot).x, centreOf(spot).y)))).toBeLessThan(700);
+  });
+});
+
+describe('aroundCards', () => {
+  const spot = { x: 0, y: 0, width: 360, height: 280 };
+  const at = (x: number, y: number, height = CARD_HEIGHT): Box => ({ x, y, width: CARD_WIDTH, height });
+  const covered = (segment: Box, cards: Box[]) => cards.some((other) => overlaps({ ...segment, height: TITLE_BAR }, other));
+
+  it('leaves a segment as it is when no card touches its title', () => {
+    expect(aroundCards(spot, [], [])).toEqual(spot);
+    expect(aroundCards(spot, [at(60, 100), at(60, 900)], [])).toEqual(spot);
+  });
+
+  it('raises the top edge over a card that would cover the title, and keeps the bottom where it was', () => {
+    const cards = [at(60, 10)];
+    const segment = aroundCards(spot, cards, []);
+    expect(segment).toEqual({ x: 0, y: 10 - TITLE_BAR, width: 360, height: 280 + TITLE_BAR - 10 });
+    expect(covered(segment, cards)).toBe(false);
+  });
+
+  it('goes on until no card is in the way, one that only leans in from the side included', () => {
+    const cards = [at(60, 10), at(-200, -90), at(200, -190)];
+    const segment = aroundCards(spot, cards, []);
+    expect(covered(segment, cards)).toBe(false);
+    expect(segment.y).toBe(-190 - TITLE_BAR);
+    expect(segment.y + segment.height).toBe(280);
+  });
+
+  it('goes to open space instead when there is another segment right above', () => {
+    const above = { x: 0, y: -310, width: 360, height: 280 };
+    const cards = [at(60, 10)];
+    const segment = aroundCards(spot, cards, [above]);
+    expect(segment).toMatchObject({ width: 360, height: 280 });
+    expect([above, ...cards].some((other) => overlaps(segment, other))).toBe(false);
   });
 });
 

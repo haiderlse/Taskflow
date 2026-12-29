@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useCreateProject } from '../../api/projects';
 import { useReportError } from '../../api/errors';
-import { AREA_LABELS } from '../../lib/labels';
+import { useAreaNames } from '../../api/areas';
 import { FIELD, PRIMARY } from '../ui';
 import { AREAS, type Area } from '../../shared/exec/schemas';
 
@@ -9,6 +9,7 @@ import { AREAS, type Area } from '../../shared/exec/schemas';
 export function NewProjectForm() {
   const create = useCreateProject();
   const report = useReportError();
+  const areaNames = useAreaNames();
   const [name, setName] = useState('');
   const [area, setArea] = useState<Area>('business');
   const submit = (event: FormEvent) => {
@@ -23,7 +24,7 @@ export function NewProjectForm() {
     <form aria-label="New project" onSubmit={submit} className="flex flex-wrap items-center gap-2">
       <input aria-label="Project name" value={name} onChange={(e) => setName(e.target.value)} placeholder="New project" maxLength={120} className={`${FIELD} min-w-0 flex-1`} />
       <select aria-label="Area" value={area} onChange={(e) => setArea(e.target.value as Area)} className={FIELD}>
-        {AREAS.map((option) => <option key={option} value={option}>{AREA_LABELS[option]}</option>)}
+        {AREAS.map((option) => <option key={option} value={option}>{areaNames[option]}</option>)}
       </select>
       <button type="submit" disabled={!name.trim() || create.isPending} className={PRIMARY}>Create project</button>
     </form>

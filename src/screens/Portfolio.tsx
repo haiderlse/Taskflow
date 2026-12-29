@@ -8,12 +8,13 @@ import { AreaFilter } from '../components/portfolio/AreaFilter';
 import { NewProjectForm } from '../components/portfolio/NewProjectForm';
 import { ProjectCard } from '../components/portfolio/ProjectCard';
 import { usePortfolio } from '../api/record';
-import { AREA_LABELS } from '../lib/labels';
+import { useAreaNames } from '../api/areas';
 import type { Area } from '../shared/exec/schemas';
 import { LINK, OVERLINE } from '../components/ui';
 
 /** Every project that is not archived, as cards grouped by area: the one page that says where everything stands. */
 export default function Portfolio() {
+  const areaNames = useAreaNames();
   const query = usePortfolio();
   const [filter, setFilter] = useState<Area | null>(null);
   const areas = query.data?.areas ?? [];
@@ -26,6 +27,7 @@ export default function Portfolio() {
       <p className="flex gap-4 text-sm">
         <Link to="/people" className="underline">People</Link>
         <Link to="/notes" className="underline">Notes</Link>
+        <Link to="/canvas/projects" className="underline">Canvases</Link>
       </p>
       {query.isError && <LoadError what="the portfolio" error={query.error} onRetry={() => void query.refetch()} />}
       {!query.data && !query.isError && <Loading what="the portfolio" lines={5} />}
@@ -37,8 +39,8 @@ export default function Portfolio() {
             <Link to="/projects/timeline" className={`${LINK} text-sm`}>Timeline</Link>
           </div>
           {shown.map((group) => (
-            <section key={group.area} aria-label={AREA_LABELS[group.area]} className="space-y-3">
-              <h2 className={OVERLINE}>{AREA_LABELS[group.area]}</h2>
+            <section key={group.area} aria-label={areaNames[group.area]} className="space-y-3">
+              <h2 className={OVERLINE}>{areaNames[group.area]}</h2>
               <div className="grid gap-3 md:grid-cols-2">
                 {group.cards.map((card) => <ProjectCard key={card.project.id} card={card} today={query.data.today} />)}
               </div>

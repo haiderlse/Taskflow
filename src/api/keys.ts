@@ -3,7 +3,11 @@ export const tasksKey = ['exec', 'tasks'] as const;
 /** Under the tasks key: a person's page lists tasks, so any task write refreshes it. */
 export const peopleKey = [...tasksKey, 'people'] as const;
 export const notesKey = ['exec', 'notes'] as const;
-export const canvasKey = ['exec', 'canvas'] as const;
+export const areasKey = ['exec', 'areas'] as const;
+export const canvasesKey = ['exec', 'canvas'] as const;
+export const canvasGlancesKey = [...canvasesKey, 'glances'] as const;
+/** A project's or an area's canvas, or the one that belongs to nothing. */
+export const canvasKey = (canvasId: string | null) => [...canvasesKey, 'one', canvasId] as const;
 export const settingsKey = ['exec', 'settings'] as const;
 export const projectsKey = ['exec', 'projects'] as const;
 export const weeksKey = ['exec', 'weeks'] as const;

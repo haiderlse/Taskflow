@@ -1,11 +1,22 @@
 import { memo, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { Handle, NodeToolbar, Position, useConnection, useNodesData, type NodeProps } from '@xyflow/react';
-import { THOUGHT_MAX } from '../../shared/exec/canvasSchemas';
+import { THOUGHT_MAX, type CardState } from '../../shared/exec/canvasSchemas';
 import { CARD_WIDTH } from '../../shared/exec/canvas';
 import { Icon } from '../Icon';
-import { SMALL_BUTTON } from '../ui';
+import { opensCanvas } from '../../shared/exec/projectMap';
+import { LINK, SMALL_BUTTON } from '../ui';
 import { useCanvasActions } from './CanvasActions';
 import type { SegmentNode, ThoughtNode } from './nodes';
+
+const TONES: Record<CardState['tone'], string> = {
+  plain: 'text-ink-muted dark:text-[#b3b5b9]',
+  late: 'font-medium text-red-700 dark:text-red-300',
+  waiting: 'font-medium text-amber-800 dark:text-amber-200',
+  good: 'font-medium text-green-800 dark:text-green-300',
+  done: 'font-medium text-green-800 dark:text-green-300',
+  gone: 'text-ink-muted italic dark:text-[#b3b5b9]',
+};
 
 const SIDES = [Position.Top, Position.Right, Position.Bottom, Position.Left];
 
@@ -15,7 +26,7 @@ function ThoughtEditor({ id, content }: { id: string; content: string }) {
   const field = useRef<HTMLTextAreaElement>(null);
 
   useLayoutEffect(() => {
-    field.current?.focus();
+    field.current?.focus({ preventScroll: true });
     field.current?.setSelectionRange(content.length, content.length);
     // Only when it opens: later the caret is the writer's.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -60,6 +71,7 @@ export const ThoughtCard = memo(function ThoughtCard({ id, data, selected }: Nod
     <>
       <NodeToolbar isVisible={selected && !editing ? undefined : false} position={Position.Top} className="nodrag nopan flex gap-1">
         <button type="button" onClick={() => edit(id)} className={SMALL_BUTTON}><Icon name="pencil" className="h-3.5 w-3.5" />Edit</button>
+        {data.state?.to && !opensCanvas(data.state) && <Link to={data.state.to} className={SMALL_BUTTON}><Icon name="tasks" className="h-3.5 w-3.5" />Open task</Link>}
         <button type="button" onClick={() => remove([id], [])} className={SMALL_BUTTON}><Icon name="trash" className="h-3.5 w-3.5" />Delete</button>
       </NodeToolbar>
       <div
@@ -72,10 +84,12 @@ export const ThoughtCard = memo(function ThoughtCard({ id, data, selected }: Nod
         {editing ? (
           <ThoughtEditor id={id} content={data.content} />
         ) : (
-          <p dir="auto" className="whitespace-pre-wrap text-sm leading-snug [overflow-wrap:anywhere]">
+          <p dir="auto" className={`whitespace-pre-wrap text-sm leading-snug [overflow-wrap:anywhere] ${data.state?.tone === 'done' ? 'line-through decoration-ink-muted/60' : ''}`}>
             {data.content.trim() ? data.content : <span className="text-ink-muted">Empty thought</span>}
           </p>
         )}
+        {data.state && <p className={`mt-1.5 text-xs leading-4 ${TONES[data.state.tone]}`}>{data.state.label}</p>}
+        {data.state?.to && opensCanvas(data.state) && <Link to={data.state.to} className={`nodrag nopan mt-1 inline-block text-sm ${LINK}`}>Open its canvas</Link>}
       </div>
       <Handle type="target" id="card" position={Position.Top} isConnectableStart={false} className={`canvas-target ${linking ? 'is-open' : ''}`} />
       {SIDES.map((side) => <Handle key={side} type="source" id={side} position={side} title="Drag to another thought to link them" className="canvas-dot" />)}

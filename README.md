@@ -110,6 +110,24 @@ or unlink it. `Delete` removes what is selected, with an Undo.
 - The sample map is written by migration 011, so it comes once in the life of a
   database and never again.
 
+Every project has a canvas of its own as well, at `/projects/:id/canvas`;
+`/canvas/projects` shows them all, small. It is drawn once, the first time it is
+asked for, from what Taskflow holds on the project: goal, next move, the "Where
+it stands" part of the notes (one card a line), milestones and open tasks. The
+arrows are only what is recorded: next move to goal, one milestone to the next,
+and a task to the ones that wait on it. After that it is yours: what is moved,
+reworded or deleted stays that way. Under a card made from the project a line
+says where that stands now (late, waiting on someone, done), and the card takes
+on its new words until you write your own. What the project has gained since is
+offered as "Add n new cards", and goes in a segment of its own. The project and
+its tasks are never changed from a canvas.
+
+The job has a canvas too, at `/canvas/areas/job`: each of its projects in a
+segment of its own, with where it stands, its next move and the way into its own
+canvas. It goes by the area's name. What the areas are called is set under
+Settings, "Names of project groups" (`GET` and `PATCH /areas/:area`): only the
+label changes, everywhere it is shown.
+
 The API is `GET /canvas` (everything in one payload), POST, PATCH and DELETE on
 `/thoughts`, `/segments` and `/connections`, under `/api/exec` like the rest and
 also directly under `/api` (`/api/canvas`, `/api/thoughts/:id`, …) with the same

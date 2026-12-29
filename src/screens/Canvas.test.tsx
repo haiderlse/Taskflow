@@ -342,3 +342,139 @@ describe('/canvas', () => {
     await waitFor(() => expect(cards()).toHaveLength(4), { timeout: 5000 });
   });
 });
+
+describe('/projects/:id/canvas', () => {
+  const call = async (method: string, path: string, body?: object) => (await (await fetch(`/api/exec${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json()).data;
+  let projectId: string;
+  const mine = () => getCanvas(db, projectId);
+  const addTask = async (title: string, patch: object = {}) => {
+    const { task } = await call('POST', '/capture', { title });
+    await call('PATCH', `/tasks/${task.id}`, { projectId, status: 'later', ...patch });
+  };
+  const openMine = async () => {
+    cleanup();
+    writes = [];
+    renderRoute(`/projects/${projectId}/canvas`);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Corner shop' })).toBeInTheDocument();
+      expect(cards().length).toBeGreaterThan(0);
+      expect(cards()).toHaveLength(mine().thoughts.length);
+    }, { timeout: 5000 });
+  };
+  const has = (text: string) => cards().find((other) => other.textContent?.startsWith(text)) as HTMLElement;
+
+  beforeEach(async () => {
+    projectId = (await call('POST', '/projects', { name: 'Corner shop', context: 'work', goal: 'A profitable shop', nextMove: 'Check the shelf', rag: 'red', notes: '## Where it stands, 28 Dec 2026\nRED: two checks open.\n\nOpen\n- Item costs' })).id;
+    await addTask('Get a UPS', { dueDate: '2020-01-01' });
+  });
+
+  it('opens on a map of the project, says where each thing stands, and leads to the task', async () => {
+    await openMine();
+    expect(screen.getAllByTestId('segment').map((other) => other.textContent)).toEqual(['Where it stands', 'Open', 'Open tasks']);
+    expect(has('Get a UPS')).toHaveTextContent('Late, was due Wed 1 Jan 2020');
+    expect(has('A profitable shop')).toHaveTextContent('Goal');
+    await waitFor(() => expect(document.querySelectorAll('.react-flow__edge-path')).toHaveLength(1));
+    expect(writes).toEqual([]);
+    dragBy(has('Get a UPS'), 6, 0);
+    expect(await screen.findByRole('link', { name: 'Open task' })).toHaveAttribute('href', '/tasks?q=Get%20a%20UPS');
+    expect(screen.getByRole('link', { name: 'Corner shop' })).toHaveAttribute('href', `/projects/${projectId}`);
+  });
+
+  it('keeps what is written on it, on that canvas only, and never draws it again', async () => {
+    await openMine();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Quick Dump' }), 'Ask Sam{Enter}');
+    fireEvent.doubleClick(has('A profitable shop'));
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Thought' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Thought' }), 'Break even first{Escape}');
+    await allSaved();
+    expect(mine().thoughts.find((other) => other.content === 'Ask Sam')).toMatchObject({ canvasId: projectId, source: null });
+    expect(mine().thoughts.find((other) => other.source === 'goal')).toMatchObject({ content: 'Break even first', follows: false });
+    expect(saved().thoughts).toHaveLength(4);
+    await openMine();
+    expect(has('Break even first')).toBeInTheDocument();
+    expect(has('Ask Sam')).toBeInTheDocument();
+    expect(has('A profitable shop')).toBeUndefined();
+  });
+
+  it('puts a deleted card back as what it was', async () => {
+    await openMine();
+    const before = mine().thoughts.find((other) => other.source?.startsWith('task:'));
+    dragBy(has('Get a UPS'), 6, 0);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(mine().thoughts).toHaveLength(4));
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(mine().thoughts.find((other) => other.id === before?.id)).toMatchObject({ source: before?.source, follows: true, canvasId: projectId }));
+    expect(has('Get a UPS')).toHaveTextContent('Late');
+  });
+
+  it('offers what the project has gained, and adds it beside the rest', async () => {
+    await openMine();
+    expect(screen.queryByRole('button', { name: /new card/ })).toBeNull();
+    await addTask('Hire a guard');
+    await openMine();
+    const before = mine();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add 1 new card' }));
+    await waitFor(() => expect(has('Hire a guard')).toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('button', { name: /new card/ })).toBeNull());
+    expect(mine().segments).toHaveLength(before.segments.length + 1);
+    expect(mine().segments.slice(0, 3)).toEqual(before.segments);
+  });
+
+  it('says so when there is no such project', async () => {
+    renderRoute('/projects/nope/canvas');
+    expect(await screen.findByText('There is no such canvas.')).toBeInTheDocument();
+  });
+
+  it('is on the page of all canvases, and on the project page', async () => {
+    renderRoute('/canvas/projects');
+    const tile = await screen.findByRole('link', { name: /Corner shop/ });
+    expect(tile).toHaveAttribute('href', `/projects/${projectId}/canvas`);
+    expect(tile).toHaveTextContent('1 open task, 1 overdue');
+    expect(tile.querySelectorAll('rect')).toHaveLength(3 + 5);
+    cleanup();
+    renderRoute(`/projects/${projectId}`);
+    expect(await screen.findByRole('link', { name: 'Canvas' })).toBeInTheDocument();
+  });
+
+  it('shows an area with a canvas as its own group, and leads from it into each project and back', async () => {
+    await call('PATCH', `/projects/${projectId}`, { area: 'job' });
+    await call('PATCH', '/areas/job', { name: 'The company' });
+    await call('POST', '/projects', { name: 'Side project', context: 'build' });
+    renderRoute('/canvas/projects');
+    const group = await screen.findByRole('region', { name: 'The company' });
+    expect(within(group).getAllByRole('link').map((tile) => tile.getAttribute('href'))).toEqual(['/canvas/areas/job', `/projects/${projectId}/canvas`]);
+    expect(within(screen.getByRole('region', { name: 'Build' })).getAllByRole('link')).toHaveLength(1);
+    fireEvent.click(within(group).getByRole('link', { name: /The company: all projects/ }));
+    await waitFor(() => expect(screen.getAllByTestId('segment').map((other) => other.textContent)).toEqual(['Corner shop']), { timeout: 5000 });
+    expect(screen.getByRole('heading', { name: 'The company' })).toBeInTheDocument();
+    expect(has('RED: two checks open.')).toHaveTextContent('Red, 1 open task, 1 late');
+    fireEvent.click(screen.getByRole('link', { name: 'Open its canvas' }));
+    expect(await screen.findByRole('heading', { name: 'Corner shop' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'The company' })).toHaveAttribute('href', '/canvas/areas/job');
+  });
+
+  it('shows the name given to a group of projects wherever the group is shown, and keeps the projects in it', async () => {
+    await call('PATCH', `/projects/${projectId}`, { area: 'job' });
+    renderRoute('/settings');
+    const form = await screen.findByRole('form', { name: 'Names of project groups' });
+    const field = within(form).getByRole('textbox', { name: 'Job' });
+    expect(field).toHaveValue('Job');
+    await userEvent.clear(field);
+    await userEvent.type(field, 'The company');
+    fireEvent.click(within(form).getByRole('button', { name: 'Save names' }));
+    expect(await screen.findByText('Names saved.')).toBeInTheDocument();
+    cleanup();
+    renderRoute('/projects');
+    expect(await screen.findByRole('region', { name: 'The company' })).toHaveTextContent('Corner shop');
+    expect(screen.getByRole('button', { name: 'The company (1)' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'The company' })).toHaveValue('job');
+    cleanup();
+    renderRoute('/tasks');
+    expect(await screen.findByRole('option', { name: 'The company (1)' })).toHaveValue('job');
+    cleanup();
+    renderRoute(`/projects/${projectId}`);
+    expect(await screen.findByText('The company')).toBeInTheDocument();
+    expect(await screen.findByText(/area Business → The company/)).toBeInTheDocument();
+    expect(screen.queryByText('Job')).toBeNull();
+  });
+});

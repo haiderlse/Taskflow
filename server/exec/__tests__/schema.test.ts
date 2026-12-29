@@ -41,8 +41,8 @@ beforeEach(() => {
 
 describe('001_init', () => {
   it('creates the nine tables and the ledger, and later migrations keep them', () => {
-    expect(currentVersion(db)).toBe(11);
-    const later = ['api_keys', 'connections', 'events', 'milestones', 'note_links', 'notes', 'oauth_clients', 'oauth_requests', 'oauth_tokens', 'oauth_window', 'people', 'proposals', 'segments', 'sources', 'task_dependencies', 'thoughts', 'updates'];
+    expect(currentVersion(db)).toBe(12);
+    const later = ['api_keys', 'area_names', 'canvas_sources', 'canvases', 'connections', 'events', 'milestones', 'note_links', 'notes', 'oauth_clients', 'oauth_requests', 'oauth_tokens', 'oauth_window', 'people', 'proposals', 'segments', 'sources', 'task_dependencies', 'thoughts', 'updates'];
     const names = db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'search_index%' AND name NOT LIKE 'sqlite_%' ORDER BY name")
       .pluck()

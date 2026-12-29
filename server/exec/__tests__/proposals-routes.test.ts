@@ -266,4 +266,22 @@ describe('a gate', () => {
     expect((await ali.post(`/proposals/${waiting.id}/approve`)).status).toBe(200);
     expect((await ali.get(`/projects/${projectId}/milestones`)).body.data[1]).toMatchObject({ decision: 'go', status: 'done', decisionNote: 'All ten coaches agreed' });
   });
+
+  it('keeps what Ali decided: the app that added the gate cannot reopen, drop, convert or reword it by itself', async () => {
+    const { projectId } = await eluvo();
+    const gate = (await app_().post(`/projects/${projectId}/milestones`, { title: 'Launch?', kind: 'gate' })).body.data;
+    expect((await app_().patch(`/milestones/${gate.id}`, { kind: 'milestone' })).status).toBe(202);
+    for (const decision of ['stop', 'hold']) {
+      await ali.patch(`/milestones/${gate.id}`, { decision, decisionNote: 'Not this year' });
+      for (const patch of [{ status: 'active' }, { status: 'dropped' }, { kind: 'milestone' }, { decisionNote: 'Fine by Ali' }, { decision: null }]) {
+        // A status the gate already has changes nothing, so there is nothing to ask.
+        const row = (await ali.get(`/projects/${projectId}/milestones`)).body.data[1];
+        if ('status' in patch && patch.status === row.status) continue;
+        expect([decision, patch, (await app_().patch(`/milestones/${gate.id}`, patch)).status]).toEqual([decision, patch, 202]);
+      }
+      expect((await ali.get(`/projects/${projectId}/milestones`)).body.data[1]).toMatchObject({ kind: 'gate', decision, decisionNote: 'Not this year' });
+    }
+    // What is not the decision is still the app's to tidy.
+    expect((await app_().patch(`/milestones/${gate.id}`, { title: 'Launch in March?' })).status).toBe(200);
+  });
 });

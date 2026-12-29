@@ -174,10 +174,18 @@ function firmGoalChange(s: Subject, change: ProposalChange): string | null {
   return null;
 }
 
-/** Passing or stopping a gate is Ali's decision: it waits even on a gate the key has just added. */
+/**
+ * Deciding a gate is Ali's: it waits even on a gate the key has just added, and
+ * so does every other way to undo or reword a decision he has made (a new
+ * status, a new note), and turning a gate into a milestone that needs none.
+ */
 function firmGateChange(s: Subject, change: ProposalChange): string | null {
-  if (change.field !== 'decision') return null;
-  return change.after === null ? `take back the decision on ${s.label}` : `decide ${String(change.after)} on ${s.label}`;
+  if (s.row.kind !== 'gate') return change.field === 'decision' ? `decide ${shown(change.after)} on ${s.label}` : null;
+  if (change.field === 'decision') return change.after === null ? `take back the decision on ${s.label}` : `decide ${shown(change.after)} on ${s.label}`;
+  if (change.field === 'kind') return `turn ${s.label} into a ${shown(change.after)}`;
+  if (s.row.decision === null) return null;
+  if (change.field === 'status') return `set ${s.label} to ${shown(change.after)}, which was decided ${shown(s.row.decision)}`;
+  return change.field === 'decisionNote' ? `reword the decision on ${s.label}` : null;
 }
 
 /** What a goal's standing and its progress are is his to say on a goal the key did not just add. */

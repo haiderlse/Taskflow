@@ -89,6 +89,33 @@ it is finished. A fourth is never added: on `/week`, "Replace an outcome"
 asks which one gives up its slot, and why. Progress on each outcome is set by
 hand on `/week`.
 
+## The thought canvas
+
+Open "Canvas" in the menu (`/canvas`): an endless canvas for thoughts, the
+segments they are grouped in and the arrows between them. Type into Quick Dump
+and press Enter; the thought lands in the middle of what is on the screen, beside
+any card already there. Drag a card by its body, double-click it to write in it,
+and pull one of its dots to another card to link the two. Click an arrow to label
+or unlink it. `Delete` removes what is selected, with an Undo.
+
+- **A card belongs to the segment that holds its middle** when it is let go, and
+  to none when it is dropped outside them all.
+- **A segment is moved by its title bar** and takes its cards along. A drag
+  anywhere else inside it moves the canvas. A segment that is added, moved or
+  resized takes in the loose cards it covers, and a resize lets go of the ones it
+  leaves outside. Deleting a segment keeps its cards.
+- **Everything saves itself** half a second after the last change, and at once
+  when the page is closed. The word beside "New Segment" says whether it has.
+  While the API cannot be reached the changes are kept on the page and tried again.
+- The sample map is written by migration 011, so it comes once in the life of a
+  database and never again.
+
+The API is `GET /canvas` (everything in one payload), POST, PATCH and DELETE on
+`/thoughts`, `/segments` and `/connections`, under `/api/exec` like the rest and
+also directly under `/api` (`/api/canvas`, `/api/thoughts/:id`, …) with the same
+checks on who is asking. A `propose` key can read the canvas and not change it.
+These writes are not kept in the change history.
+
 ## Portfolio, project page and timeline
 
 "Portfolio" in the menu (`/projects`) shows every project that is not archived,

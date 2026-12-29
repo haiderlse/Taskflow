@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CARD_HEIGHT, CARD_WIDTH, centreOf, freeSpot, resettle, segmentAt, type Box, type PlacedThought } from './canvas';
+import { CARD_HEIGHT, CARD_WIDTH, centreOf, freeSpot, linkEnds, resettle, segmentAt, type Box, type PlacedThought } from './canvas';
 
 const box = (id: string, x: number, y: number, width: number, height: number) => ({ id, x, y, width, height });
 const card = (id: string, x: number, y: number, segmentId: string | null = null): PlacedThought => ({ id, x, y, segmentId });
@@ -65,5 +65,21 @@ describe('freeSpot', () => {
     }
     // And they stay near the point they were dropped at.
     expect(Math.max(...placed.map((spot) => Math.hypot(centreOf(spot).x, centreOf(spot).y)))).toBeLessThan(700);
+  });
+});
+
+describe('linkEnds', () => {
+  const a = { x: 0, y: 0, width: 100, height: 50 };
+
+  it('leaves from the side that faces the other card and arrives at the side that faces back', () => {
+    expect(linkEnds(a, { ...a, x: 300 })).toEqual({ from: { x: 100, y: 25, side: 'right' }, to: { x: 300, y: 25, side: 'left' } });
+    expect(linkEnds(a, { ...a, x: -300 })).toEqual({ from: { x: 0, y: 25, side: 'left' }, to: { x: -200, y: 25, side: 'right' } });
+    expect(linkEnds(a, { ...a, y: 200 })).toEqual({ from: { x: 50, y: 50, side: 'bottom' }, to: { x: 50, y: 200, side: 'top' } });
+    expect(linkEnds(a, { ...a, y: -200 })).toEqual({ from: { x: 50, y: 0, side: 'top' }, to: { x: 50, y: -150, side: 'bottom' } });
+  });
+
+  it('goes by the wider gap, so a card below and a little to the side is reached from below', () => {
+    expect(linkEnds(a, { ...a, x: 110, y: 200 }).from.side).toBe('bottom');
+    expect(linkEnds(a, { ...a, x: 300, y: 60 }).from.side).toBe('right');
   });
 });

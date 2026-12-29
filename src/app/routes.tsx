@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import type { RouteObject } from 'react-router-dom';
 import { Shell } from './Shell';
 import { FullScreen } from './FullScreen';
+import { Loading } from '../components/Loading';
 import Today from '../screens/Today';
 import Week from '../screens/Week';
 import Inbox from '../screens/Inbox';
@@ -23,6 +24,8 @@ import SettingsScreen from '../screens/Settings';
 
 // Loaded only when someone types /legacy, so its bundle never rides along with the new app.
 const Legacy = lazy(() => import('./Legacy'));
+// The drawing library comes along only when the canvas is opened.
+const Canvas = lazy(() => import('../screens/Canvas'));
 
 export const routes: RouteObject[] = [
   {
@@ -39,6 +42,14 @@ export const routes: RouteObject[] = [
       { path: 'people', element: <People /> },
       { path: 'people/:id', element: <PersonDetail /> },
       { path: 'notes', element: <Notes /> },
+      {
+        path: 'canvas',
+        element: (
+          <Suspense fallback={<div className="p-6"><Loading what="the canvas" /></div>}>
+            <Canvas />
+          </Suspense>
+        ),
+      },
       { path: 'review', element: <Review /> },
       { path: 'proposals', element: <Proposals /> },
       { path: 'settings', element: <SettingsScreen /> },

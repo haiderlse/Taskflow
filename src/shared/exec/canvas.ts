@@ -57,3 +57,22 @@ export function freeSpot(point: Point, size: Size, taken: readonly Box[]): Point
   }
   return at(0, 0);
 }
+
+export type Side = 'left' | 'right' | 'top' | 'bottom';
+export type LinkEnd = Point & { side: Side };
+
+const sideOf = (box: Box, side: Side): LinkEnd => {
+  const middle = centreOf(box);
+  if (side === 'left') return { x: box.x, y: middle.y, side };
+  if (side === 'right') return { x: box.x + box.width, y: middle.y, side };
+  return { x: middle.x, y: side === 'top' ? box.y : box.y + box.height, side };
+};
+
+/** Where an arrow leaves one card and reaches the other: the two sides that face each other across the wider gap. */
+export function linkEnds(source: Box, target: Box): { from: LinkEnd; to: LinkEnd } {
+  const across = Math.max(target.x - (source.x + source.width), source.x - (target.x + target.width));
+  const down = Math.max(target.y - (source.y + source.height), source.y - (target.y + target.height));
+  const [a, b] = [centreOf(source), centreOf(target)];
+  if (across >= down) return b.x >= a.x ? { from: sideOf(source, 'right'), to: sideOf(target, 'left') } : { from: sideOf(source, 'left'), to: sideOf(target, 'right') };
+  return b.y >= a.y ? { from: sideOf(source, 'bottom'), to: sideOf(target, 'top') } : { from: sideOf(source, 'top'), to: sideOf(target, 'bottom') };
+}

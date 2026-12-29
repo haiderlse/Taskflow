@@ -1,0 +1,181 @@
+/* What React Flow draws for the thought canvas. Outside every layer, so it wins over the library's own styles. */
+
+.canvas-flow {
+  --xy-background-color: transparent;
+  --xy-background-pattern-dots-color: #d5d6d8;
+  --xy-edge-stroke: #8a8d91;
+  --xy-edge-stroke-width: 1.75;
+  --xy-edge-stroke-selected: var(--color-brand);
+  --xy-connectionline-stroke: var(--color-brand);
+  --xy-connectionline-stroke-width: 2;
+  --surface: var(--color-paper-raised);
+  --words: var(--color-ink);
+  --edge: #dcdcdb;
+}
+.dark .canvas-flow {
+  --xy-background-pattern-dots-color: #44464a;
+  --surface: #2a2b2e;
+  --words: var(--color-paper);
+  --edge: #4a4c50;
+}
+
+/* ---- a segment ---- */
+
+/* The area lets the pointer through to the canvas behind it: only the title bar and the corners are held. */
+.canvas-flow .react-flow__node-segment {
+  pointer-events: none !important;
+}
+.canvas-segment {
+  border: 1.5px solid color-mix(in srgb, var(--segment) 45%, transparent);
+  background: color-mix(in srgb, var(--segment) 9%, transparent);
+  transition: background-color 120ms, border-color 120ms;
+}
+.canvas-segment.is-over {
+  border-color: var(--segment);
+  background: color-mix(in srgb, var(--segment) 22%, transparent);
+}
+.react-flow__node-segment.selected .canvas-segment {
+  border-color: var(--segment);
+}
+.canvas-segment-bar {
+  pointer-events: all;
+  cursor: grab;
+  border-radius: 14px 14px 0 0;
+  color: color-mix(in srgb, var(--segment) 42%, var(--words));
+}
+.canvas-segment-bar:active {
+  cursor: grabbing;
+}
+.canvas-flow .react-flow__resize-control {
+  pointer-events: all;
+}
+.canvas-flow .react-flow__resize-control.canvas-corner {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+}
+.canvas-flow .react-flow__resize-control.canvas-grip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: transparent;
+  /* Inside the corner, where the library would centre it on the corner. */
+  translate: -100% -100%;
+}
+.canvas-swatch {
+  width: 22px;
+  height: 22px;
+  min-height: 0 !important;
+  border-radius: 5px;
+}
+.canvas-swatch[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--words);
+}
+
+/* ---- a thought ---- */
+
+.canvas-card {
+  border: 1px solid color-mix(in srgb, var(--segment, var(--edge)) 60%, var(--edge));
+  background: var(--surface);
+  color: var(--words);
+  box-shadow: 0 1px 2px rgb(30 31 33 / 0.08);
+}
+.react-flow__node-thought.dragging .canvas-card {
+  box-shadow: 0 10px 24px rgb(30 31 33 / 0.18);
+}
+.react-flow__node-thought.selected .canvas-card {
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 1px var(--color-brand);
+}
+
+/* The dots an arrow is pulled from: there when the card is pointed at, selected or reached by keyboard. */
+.canvas-flow .react-flow__handle.canvas-dot {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--surface);
+  background: var(--color-brand);
+  opacity: 0;
+  transition: opacity 120ms;
+}
+/* Easier to hit than it looks, but only outwards: the card itself is for moving it. */
+.canvas-flow .react-flow__handle.canvas-dot::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+}
+.canvas-flow .react-flow__handle-top.canvas-dot::after {
+  inset: -12px -8px 4px;
+}
+.canvas-flow .react-flow__handle-bottom.canvas-dot::after {
+  inset: 4px -8px -12px;
+}
+.canvas-flow .react-flow__handle-left.canvas-dot::after {
+  inset: -8px 4px -8px -12px;
+}
+.canvas-flow .react-flow__handle-right.canvas-dot::after {
+  inset: -8px -12px -8px 4px;
+}
+/* A finger cannot point without touching: the dots wait until the card is picked. */
+@media (hover: none) {
+  .canvas-flow .react-flow__node-thought:not(.selected) .canvas-dot {
+    pointer-events: none;
+  }
+}
+.react-flow__node-thought:hover .canvas-dot,
+.react-flow__node-thought:focus-visible .canvas-dot,
+.react-flow__node-thought.selected .canvas-dot {
+  opacity: 1 !important;
+}
+.canvas-flow .react-flow__handle.canvas-target {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: none;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  opacity: 0;
+  pointer-events: none;
+}
+.canvas-flow .react-flow__handle.canvas-target.is-open {
+  z-index: 1;
+  opacity: 1;
+  pointer-events: all;
+}
+.canvas-flow .react-flow__handle.canvas-target.connectingto {
+  background: color-mix(in srgb, var(--color-brand) 14%, transparent);
+  box-shadow: 0 0 0 2px var(--color-brand);
+}
+
+/* The library takes the focus ring off; a keyboard needs it. */
+.canvas-flow .react-flow__node.selectable:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 3px;
+  border-radius: 12px;
+}
+
+/* ---- arrows and controls ---- */
+
+.canvas-flow .react-flow__edge.selected .react-flow__edge-path {
+  stroke-width: 2.5;
+}
+.canvas-flow .react-flow__controls {
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  box-shadow: none;
+}
+.canvas-flow .react-flow__controls-button {
+  width: 34px;
+  height: 34px;
+  min-height: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .canvas-segment,
+  .canvas-flow .react-flow__handle.canvas-dot {
+    transition: none;
+  }
+}

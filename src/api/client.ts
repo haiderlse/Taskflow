@@ -27,13 +27,14 @@ async function readEnvelope<T>(res: Response): Promise<ApiResponse<T> | null> {
   }
 }
 
-async function call<T>(method: Method, path: string, body?: unknown): Promise<T> {
+async function call<T>(method: Method, path: string, body?: unknown, extra: RequestInit = {}): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${EXEC_API_BASE}${path}`, {
       method,
       headers: body === undefined ? {} : { 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
+      ...extra,
     });
   } catch (cause) {
     throw new ApiError(0, 'NETWORK', 'The local API is not reachable', undefined, cause);
@@ -50,4 +51,6 @@ export const api = {
   patch: <T>(path: string, body: unknown) => call<T>('PATCH', path, body),
   put: <T>(path: string, body: unknown) => call<T>('PUT', path, body),
   delete: <T>(path: string) => call<T>('DELETE', path),
+  /** A write the browser finishes even when the page closes right after it. Bodies must stay small: a browser allows 64 KB of these at a time. */
+  save: <T>(method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown) => call<T>(method, path, body, { keepalive: true }),
 };

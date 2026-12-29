@@ -54,7 +54,7 @@ test('a thought is dropped, grouped, linked and still there after a reload', asy
 
   // An arrow from it to another card.
   await card.hover();
-  await drag(page, await middle(card.locator('xpath=ancestor::*[contains(@class,"react-flow__node")]').locator('.react-flow__handle-top.canvas-dot')), await middle(thought(page, 'worth acting on')));
+  await drag(page, await middle(card.locator('xpath=ancestor::*[contains(concat(" ",@class," ")," react-flow__node ")]').locator('.react-flow__handle-top.canvas-dot')), await middle(thought(page, 'worth acting on')));
   await expect(page.locator('.react-flow__edge-path')).toHaveCount(3);
   await saved(page);
   expect((await stored(page)).connections).toHaveLength(3);
@@ -72,6 +72,11 @@ test('a segment is added, named, moved with its cards and resized', async ({ pag
   await page.keyboard.type('Next week');
   await page.keyboard.press('Enter');
   await expect(segment(page, 'Next week')).toBeVisible();
+  await saved(page);
+
+  // The view moved to the new segment: bring the whole map back before reaching for another one.
+  await page.getByRole('button', { name: 'Fit View' }).click();
+  await expect(segment(page, 'Core Idea').locator('.canvas-segment-bar')).toBeInViewport({ ratio: 0.9 });
 
   const before = await stored(page);
   const core = before.segments.find((other) => other.title === 'Core Idea')!;

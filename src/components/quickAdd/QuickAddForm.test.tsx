@@ -29,11 +29,12 @@ function api(respond: (url: string, init?: RequestInit) => Response = () => json
 }
 
 const mount = (props: Partial<Parameters<typeof QuickAddForm>[0]> = {}) => {
-  const handlers = { onAdded: vi.fn(), onDone: vi.fn(), onCancel: vi.fn() };
+  const handlers = { onAdded: vi.fn(), onDone: vi.fn() };
   renderWithProviders(<QuickAddForm {...handlers} {...props} />);
   return handlers;
 };
 
+const unfold = () => userEvent.click(screen.getByRole('button', { name: 'Date, project, type' }));
 const name = () => screen.getByRole('textbox', { name: 'Task name' });
 
 describe('dueChoices', () => {
@@ -52,6 +53,8 @@ describe('QuickAddForm', () => {
     const calls = api();
     const handlers = mount();
     await waitFor(() => expect(name()).toHaveFocus());
+    expect(screen.queryByLabelText('Due date')).toBeNull();
+    await unfold();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Build' })).toHaveAttribute('aria-pressed', 'true'));
     await userEvent.type(name(), '  Call the supplier  {enter}');
     await waitFor(() => expect(handlers.onDone).toHaveBeenCalled());
@@ -62,7 +65,7 @@ describe('QuickAddForm', () => {
   it('says a name is needed instead of saving nothing, and clears the message on typing', async () => {
     const calls = api();
     mount();
-    await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Give the task a name first.');
     expect(name()).toHaveFocus();
     expect(calls.filter((call) => call.method === 'POST')).toHaveLength(0);
@@ -73,6 +76,7 @@ describe('QuickAddForm', () => {
   it('sends a due date picked in one press and a type; pressing the date again clears it', async () => {
     const calls = api();
     const handlers = mount();
+    await unfold();
     await userEvent.type(name(), 'Send the forecast');
     await userEvent.click(await screen.findByRole('button', { name: 'Tomorrow' }));
     expect(screen.getByRole('button', { name: 'Tomorrow' })).toHaveAttribute('aria-pressed', 'true');
@@ -81,7 +85,7 @@ describe('QuickAddForm', () => {
     expect(screen.getByLabelText('Due date')).toHaveValue('');
     await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
     await userEvent.selectOptions(screen.getByLabelText(/^Type/), 'follow_up');
-    await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(handlers.onDone).toHaveBeenCalled());
     expect(calls.find((call) => call.method === 'POST')?.body).toEqual({ title: 'Send the forecast', context: 'build', dueDate: '2026-09-28', type: 'follow_up' });
   });
@@ -90,10 +94,11 @@ describe('QuickAddForm', () => {
     const task = makeTask({ title: 'Chase the PO' });
     const calls = api((_url, init) => (init?.method === 'PATCH' ? json({ ...task, projectId: supply.id, status: 'later' }) : json({ task, sources: [], duplicate: false }, 201)));
     const handlers = mount();
+    await unfold();
     await screen.findByRole('option', { name: 'Supply Chain' });
     expect(screen.queryByRole('option', { name: 'Old list' })).toBeNull();
     await userEvent.selectOptions(screen.getByLabelText(/^Project/), supply.id);
-    expect(screen.getByText('Goes into Supply Chain as Later.')).toBeInTheDocument();
+    expect(screen.getByText('Goes to Supply Chain.')).toBeInTheDocument();
     await userEvent.type(name(), 'Chase the PO{enter}');
     await waitFor(() => expect(handlers.onDone).toHaveBeenCalled());
     const writes = calls.filter((call) => call.method !== 'GET');
@@ -107,14 +112,14 @@ describe('QuickAddForm', () => {
   it('starts in the project it was opened from', async () => {
     api();
     mount({ projectId: supply.id });
-    expect(await screen.findByText('Goes into Supply Chain as Later.')).toBeInTheDocument();
+    expect(await screen.findByText('Goes to Supply Chain.')).toBeInTheDocument();
   });
 
   it('takes the capture back when filing it under the project fails', async () => {
     const task = makeTask({ title: 'Chase the PO' });
     const calls = api((_url, init) => (init?.method === 'PATCH' ? failure(500, 'INTERNAL', 'internal server error') : init?.method === 'DELETE' ? json({ id: task.id }) : json({ task, sources: [], duplicate: false }, 201)));
     const handlers = mount({ projectId: supply.id });
-    await screen.findByText('Goes into Supply Chain as Later.');
+    await screen.findByText('Goes to Supply Chain.');
     await userEvent.type(name(), 'Chase the PO{enter}');
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not add the task: internal server error');
     expect(calls.some((call) => call.method === 'DELETE' && call.url === `/api/exec/tasks/${task.id}`)).toBe(true);
@@ -125,7 +130,8 @@ describe('QuickAddForm', () => {
   it('with "Add another" on, stays open, says what was added, keeps the choices and returns to the name', async () => {
     const calls = api();
     const handlers = mount();
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Add another' }));
+    await unfold();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Add another after this' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Today' }));
     await userEvent.type(name(), 'Call the supplier{enter}');
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Added "Call the supplier" to the Inbox.'));

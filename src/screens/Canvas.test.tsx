@@ -429,7 +429,7 @@ describe('/projects/:id/canvas', () => {
     renderRoute('/canvas/projects');
     const tile = await screen.findByRole('link', { name: /Corner shop/ });
     expect(tile).toHaveAttribute('href', `/projects/${projectId}/canvas`);
-    expect(tile).toHaveTextContent('1 open task, 1 overdue');
+    expect(tile).toHaveTextContent('1 open task, 1 late');
     expect(tile.querySelectorAll('rect')).toHaveLength(3 + 5);
     cleanup();
     renderRoute(`/projects/${projectId}`);
@@ -485,15 +485,17 @@ describe('/projects/:id/canvas', () => {
     expect(await screen.findByText('Names saved.')).toBeInTheDocument();
     cleanup();
     renderRoute('/projects');
-    expect(await screen.findByRole('region', { name: 'The company' })).toHaveTextContent('Corner shop');
-    expect(screen.getByRole('button', { name: 'The company (1)' })).toBeInTheDocument();
+    expect(await screen.findByRole('article', { name: 'Corner shop' })).toHaveTextContent('The company');
+    await userEvent.click(screen.getByRole('button', { name: 'New project' }));
     expect(screen.getByRole('option', { name: 'The company' })).toHaveValue('job');
     cleanup();
     renderRoute('/tasks');
+    await userEvent.click(await screen.findByRole('button', { name: 'Filter' }));
     expect(await screen.findByRole('option', { name: 'The company (1)' })).toHaveValue('job');
     cleanup();
     renderRoute(`/projects/${projectId}`);
     expect(await screen.findByText('The company')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: 'About' }));
     expect(await screen.findByText(/area Business → The company/)).toBeInTheDocument();
     expect(screen.queryByText('Job')).toBeNull();
   });

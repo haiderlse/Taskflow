@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderRoute } from '../test/render';
 import { stubFetch, json, failure } from '../test/fetch';
@@ -26,52 +26,100 @@ function api(days: Record<string, DayView | (() => Response)>) {
   });
 }
 
+const shutDown = { date: '2026-09-29', shutdownAt: '2026-09-29T12:10:00.000Z', notes: '', createdAt: '2026-09-29T12:10:00.000Z', updatedAt: '2026-09-29T12:10:00.000Z' };
 const outcome = makeOutcome({ title: 'Supplier plan confirmed' });
 const planned = makeWeekView([outcome], { startDate: '2026-09-27' });
 
+const thing = () => screen.findByRole('region', { name: 'One thing' });
+const PICK = 'Pick one thing to finish today';
+
 describe('Today, by the moment', () => {
-  it('asks for today\'s Must Ship at 09:00 on a Tuesday, under the first-plan banner', async () => {
+  it('is one line to pick one thing at 09:00 on a Tuesday, with the ways to plan, focus and shut down on top', async () => {
+    at('2026-09-29T04:00:00Z');
+    const calls = stubFetch((url, init) => (init?.method === 'POST' ? json(makeMustShip(), 201) : url.endsWith('/settings') ? json(SETTINGS) : url.includes('/days/') ? json(makeDayView({ date: '2026-09-29' })) : json([])));
+    renderRoute('/');
+    const line = within(await thing()).getByRole('textbox', { name: PICK });
+    expect(screen.getByText('Tuesday 29 September')).toBeInTheDocument();
+    const main = within(screen.getByRole('main'));
+    expect(main.getByRole('link', { name: 'Plan your first week' })).toHaveAttribute('href', '/plan');
+    expect(main.getByRole('link', { name: 'Focus' })).toHaveAttribute('href', '/focus');
+    expect(main.getByRole('link', { name: 'Shutdown' })).toHaveAttribute('href', '/shutdown');
+    await userEvent.type(line, 'Delivery tracker sent{enter}');
+    await waitFor(() => expect(calls.find((call) => call.method === 'POST')).toMatchObject({ url: '/api/exec/must-ships', body: { title: 'Delivery tracker sent', definitionOfDone: '', outcomeId: null, context: 'work', date: '2026-09-29' } }));
+  });
+
+  it('puts the tasks before the one thing', async () => {
     at('2026-09-29T04:00:00Z');
     api({});
     renderRoute('/');
-    expect(await screen.findByRole('region', { name: "Choose today's Must Ship" })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Plan your first week' })).toHaveAttribute('href', '/plan');
-    expect(screen.getByText('Tuesday 29 September · Week 40')).toBeInTheDocument();
+    const due = await screen.findByRole('region', { name: 'Due today' });
+    expect(due.compareDocumentPosition(await thing()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('shows the Must Ship with Start deep work once it is set', async () => {
+  it('keeps the suggestions, what done means and the outcome under More choices', async () => {
     at('2026-09-29T04:00:00Z');
-    api({ '2026-09-29': makeDayView({ week: planned, hasHistory: true, mustShip: makeMustShip({ title: 'Delivery tracker sent', outcomeId: outcome.id }) }) });
+    api({ '2026-09-29': makeDayView({ week: planned }) });
     renderRoute('/');
-    const card = await screen.findByRole('region', { name: 'Must Ship' });
-    expect(card).toHaveTextContent('For: Supplier plan confirmed');
-    expect(within(card).getByRole('link', { name: 'Start deep work' })).toHaveAttribute('href', '/focus');
-    expect(screen.getByRole('link', { name: '0 of 1 outcomes done' })).toHaveAttribute('href', '/week');
-    expect(screen.queryByRole('link', { name: /^Plan/ })).toBeNull();
+    const region = within(await thing());
+    expect(region.getByText("This week's outcome: Supplier plan confirmed · Focus time 08:35 to 10:05")).toBeInTheDocument();
+    expect(region.queryByLabelText('Definition of done')).toBeNull();
+    await userEvent.click(region.getByRole('button', { name: 'More choices' }));
+    expect(region.getByLabelText('Definition of done')).toBeInTheDocument();
+    await userEvent.click(region.getByRole('button', { name: 'Back to one line' }));
+    expect(region.getByRole('textbox', { name: PICK })).toBeInTheDocument();
   });
 
-  it('is the Build card at 20:00, with Close the day', async () => {
-    at('2026-09-29T15:00:00Z');
-    api({ '2026-09-29': makeDayView({ week: planned, mustShip: makeMustShip() }) });
+  it('shows what was picked on one line, with what it serves; it can be finished, put back and edited', async () => {
+    at('2026-09-29T04:00:00Z');
+    const ship = makeMustShip({ title: 'Delivery tracker sent', definitionOfDone: 'Sent to all 20', outcomeId: outcome.id });
+    const calls = stubFetch((url, init) => (init?.method === 'PATCH' ? json(ship) : url.endsWith('/settings') ? json(SETTINGS) : url.includes('/days/') ? json(makeDayView({ week: planned, hasHistory: true, mustShip: ship })) : json([])));
+    const patches = () => calls.filter((call) => call.method === 'PATCH').map((call) => call.body);
     renderRoute('/');
-    const card = await screen.findByRole('region', { name: 'Build' });
-    expect(card).toHaveTextContent('Nothing planned for Build');
-    expect(card).toHaveTextContent('Build block 06:30 · 50 min');
-    expect(screen.getByRole('link', { name: 'Close the day' })).toHaveAttribute('href', '/shutdown');
-    expect(screen.queryByRole('region', { name: 'Must Ship' })).toBeNull();
+    const region = await thing();
+    expect(region).toHaveTextContent('Finish today: Delivery tracker sentSent to all 20 · For: Supplier plan confirmed · Focus time 08:35 to 10:05');
+    expect(within(region).getByRole('link', { name: 'Focus on it' })).toHaveAttribute('href', '/focus');
+    expect(screen.queryByRole('link', { name: /^Plan/ })).toBeNull();
+    await userEvent.click(within(region).getByRole('button', { name: 'Finished' }));
+    await waitFor(() => expect(patches()).toEqual([{ status: 'shipped' }]));
+    await userEvent.click(within(region).getByRole('button', { name: 'Put back' }));
+    await waitFor(() => expect(patches().at(-1)).toEqual({ date: null }));
+    await userEvent.click(within(region).getByRole('button', { name: 'Edit' }));
+    const title = within(region).getByLabelText('One thing to finish');
+    await userEvent.clear(title);
+    await userEvent.type(title, 'Delivery tracker sent to all');
+    await userEvent.click(within(region).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(patches().at(-1)).toEqual({ title: 'Delivery tracker sent to all', definitionOfDone: 'Sent to all 20', outcomeId: outcome.id }));
+  });
+
+  it('offers nothing more to do on one that is finished', async () => {
+    at('2026-09-29T04:00:00Z');
+    api({ '2026-09-29': makeDayView({ week: planned, mustShip: makeMustShip({ title: 'Delivery tracker sent', status: 'shipped' }) }) });
+    renderRoute('/');
+    const region = await thing();
+    expect(region).toHaveTextContent('Shipped');
+    expect(within(region).queryByRole('button')).toBeNull();
+    expect(within(region).queryByRole('link')).toBeNull();
+  });
+
+  it('is about the build work at 20:00, and names its time', async () => {
+    at('2026-09-29T15:00:00Z');
+    api({ '2026-09-29': makeDayView({ week: planned, mustShip: makeMustShip({ title: 'Office thing' }), buildMustShip: makeMustShip({ title: 'Landing page live', context: 'build' }) }) });
+    renderRoute('/');
+    const region = await thing();
+    expect(region).toHaveTextContent('Finish today: Landing page live');
+    expect(region).toHaveTextContent('Build block 06:30, 50 min');
+    expect(region).not.toHaveTextContent('Office thing');
   });
 
   it('shows tomorrow once the day is shut down', async () => {
     at('2026-09-29T12:30:00Z');
-    const shutDown = { date: '2026-09-29', shutdownAt: '2026-09-29T12:10:00.000Z', notes: '', createdAt: '2026-09-29T12:10:00.000Z', updatedAt: '2026-09-29T12:10:00.000Z' };
     api({
       '2026-09-29': makeDayView({ week: planned, day: shutDown, mustShip: makeMustShip() }),
       '2026-09-30': makeDayView({ date: '2026-09-30', mustShip: makeMustShip({ title: 'Price list approved', date: '2026-09-30' }) }),
     });
     renderRoute('/');
-    const card = await screen.findByRole('region', { name: 'Tomorrow' });
-    expect(await within(card).findByText('Wednesday 30 September: Price list approved')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Close the day' })).toBeNull();
+    expect(await screen.findByText('Price list approved')).toBeInTheDocument();
+    expect(await thing()).toHaveTextContent('Tomorrow is ready: Price list approved');
   });
 
   it('never reads the day before the schedule, and says so when the day fails, then retries', async () => {
@@ -80,41 +128,42 @@ describe('Today, by the moment', () => {
     const calls = api({ '2026-09-29': () => (fail ? failure(500, 'INTERNAL', 'internal server error') : json(makeDayView())) });
     renderRoute('/');
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load today: internal server error');
-    const settingsAt = calls.findIndex((c) => c.url.endsWith('/settings'));
-    const dayAt = calls.findIndex((c) => c.url.includes('/days/'));
-    expect(settingsAt).toBeLessThan(dayAt);
+    expect(calls.findIndex((c) => c.url.endsWith('/settings'))).toBeLessThan(calls.findIndex((c) => c.url.includes('/days/')));
     fail = false;
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('region', { name: "Choose today's Must Ship" })).toBeInTheDocument();
+    expect(await thing()).toBeInTheDocument();
   });
 
   it('reports a failed read of tomorrow instead of showing an empty day', async () => {
     at('2026-09-29T12:30:00Z');
-    const shutDown = { date: '2026-09-29', shutdownAt: '2026-09-29T12:10:00.000Z', notes: '', createdAt: '2026-09-29T12:10:00.000Z', updatedAt: '2026-09-29T12:10:00.000Z' };
     api({
       '2026-09-29': makeDayView({ week: planned, day: shutDown, mustShip: makeMustShip() }),
       '2026-09-30': () => failure(500, 'INTERNAL', 'internal server error'),
     });
     renderRoute('/');
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load tomorrow: internal server error');
-    expect(screen.queryByText('No Must Ship for Wednesday 30 September yet')).toBeNull();
+    expect(screen.queryByText(/Tomorrow is ready/)).toBeNull();
   });
 
-  it('names the Must Ship on the resume card while a session is live', async () => {
+  it('offers to resume while a session is live, and to finish once one has ended', async () => {
     at('2026-09-29T04:00:00Z');
     const ship = makeMustShip({ title: 'Delivery tracker sent' });
-    api({ '2026-09-29': makeDayView({ week: planned, mustShip: ship, blocks: [makeBlock({ mustShipId: ship.id, startedAt: '2026-09-29T03:40:00.000Z' })] }) });
+    const live = makeBlock({ mustShipId: ship.id, startedAt: '2026-09-29T03:40:00.000Z' });
+    api({ '2026-09-29': makeDayView({ week: planned, mustShip: ship, blocks: [live] }) });
+    const first = renderRoute('/');
+    expect(within(await thing()).getByRole('link', { name: 'Resume focus' })).toHaveAttribute('href', '/focus');
+    first.unmount();
+    api({ '2026-09-29': makeDayView({ week: planned, mustShip: ship, blocks: [{ ...live, endedAt: '2026-09-29T03:55:00.000Z' }] }) });
     renderRoute('/');
-    const card = await screen.findByRole('region', { name: 'Focus' });
-    expect(card).toHaveTextContent('Delivery tracker sent');
-    expect(within(card).getByRole('link', { name: 'Resume focus' })).toHaveAttribute('href', '/focus');
+    const region = within(await thing());
+    expect(region.getByRole('link', { name: 'Focus again' })).toBeInTheDocument();
+    expect(region.getByRole('button', { name: 'Finished' })).toBeInTheDocument();
   });
 
-  it('resumes a session that runs past office hours from the Build card', async () => {
+  it('resumes a session that runs past office hours', async () => {
     at('2026-09-29T13:30:00Z');
     api({ '2026-09-29': makeDayView({ week: planned, blocks: [makeBlock({ startedAt: '2026-09-29T12:50:00.000Z' })] }) });
     renderRoute('/');
-    const card = await screen.findByRole('region', { name: 'Build' });
-    expect(within(card).getByRole('link', { name: 'Resume focus' })).toHaveAttribute('href', '/focus');
+    expect(within(await thing()).getByRole('link', { name: 'Resume focus' })).toHaveAttribute('href', '/focus');
   });
 });

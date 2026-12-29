@@ -6,7 +6,7 @@ import { SECTION_TITLE } from '../ui';
 
 type Props = { before: string; enabled: boolean; selected: string | null; onSelect: (weekId: string) => void };
 
-const ROW = 'w-full rounded-lg border border-line px-4 py-3 text-left hover:border-ink aria-pressed:border-ink dark:border-ink-muted';
+const ROW = 'w-full rounded-lg border border-line px-4 py-3 text-left hover:border-ink aria-pressed:border-ink dark:border-edge';
 
 /** Spec C "Review" item 2: earlier weeks as rows; choosing one shows its scoreboard. */
 export function WeekHistory({ before, enabled, selected, onSelect }: Props) {

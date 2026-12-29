@@ -44,7 +44,7 @@ export function Board({ tasks, keepDone, today, timeZone, projectName, onOpen }:
 
   return (
     <>
-      <div role="group" aria-label="Board" className="flex snap-x gap-3 overflow-x-auto pb-3">
+      <div role="group" aria-label="Board" className="relative flex snap-x gap-3 overflow-x-auto pb-3">
         {columns.map((column) => {
           const isDone = column.id === 'done';
           return (

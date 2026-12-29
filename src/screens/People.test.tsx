@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderRoute } from '../test/render';
 import { stubFetch, json, failure } from '../test/fetch';
-import { SETTINGS, makePerson } from '../test/fixtures';
+import { SETTINGS, makePerson, makeTask } from '../test/fixtures';
 import type { PersonSummary } from '../shared/exec/peopleSchemas';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -47,12 +47,13 @@ describe('/people', () => {
   it('says so when nobody has been added', async () => {
     api([]);
     renderRoute('/people');
-    expect(await screen.findByText(/No people yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/Nobody added yet/)).toBeInTheDocument();
   });
 
   it('adds a person from the form, clears it, and shows them in the list', async () => {
     const calls = api();
     renderRoute('/people');
+    await userEvent.click(screen.getByRole('button', { name: 'New person' }));
     const form = await screen.findByRole('form', { name: 'New person' });
     const add = within(form).getByRole('button', { name: 'Add person' });
     expect(add).toBeDisabled();
@@ -69,6 +70,7 @@ describe('/people', () => {
   it('says why when the name is already someone’s, and keeps what was typed', async () => {
     api([sara], failure(409, 'CONFLICT', 'Sara Example already goes by that name or alias; change that person, or pick another name'));
     renderRoute('/people');
+    await userEvent.click(screen.getByRole('button', { name: 'New person' }));
     const form = await screen.findByRole('form', { name: 'New person' });
     await userEvent.type(within(form).getByLabelText('Name'), 'Sara');
     await userEvent.click(within(form).getByRole('button', { name: 'Add person' }));
@@ -83,9 +85,25 @@ describe('/people', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
-  it('is reached from the Portfolio', async () => {
-    stubFetch((url) => (url.endsWith('/settings') ? json(SETTINGS) : json({ today: '2026-12-13', areas: [] })));
-    renderRoute('/projects');
-    expect(await screen.findByRole('link', { name: 'People' })).toHaveAttribute('href', '/people');
+  it('names whoever is in "asked by" without a page of their own, with what they asked for, and adds one in a press', async () => {
+    const asks = [
+      makeTask({ title: 'Raise the payment request', askedBy: 'Bilal Example' }),
+      makeTask({ title: 'Send the forecast', askedBy: ' bilal  example ', status: 'later' }),
+      makeTask({ title: 'Confirm the slab', askedBy: 'Sara Example' }),
+      makeTask({ title: 'Review the order', askedBy: 'Nadia Example' }),
+    ];
+    const calls = stubFetch((url, init) => {
+      if (url.endsWith('/settings')) return json(SETTINGS);
+      if (init?.method === 'POST') return json({ ...sara, id: 'p-new', name: 'Bilal Example' }, 201);
+      if (url.endsWith('/people')) return json([sara]);
+      return json(url.includes('/tasks?') ? asks : []);
+    });
+    renderRoute('/people');
+    const named = await screen.findByRole('region', { name: 'Named in Asked by' });
+    expect(within(named).getAllByRole('button', { name: /^Add / }).map((button) => button.getAttribute('aria-label'))).toEqual(['Add Bilal Example', 'Add Nadia Example']);
+    expect(within(named).getByText('2 open asks')).toBeInTheDocument();
+    expect(within(named).getByText('Raise the payment request')).toBeInTheDocument();
+    await userEvent.click(within(named).getByRole('button', { name: 'Add Bilal Example' }));
+    await waitFor(() => expect(calls.find((call) => call.method === 'POST')).toMatchObject({ url: '/api/exec/people', body: { name: 'Bilal Example' } }));
   });
 });

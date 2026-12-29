@@ -3,6 +3,7 @@ import { ERROR_TEXT, HINT, LABEL, PRIMARY, SECONDARY, SMALL_FIELD } from '../ui'
 import { startsByDue } from '../../shared/exec/schemas';
 import type { TaskDates } from '../../shared/exec/gantt';
 import type { GanttTask } from '../../shared/exec/recordViews';
+import { DateField } from '../DateField';
 
 type Props = { task: GanttTask; saving: boolean; onSave: (dates: TaskDates) => void; onClose: () => void };
 
@@ -33,17 +34,17 @@ export function GanttPanel({ task, saving, onSave, onClose }: Props) {
       onKeyDown={(event) => {
         if (event.key === 'Escape') onClose();
       }}
-      className="space-y-3 rounded-xl border border-line bg-paper-raised p-4 dark:border-ink-muted dark:bg-ink"
+      className="space-y-3 rounded-xl border border-line bg-paper-raised p-4 dark:border-edge dark:bg-ink"
     >
       <p className="font-medium [overflow-wrap:anywhere]">{task.title}</p>
       <div className="flex flex-wrap items-end gap-3">
         <div>
           <label htmlFor={`${id}-start`} className={LABEL}>Start</label>
-          <input ref={first} id={`${id}-start`} type="date" value={start} max={due || undefined} onChange={(event) => setStart(event.target.value)} className={SMALL_FIELD} />
+          <DateField ref={first} id={`${id}-start`} value={start} max={due || undefined} onChange={(event) => setStart(event.target.value)} className={SMALL_FIELD} />
         </div>
         <div>
           <label htmlFor={`${id}-due`} className={LABEL}>Due</label>
-          <input id={`${id}-due`} type="date" value={due} min={start || undefined} onChange={(event) => setDue(event.target.value)} className={SMALL_FIELD} />
+          <DateField id={`${id}-due`} value={due} min={start || undefined} onChange={(event) => setDue(event.target.value)} className={SMALL_FIELD} />
         </div>
         <button type="submit" disabled={saving} className={PRIMARY}>Save</button>
         <button type="button" onClick={onClose} className={SECONDARY}>Close</button>

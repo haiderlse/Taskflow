@@ -25,7 +25,7 @@ export function BoardCard({ task, projectName, today, timeZone, disabled, onOpen
         aria-label={task.title}
         draggable={moves.length > 0}
         onDragStart={onDragStart}
-        className={`space-y-2 rounded-lg border border-line bg-paper-raised p-2.5 text-sm shadow-[0_1px_2px_rgba(30,31,33,0.04)] dark:border-ink-muted dark:bg-ink ${moves.length > 0 ? 'cursor-grab active:cursor-grabbing' : ''}`}
+        className={`space-y-2 rounded-lg border border-line bg-paper-raised p-2.5 text-sm shadow-[0_1px_2px_rgba(30,31,33,0.04)] dark:border-edge dark:bg-ink ${moves.length > 0 ? 'cursor-grab active:cursor-grabbing' : ''}`}
       >
         <button type="button" onClick={onOpen} className={`block w-full rounded text-left font-medium [overflow-wrap:anywhere] hover:underline ${finished ? 'text-ink-muted line-through' : ''}`}>
           {task.title}

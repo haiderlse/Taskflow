@@ -51,13 +51,13 @@ export default function Review() {
   const weekId = picked ?? currentId;
   const board = useScoreboard(weekId);
   return (
-    <ScreenShell title="Review" actions={<Link to="/dashboard" className={`${LINK} text-sm`}>Dashboard</Link>}>
+    <ScreenShell title="Review" subtitle="What got finished, what slipped, and why." actions={<Link to="/dashboard" className={`${LINK} text-sm`}>Dashboard</Link>}>
       {settings.isError && <LoadError what="the schedule" error={settings.error} onRetry={() => void settings.refetch()} />}
       {lookup.isError && <LoadError what="the week" error={lookup.error} onRetry={() => void lookup.refetch()} />}
       {!lookup.isSuccess && !lookup.isError && !settings.isError && <Loading what="the week" lines={4} />}
       {lookup.isSuccess && weekId === null && (
         <EmptyState title="This week has no plan yet.">
-          <Link to="/plan" className={LINK}>Plan this week</Link>
+          Review shows what got finished, what slipped and why. It needs a planned week to look back on. <Link to="/plan" className={LINK}>Plan this week</Link>
         </EmptyState>
       )}
       {weekId !== null && <SelectedWeek board={board} current={weekId === currentId} onBack={() => setPicked(null)} />}

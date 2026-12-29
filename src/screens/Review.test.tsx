@@ -56,7 +56,7 @@ describe('/review', () => {
     renderRoute('/review');
     expect(await screen.findByRole('heading', { level: 2, name: 'Week 40 · 27 Sep – 3 Oct' })).toBeInTheDocument();
     expect(valueOf('Outcomes shipped')).toBe('1 of 3');
-    expect(valueOf('Must Ships shipped')).toBe('3 of 5');
+    expect(valueOf('Daily picks finished')).toBe('3 of 5');
     expect(valueOf('Deep work')).toBe('3 h 20 min');
     expect(valueOf('Rolled forward')).toBe('1');
     expect(valueOf('Killed')).toBe('2');
@@ -70,7 +70,7 @@ describe('/review', () => {
     ]);
     const earlier = await screen.findByRole('region', { name: 'Earlier weeks' });
     expect(await within(earlier).findByRole('button', { name: /^Week 39 · 20–26 Sep/ })).toHaveTextContent(
-      '2 of 3 outcomes · 4 of 5 Must Ships · 7 h 30 min deep work · 0 rolled · 0 killed · 0 delegated'
+      '2 of 3 outcomes · 4 of 5 daily picks · 7 h 30 min deep work · 0 rolled · 0 killed · 0 delegated'
     );
   });
 

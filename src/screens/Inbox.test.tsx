@@ -74,7 +74,7 @@ describe('/inbox', () => {
   it('lists captures newest first with the counter and the key legend', async () => {
     fakeApi([makeTask({ title: 'Newest', capturedAt: '2026-09-22T03:50:00.000Z' }), makeTask({ title: 'Older', capturedAt: '2026-09-22T02:00:00.000Z' })]);
     renderRoute('/inbox');
-    expect(await screen.findByText('2 to process')).toBeInTheDocument();
+    expect(await screen.findByText('2 to decide')).toBeInTheDocument();
     expect(rows().map((row) => row.textContent)).toEqual([expect.stringContaining('Newest'), expect.stringContaining('Older')]);
     expect(rows()[0]).toHaveAttribute('aria-selected', 'true');
     expect(rows()[0]).toHaveTextContent('10 min ago');
@@ -84,7 +84,7 @@ describe('/inbox', () => {
   it('shows how a task repeats', async () => {
     fakeApi([makeTask({ title: 'Daily payment plan', dueDate: '2026-12-18', repeat: 'daily@12:00' })], [], []);
     renderRoute('/inbox');
-    expect(await screen.findByText('due 2026-12-18 · repeats every day at 12:00')).toBeInTheDocument();
+    expect(await screen.findByText(/ · Work · repeats every day at 12:00$/)).toBeInTheDocument();
   });
 
   it('shows who asked, when it is due, the latest update and a link back to the source', async () => {
@@ -93,7 +93,8 @@ describe('/inbox', () => {
     const unsafe: Source = { ...mail, id: '22222222-2222-4222-8222-222222222222', externalId: 'x', url: 'javascript:alert(1)', title: 'Odd one' };
     fakeApi([task], [], [mail, unsafe]);
     renderRoute('/inbox');
-    expect(await screen.findByText('asked by Sara Khan · due 2026-12-21')).toBeInTheDocument();
+    expect(await screen.findByText(/ · asked by Sara Khan$/)).toBeInTheDocument();
+    expect(screen.getByRole('option')).toHaveTextContent('Mon 21 Dec');
     expect(screen.getByText('Deadline moved to Wednesday')).toBeInTheDocument();
     const link = await screen.findByRole('link', { name: 'Mail · Sara Khan · Re: Q1 rebate' });
     expect(link).toHaveAttribute('href', mail.url);
@@ -105,9 +106,9 @@ describe('/inbox', () => {
   it('T commits the selected row to this week and it leaves the inbox', async () => {
     const api = fakeApi([makeTask({ title: 'A' }), makeTask({ title: 'B' })]);
     renderRoute('/inbox');
-    await screen.findByText('2 to process');
+    await screen.findByText('2 to decide');
     await userEvent.keyboard('t');
-    await waitFor(() => expect(screen.getByText('1 to process')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('1 to decide')).toBeInTheDocument());
     expect(patches(api.calls)[0]).toMatchObject({ url: `/api/exec/tasks/${api.current()[0].id}`, body: { status: 'this_week' } });
     expect(rows().map((row) => row.textContent)).toEqual([expect.stringContaining('B')]);
   });
@@ -115,20 +116,20 @@ describe('/inbox', () => {
   it('a server failure on a key is reported, not swallowed', async () => {
     fakeApiFailingPatch([makeTask({ title: 'Stubborn' })]);
     renderRoute('/inbox');
-    await screen.findByText('1 to process');
+    await screen.findByText('1 to decide');
     await userEvent.keyboard('t');
     expect(await screen.findByRole('status')).toHaveTextContent('Could not update: internal server error');
-    expect(screen.getByText('1 to process')).toBeInTheDocument();
+    expect(screen.getByText('1 to decide')).toBeInTheDocument();
   });
 
   it('j moves the selection down and L parks that row for later', async () => {
     const api = fakeApi([makeTask({ title: 'A' }), makeTask({ title: 'B' })]);
     renderRoute('/inbox');
-    await screen.findByText('2 to process');
+    await screen.findByText('2 to decide');
     await userEvent.keyboard('j');
     expect(rows()[1]).toHaveAttribute('aria-selected', 'true');
     await userEvent.keyboard('l');
-    await waitFor(() => expect(screen.getByText('1 to process')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('1 to decide')).toBeInTheDocument());
     expect(patches(api.calls)[0].body).toEqual({ status: 'later' });
     expect(api.current().find((t) => t.title === 'B')?.status).toBe('later');
   });
@@ -136,7 +137,7 @@ describe('/inbox', () => {
   it('X deletes an inbox item and the empty inbox says so', async () => {
     const api = fakeApi([makeTask({ title: 'Oops' })]);
     renderRoute('/inbox');
-    await screen.findByText('1 to process');
+    await screen.findByText('1 to decide');
     await userEvent.keyboard('x');
     await waitFor(() => expect(screen.getByText('Inbox zero.')).toBeInTheDocument());
     expect(api.calls.find((c) => c.method === 'DELETE')?.url).toMatch(/\/api\/exec\/tasks\//);
@@ -145,7 +146,7 @@ describe('/inbox', () => {
   it('D asks for an owner, defaults the follow-up to tomorrow and delegates', async () => {
     const api = fakeApi([makeTask({ title: 'Send the tracker' })]);
     renderRoute('/inbox');
-    await screen.findByText('1 to process');
+    await screen.findByText('1 to decide');
     await userEvent.keyboard('d');
     const form = await screen.findByRole('form', { name: 'Delegate Send the tracker' });
     expect(within(form).getByLabelText('Follow up on')).toHaveValue('2026-09-23');
@@ -168,7 +169,7 @@ describe('/inbox', () => {
   it('a cleared follow-up date is refused', async () => {
     const api = fakeApi([makeTask({ title: 'Send the tracker' })]);
     renderRoute('/inbox');
-    await screen.findByText('1 to process');
+    await screen.findByText('1 to decide');
     await userEvent.keyboard('d');
     const form = await screen.findByRole('form', { name: 'Delegate Send the tracker' });
     await userEvent.type(within(form).getByLabelText('Owner'), 'Bilal');
@@ -181,24 +182,24 @@ describe('/inbox', () => {
   it('typing in a panel never triggers the list keys', async () => {
     const api = fakeApi([makeTask({ title: 'Keep me' })]);
     renderRoute('/inbox');
-    await screen.findByText('1 to process');
+    await screen.findByText('1 to decide');
     await userEvent.keyboard('d');
     await userEvent.type(await screen.findByLabelText('Owner'), 'x');
     expect(api.calls.filter((c) => c.method === 'DELETE')).toHaveLength(0);
-    expect(screen.getByText('1 to process')).toBeInTheDocument();
+    expect(screen.getByText('1 to decide')).toBeInTheDocument();
   });
 
   it('S commits a date inside the week and parks a date beyond it', async () => {
     const api = fakeApi([makeTask({ title: 'Soon' }), makeTask({ title: 'Far' })]);
     renderRoute('/inbox');
-    await screen.findByText('2 to process');
+    await screen.findByText('2 to decide');
     await userEvent.keyboard('s');
     let form = await screen.findByRole('form', { name: 'Schedule Soon' });
     expect(within(form).getByLabelText('On')).toHaveValue('2026-09-23');
     await userEvent.click(within(form).getByRole('button', { name: 'Schedule' }));
     await waitFor(() => expect(patches(api.calls)).toHaveLength(1));
     expect(patches(api.calls)[0].body).toEqual({ status: 'this_week', scheduledDate: '2026-09-23' });
-    await screen.findByText('1 to process');
+    await screen.findByText('1 to decide');
     await userEvent.keyboard('s');
     form = await screen.findByRole('form', { name: 'Schedule Far' });
     await userEvent.clear(within(form).getByLabelText('On'));
@@ -221,7 +222,7 @@ describe('/inbox', () => {
     };
     const api = fakeApi([makeTask({ title: 'Analyse open POs' })], [project]);
     renderRoute('/inbox');
-    await screen.findByText('1 to process');
+    await screen.findByText('1 to decide');
     await userEvent.keyboard('p');
     await userEvent.click(await screen.findByRole('button', { name: 'September supply plan' }));
     await waitFor(() => expect(patches(api.calls)).toHaveLength(1));
@@ -231,9 +232,9 @@ describe('/inbox', () => {
   it('P with no projects shows the empty state', async () => {
     fakeApi([makeTask({ title: 'x' })]);
     renderRoute('/inbox');
-    await screen.findByText('1 to process');
+    await screen.findByText('1 to decide');
     await userEvent.keyboard('p');
-    expect(await screen.findByText('No projects yet. Projects arrive in Phase 3.')).toBeInTheDocument();
+    expect(await screen.findByText('No projects yet. Add one on the Projects page.')).toBeInTheDocument();
   });
 
   it('the Later tab lists parked items and refuses to delete them', async () => {
@@ -261,7 +262,7 @@ describe('/inbox', () => {
   it('the row buttons do what the keys do', async () => {
     const api = fakeApi([makeTask({ title: 'Click me' })]);
     renderRoute('/inbox');
-    await screen.findByText('1 to process');
+    await screen.findByText('1 to decide');
     await userEvent.click(screen.getByRole('button', { name: 'This week (T)' }));
     await waitFor(() => expect(patches(api.calls)[0]?.body).toEqual({ status: 'this_week' }));
   });
@@ -285,20 +286,20 @@ describe('/inbox', () => {
       return json(store);
     });
     renderRoute('/inbox');
-    await screen.findByText('1 to process');
+    await screen.findByText('1 to decide');
     await userEvent.keyboard('x');
     expect(await screen.findByRole('status')).toHaveTextContent('Deleted: "Mistake"');
     await screen.findByText('Inbox zero.');
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(calls.some((call) => call.method === 'POST' && call.url === '/api/exec/events/event-gone/undo')).toBe(true));
-    expect(await screen.findByText('1 to process')).toBeInTheDocument();
+    expect(await screen.findByText('1 to decide')).toBeInTheDocument();
     expect(await screen.findByText('Back in the Inbox: "Mistake"')).toBeInTheDocument();
   });
 
   it('opens a decision form inside the row it is about, closes it with Escape, and makes This week the one primary action', async () => {
     fakeApi([makeTask({ title: 'First' }), makeTask({ title: 'Second' })]);
     renderRoute('/inbox');
-    await screen.findByText('2 to process');
+    await screen.findByText('2 to decide');
     const decide = within(rows()[0]).getByRole('group', { name: 'Decide' });
     expect(within(decide).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['This week (T)', 'Later (L)', 'Schedule (S)', 'Delegate (D)', 'Project (P)', 'Delete (X)']);
     expect(within(rows()[1]).queryByRole('group', { name: 'Decide' })).toBeNull();
@@ -321,7 +322,7 @@ describe('/inbox', () => {
   it('starts the selection at the first row when the tab changes', async () => {
     fakeApi([makeTask({ title: 'A' }), makeTask({ title: 'B' }), makeTask({ title: 'P1', status: 'later' }), makeTask({ title: 'P2', status: 'later' })]);
     renderRoute('/inbox');
-    await screen.findByText('2 to process');
+    await screen.findByText('2 to decide');
     await userEvent.keyboard('j');
     expect(rows()[1]).toHaveAttribute('aria-selected', 'true');
     await userEvent.click(screen.getByRole('tab', { name: 'Later' }));

@@ -78,9 +78,9 @@ describe('/projects/:id/gantt', () => {
   it('says in words what is overdue, done, outside the window, and dated before what it waits on', async () => {
     serve();
     await open();
-    expect(bar(/^Send the brief, due Thu 10 Dec, overdue/)).toBeInTheDocument();
+    expect(bar(/^Send the brief, due Thu 10 Dec, late/)).toBeInTheDocument();
     expect(bar(/^Logo files, due Wed 9 Dec, done/)).toBeInTheDocument();
-    expect(bar(/^Launch party, due Mon 1 Mar 2027, after this window/)).toBeInTheDocument();
+    expect(bar(/^Launch party, due Mon 1 Mar, after this window/)).toBeInTheDocument();
     expect(bar(/^Sign off the wording, Wed 16 Dec to Fri 18 Dec, waits on “Draft the wording”, which is not due until after this starts/)).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Sign off the wording waits on Draft the wording: it starts before that is due' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Today, Sun 13 Dec' })).toBeInTheDocument();
@@ -96,7 +96,7 @@ describe('/projects/:id/gantt', () => {
     expect(rows[0]).toEqual(['Item', 'Start', 'Due', 'State', 'Waits on']);
     expect(rows[1]).toEqual(['Milestone: Coach sign-off', 'Mon 7 Dec', 'Fri 18 Dec', 'Active', '']);
     expect(rows).toContainEqual(['Sign off the wording', 'Wed 16 Dec', 'Fri 18 Dec', 'Open', 'Draft the wording (starts before it is due)']);
-    expect(rows).toContainEqual(['Send the brief', '', 'Thu 10 Dec', 'Overdue', '']);
+    expect(rows).toContainEqual(['Send the brief', '', 'Thu 10 Dec', 'Late', '']);
     const undated = screen.getByRole('group', { name: 'Undated tasks' });
     expect(within(undated).getByRole('button', { name: 'Set dates for Pick a venue' })).toBeInTheDocument();
   });
@@ -105,11 +105,11 @@ describe('/projects/:id/gantt', () => {
     const user = userEvent.setup();
     serve();
     await open();
-    expect(screen.getByText('Sun 6 Dec to Sat 16 Jan 2027')).toBeInTheDocument();
+    expect(screen.getByText('Sun 6 Dec to Sat 16 Jan')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Weeks' }));
-    expect(screen.getByText('Sun 13 Dec to Sat 26 Dec')).toBeInTheDocument();
+    expect(screen.getByText('Today to Sat 26 Dec')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Later' }));
-    expect(screen.getByText('Sun 27 Dec to Sat 9 Jan 2027')).toBeInTheDocument();
+    expect(screen.getByText('Sun 27 Dec to Sat 9 Jan')).toBeInTheDocument();
   });
 
   it('opens a panel from the keyboard and saves a changed due date through the task patch, with an undo', async () => {

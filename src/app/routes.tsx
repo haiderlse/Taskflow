@@ -1,7 +1,6 @@
 import { lazy, Suspense } from 'react';
 import type { RouteObject } from 'react-router-dom';
 import { Shell } from './Shell';
-import { FullScreen } from './FullScreen';
 import { Loading } from '../components/Loading';
 import Today from '../screens/Today';
 import Week from '../screens/Week';
@@ -59,18 +58,13 @@ export const routes: RouteObject[] = [
       { path: 'goals', element: <Goals /> },
       { path: 'review', element: <Review /> },
       { path: 'dashboard', element: <Dashboard /> },
+      { path: 'focus', element: <Focus /> },
+      { path: 'shutdown', element: <Shutdown /> },
+      { path: 'plan', element: <Plan /> },
+      { path: 'capture', element: <Capture /> },
       { path: 'proposals', element: <Proposals /> },
       { path: 'settings', element: <SettingsScreen /> },
       { path: '*', element: <NotFound /> },
-    ],
-  },
-  {
-    element: <FullScreen />,
-    children: [
-      { path: '/focus', element: <Focus /> },
-      { path: '/shutdown', element: <Shutdown /> },
-      { path: '/plan', element: <Plan /> },
-      { path: '/capture', element: <Capture /> },
     ],
   },
   {

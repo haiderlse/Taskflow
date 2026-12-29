@@ -37,8 +37,8 @@ describe('OpenItems', () => {
     expect(within(open).getAllByRole('listitem').map((item) => item.firstChild?.textContent)).toEqual(['Pricing memo', 'Call the bank']);
     expect(within(screen.getByRole('list', { name: 'Waiting on others' })).getByText('Venue quote — Sana')).toBeInTheDocument();
     expect(screen.getByText('3 still open.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: "Next: tomorrow's Must Ship" })).toBeDisabled();
-    expect(screen.getByRole('link', { name: 'Process now' })).toHaveAttribute('href', '/inbox');
+    expect(screen.getByRole('button', { name: "Next: one thing for tomorrow" })).toBeDisabled();
+    expect(screen.getByRole('link', { name: 'Decide now' })).toHaveAttribute('href', '/inbox');
     expect(screen.getByText(/^3 captured items/)).toBeInTheDocument();
   });
 
@@ -96,8 +96,8 @@ describe('OpenItems', () => {
     api([makeTask({ status: 'this_week', scheduledDate: NEXT })]);
     const onNext = render(makeDayView());
     expect(await screen.findByText('Nothing left open today.')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Process now' })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: "Next: tomorrow's Must Ship" }));
+    expect(screen.queryByRole('link', { name: 'Decide now' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: "Next: one thing for tomorrow" }));
     expect(onNext).toHaveBeenCalledOnce();
   });
 
@@ -105,6 +105,6 @@ describe('OpenItems', () => {
     stubFetch(() => failure(500, 'INTERNAL', 'internal server error'));
     render(makeDayView());
     expect(await screen.findByRole('alert')).toHaveTextContent("Could not load today's tasks: internal server error");
-    expect(screen.getByRole('button', { name: "Next: tomorrow's Must Ship" })).toBeDisabled();
+    expect(screen.getByRole('button', { name: "Next: one thing for tomorrow" })).toBeDisabled();
   });
 });

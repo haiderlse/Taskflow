@@ -29,71 +29,79 @@ function api(tasks: Task[] | null) {
   });
 }
 
+const late = (count: number) => Array.from({ length: count }, (_, index) => makeTask({ title: `Late ${index + 1}`, status: 'later', dueDate: `2026-12-${String(index + 1).padStart(2, '0')}` }));
+const titles = (region: HTMLElement) => within(region).getAllByTestId('task-title').map((title) => title.textContent);
+
 describe('Today, what is due', () => {
-  it('lists overdue and due-today tasks under the Must Ship card, the oldest first, with their project', async () => {
+  it('lists what is due today first, then what is late with the oldest first, each with its project', async () => {
     friday();
     api([
       makeTask({ title: 'Payment slip to M&P', status: 'inbox', dueDate: '2026-12-18', repeat: 'daily@12:00' }),
       makeTask({ title: 'Monday OTIF send', status: 'later', projectId: supply.id, dueDate: '2026-12-14' }),
+      makeTask({ title: 'Older still', status: 'later', dueDate: '2026-12-10' }),
       makeTask({ title: 'Next week thing', status: 'later', dueDate: '2026-12-22' }),
       makeTask({ title: 'Undated', status: 'later' }),
     ]);
     renderRoute('/');
-    const due = await screen.findByRole('region', { name: 'Due today and overdue' });
-    expect(within(due).getByRole('heading', { level: 2 }).textContent).toBe('Due today and overdue1 overdue · 1 today');
-    expect(within(due).getAllByTestId('task-title').map((title) => title.textContent)).toEqual(['Monday OTIF send', 'Payment slip to M&P']);
-    expect(within(due).getByText('Supply Chain')).toBeInTheDocument();
-    expect(within(due).getByText('Every day at 12:00')).toBeInTheDocument();
-    expect(within(due).getByRole('link', { name: 'All tasks' })).toHaveAttribute('href', '/tasks');
-    const primary = screen.getByRole('region', { name: "Choose today's Must Ship" });
-    expect(primary.compareDocumentPosition(due) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(due.compareDocumentPosition(screen.getByRole('region', { name: 'Waiting' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const now = await screen.findByRole('region', { name: 'Due today' });
+    const before = screen.getByRole('region', { name: 'Late' });
+    expect(titles(now)).toEqual(['Payment slip to M&P']);
+    expect(within(now).getByText(/Every day at 12:00/)).toBeInTheDocument();
+    expect(titles(before)).toEqual(['Older still', 'Monday OTIF send']);
+    expect(await within(before).findByText('Supply Chain')).toBeInTheDocument();
+    expect(now.compareDocumentPosition(before) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(before).getByText('Mon 14 Dec')).toHaveClass('text-red-700');
+    expect(within(now).getByText('Today')).not.toHaveClass('text-red-700');
   });
 
-  it('opens a task in place and marks it done', async () => {
+  it('opens a task in the side panel and marks it done, which closes the panel', async () => {
     friday();
     const task = makeTask({ title: 'Payment slip to M&P', status: 'later', dueDate: '2026-12-18', notes: 'Send before noon.' });
     const calls = api([task]);
     renderRoute('/');
-    const due = await screen.findByRole('region', { name: 'Due today and overdue' });
+    const due = await screen.findByRole('region', { name: 'Due today' });
     await userEvent.click(within(due).getByRole('button', { name: /Payment slip/ }));
-    expect(within(due).getByText('Send before noon.')).toBeInTheDocument();
-    await userEvent.click(within(due).getByRole('button', { name: 'Mark "Payment slip to M&P" done' }));
+    const panel = within(await screen.findByRole('dialog', { name: 'Payment slip to M&P' }));
+    expect(panel.getByText('Send before noon.')).toBeInTheDocument();
+    await userEvent.click(panel.getByRole('button', { name: 'Mark "Payment slip to M&P" done' }));
     await waitFor(() => expect(calls.find((call) => call.method === 'PATCH')).toMatchObject({ url: `/api/exec/tasks/${task.id}`, body: { status: 'done' } }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it('shows the first eight and links to the rest', async () => {
+  it('shows five late ones, and all of them when asked', async () => {
     friday();
-    api(Array.from({ length: 11 }, (_, index) => makeTask({ title: `Late ${index + 1}`, status: 'later', dueDate: `2026-12-${String(index + 1).padStart(2, '0')}` })));
+    api(late(11));
     renderRoute('/');
-    const due = await screen.findByRole('region', { name: 'Due today and overdue' });
-    expect(within(due).getAllByTestId('task-title')).toHaveLength(8);
-    expect(within(due).getByRole('link', { name: 'See all 11 overdue' })).toHaveAttribute('href', '/tasks?filter=overdue');
+    const region = await screen.findByRole('region', { name: 'Late' });
+    expect(titles(region)).toEqual(['Late 1', 'Late 2', 'Late 3', 'Late 4', 'Late 5']);
+    await userEvent.click(within(region).getByRole('button', { name: 'Show all 11' }));
+    expect(titles(region)).toHaveLength(11);
+    await userEvent.click(within(region).getByRole('button', { name: 'Show fewer' }));
+    expect(titles(region)).toHaveLength(5);
   });
 
-  it('links to what is due today as well when the list is cut short, and never to an empty overdue list', async () => {
+  it('says for a repeating task when the next one is, and why a second tick the same day is refused', async () => {
     friday();
-    api(Array.from({ length: 9 }, (_, index) => makeTask({ title: `Today ${index + 1}`, status: 'later', dueDate: '2026-12-18' })));
+    const task = makeTask({ title: 'Business review', status: 'later', dueDate: '2026-12-01', repeat: 'monthly:1' });
+    api([task]);
     const first = renderRoute('/');
-    const due = await screen.findByRole('region', { name: 'Due today and overdue' });
-    expect(within(due).getByRole('link', { name: 'See all 9 due today' })).toHaveAttribute('href', '/tasks?filter=today');
-    expect(within(due).queryByRole('link', { name: /overdue/ })).toBeNull();
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Late' })).getByRole('button', { name: 'Mark done' }));
+    expect(await screen.findByText('Done. Next one: Fri 1 Jan')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
     first.unmount();
-    api([
-      ...Array.from({ length: 8 }, (_, index) => makeTask({ title: `Late ${index + 1}`, status: 'later', dueDate: `2026-12-0${index + 1}` })),
-      makeTask({ title: 'Due now', status: 'later', dueDate: '2026-12-18' }),
-    ]);
+    vi.unstubAllGlobals();
+    stubFetch((url, init) => (init?.method === 'PATCH' ? failure(409, 'CONFLICT', 'it was already done today, and the next one is for Fri 1 Jan') : url.endsWith('/settings') ? json(SETTINGS) : url.includes('/days/') ? json(makeDayView()) : url.includes('/tasks?') ? json([task]) : json([])));
     renderRoute('/');
-    const mixed = await screen.findByRole('region', { name: 'Due today and overdue' });
-    expect(within(mixed).getByRole('link', { name: 'See all 8 overdue' })).toHaveAttribute('href', '/tasks?filter=overdue');
-    expect(within(mixed).getByRole('link', { name: 'See all 1 due today' })).toHaveAttribute('href', '/tasks?filter=today');
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Late' })).getByRole('button', { name: 'Mark done' }));
+    expect(await screen.findByText('Could not mark it done: it was already done today, and the next one is for Fri 1 Jan')).toBeInTheDocument();
   });
 
   it('says so when nothing is due, and when the tasks cannot be read', async () => {
     friday();
     api([makeTask({ title: 'Undated', status: 'later' })]);
     const first = renderRoute('/');
-    expect(await screen.findByText('Nothing is due today, and nothing is overdue.')).toBeInTheDocument();
+    expect(await screen.findByText('Nothing is due today.')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Late' })).toBeNull();
     first.unmount();
     api(null);
     renderRoute('/');

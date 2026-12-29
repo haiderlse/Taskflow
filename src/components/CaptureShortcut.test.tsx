@@ -10,7 +10,7 @@ afterEach(() => vi.unstubAllGlobals());
 const ok = () => stubFetch((url) => (url.endsWith('/settings') ? json(SETTINGS) : url.includes('/days/') ? json(makeDayView()) : json([])));
 
 describe('the c key', () => {
-  it('opens the capture dialog on a screen without a capture bar', async () => {
+  it('opens the capture dialog on any screen', async () => {
     ok();
     renderRoute('/week');
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -21,7 +21,7 @@ describe('the c key', () => {
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
   });
 
-  it('opens the same dialog from the Add task button in the top bar', async () => {
+  it('opens the same dialog from the Add task button in the menu', async () => {
     ok();
     renderRoute('/week');
     await userEvent.click(screen.getAllByRole('button', { name: 'Add task' })[0]);
@@ -30,18 +30,20 @@ describe('the c key', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it('focuses the pinned bar on Today instead of opening a dialog', async () => {
+  it('goes to the Add box that is already on the page instead of opening a second one', async () => {
     ok();
-    renderRoute('/');
+    renderRoute('/capture');
+    const box = await screen.findByRole('textbox', { name: 'Task name' });
+    box.blur();
     await userEvent.keyboard('c');
-    expect(screen.getByRole('textbox', { name: 'Capture' })).toHaveFocus();
+    expect(box).toHaveFocus();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('ignores c typed inside a text field', async () => {
     ok();
-    renderRoute('/');
-    const input = screen.getByRole('textbox', { name: 'Capture' });
+    renderRoute('/capture');
+    const input = await screen.findByRole('textbox', { name: 'Task name' });
     await userEvent.type(input, 'c');
     expect(input).toHaveValue('c');
     expect(screen.queryByRole('dialog')).toBeNull();

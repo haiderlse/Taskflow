@@ -8,11 +8,11 @@ export type TaskFilter = (typeof TASK_FILTERS)[number];
 
 export const FILTER_LABELS: Record<TaskFilter, string> = {
   all: 'All',
-  overdue: 'Overdue',
+  overdue: 'Late',
   today: 'Today',
   this_week: 'This week',
   waiting: 'Waiting',
-  recurring: 'Recurring',
+  recurring: 'Repeating',
   no_project: 'No project',
 };
 
@@ -101,6 +101,16 @@ export function groupOpenTasks(tasks: readonly Task[], projects: readonly Projec
 export function filterCounts(tasks: readonly Task[], today: string, week: WeekSpan): Record<TaskFilter, number> {
   const open = tasks.filter(isOpen);
   return Object.fromEntries(TASK_FILTERS.map((filter) => [filter, open.filter((task) => matchesFilter(task, filter, today, week)).length])) as Record<TaskFilter, number>;
+}
+
+/**
+ * Why the Inbox and this list count differently. The Inbox holds everything not
+ * decided about; one that already has a project is listed here under it.
+ */
+export function inboxSplit(tasks: readonly Task[]): { total: number; inProjects: number; loose: number } {
+  const undecided = tasks.filter((task) => task.status === 'inbox');
+  const inProjects = undecided.filter((task) => task.projectId !== null).length;
+  return { total: undecided.length, inProjects, loose: undecided.length - inProjects };
 }
 
 /** Open tasks that are overdue or due today, the oldest first. */

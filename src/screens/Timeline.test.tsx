@@ -97,11 +97,11 @@ describe('task bars on the timeline', () => {
 
   it('draws a started task as a bar from its start to its due date, and says so', () => {
     renderWithProviders(<MemoryRouter><TimelineChart timeline={timeline({ rows: [started], today: '2026-12-17' })} zoom="week" /></MemoryRouter>);
-    const bar = screen.getByRole('img', { name: 'Eluvo: task Task b, Mon 14 Dec to Wed 16 Dec, overdue' });
+    const bar = screen.getByRole('img', { name: 'Eluvo: task Task b, Mon 14 Dec to Wed 16 Dec, late' });
     expect(Number(bar.getAttribute('x'))).toBeCloseTo(LABEL_WIDTH + DAY + 1);
     expect(Number(bar.getAttribute('width'))).toBeCloseTo(3 * DAY - 2);
     expect(screen.getByRole('img', { name: 'Eluvo: task Task c, Wed 16 Dec to Fri 18 Dec, done' })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Eluvo: task Sign off the wording, due Thu 17 Dec' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Eluvo: task Sign off the wording, due Today' })).toBeInTheDocument();
   });
 });
 
@@ -138,7 +138,7 @@ describe('TimelineChart', () => {
 
   it('marks an overdue dot in words', () => {
     draw(timeline({ today: '2026-12-20' }));
-    expect(screen.getByRole('img', { name: /2 tasks due Thu 17 Dec, overdue/ })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /2 tasks due Thu 17 Dec, late/ })).toBeInTheDocument();
   });
 
   it('draws the today line on today, and leaves it out when today is outside the window', () => {
@@ -152,7 +152,7 @@ describe('TimelineChart', () => {
 
   it('names the window and links each row to its project', () => {
     draw();
-    const chart = screen.getByRole('group', { name: 'Timeline from Sun 13 Dec to Sat 26 Dec' });
+    const chart = screen.getByRole('group', { name: 'Timeline from Today to Sat 26 Dec' });
     expect(within(chart).getByRole('link', { name: 'Taskflow' })).toHaveAttribute('href', '/projects/p2');
   });
 });
@@ -169,11 +169,11 @@ describe('/projects/timeline', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Timeline' })).toBeInTheDocument();
     expect(await screen.findByRole('group', { name: /^Timeline from/ })).toBeInTheDocument();
     expect(windows(calls)).toEqual(['from=2026-12-06&to=2027-01-16']);
-    expect(screen.getByText('Sun 6 Dec to Sat 16 Jan 2027')).toBeInTheDocument();
+    expect(screen.getByText('Sun 6 Dec to Sat 16 Jan')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Month' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('link', { name: 'All projects' })).toHaveAttribute('href', '/projects');
-    // The timeline sits under Portfolio, so that menu item stays lit.
-    expect(within(screen.getByRole('navigation', { name: 'Primary' })).getByRole('link', { name: 'Portfolio' })).toHaveAttribute('aria-current', 'page');
+    // The timeline sits under Projects, so that menu item stays lit.
+    expect(within(screen.getByRole('navigation', { name: 'Primary' })).getByRole('link', { name: 'Projects' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('changes the window with the zoom', async () => {

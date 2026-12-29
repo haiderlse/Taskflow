@@ -61,7 +61,7 @@ describe('All tasks as a board', () => {
     const late = within(await screen.findByRole('article', { name: otif.title }));
     expect(late.getByText('Supply Chain')).toBeInTheDocument();
     expect(late.getByText('Mon 14 Dec')).toBeInTheDocument();
-    expect(late.getByText('overdue')).toBeInTheDocument();
+    expect(late.queryByText('overdue')).toBeNull();
     const owed = within(screen.getByRole('article', { name: sellOut.title }));
     expect(owed.getByText('with Umair')).toBeInTheDocument();
   });
@@ -72,7 +72,7 @@ describe('All tasks as a board', () => {
     renderRoute('/tasks?view=board&q=forecast');
     expect(cards(await column('This week'))).toEqual([forecast.title]);
     expect(cards(await column('Later'))).toEqual([]);
-    await userEvent.click(screen.getByRole('button', { name: /Overdue/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Late/ }));
     await waitFor(async () => expect(cards(await column('This week'))).toEqual([]));
   });
 

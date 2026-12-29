@@ -31,7 +31,7 @@ export function MustShipForm({ outcomes, submitLabel, initial = {}, pending = fa
   };
   return (
     <form aria-label={submitLabel} onSubmit={submit} className="space-y-2">
-      <label htmlFor={`${id}-title`} className="block text-sm">Must Ship</label>
+      <label htmlFor={`${id}-title`} className="block text-sm">One thing to finish</label>
       <input id={`${id}-title`} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={(e) => e.relatedTarget === null && isActivityTitle(title) && definition.trim() === '' && definitionRef.current?.focus()} placeholder="What will exist by the end of today?" className={FIELD} />
       <NudgeLine show={needsNudge(title, definition)} />
       <label htmlFor={`${id}-definition`} className="block text-sm">Definition of done</label>

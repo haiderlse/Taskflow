@@ -32,8 +32,8 @@ describe('Dashboard', () => {
     renderRoute('/dashboard');
     expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
     const tiles = within(await screen.findByRole('list', { name: 'Where things stand' })).getAllByRole('listitem').map((tile) => tile.textContent);
-    expect(tiles).toEqual(['6Open tasks', '1Overdue', '2Due this week', '1Waiting on others', '1Finished in the last 7 days']);
-    expect(screen.getByRole('link', { name: /Overdue/ })).toHaveAttribute('href', '/tasks?filter=overdue');
+    expect(tiles).toEqual(['6Open tasks', '1Late', '2Due this week', '1Waiting on others', '1Finished in the last 7 days']);
+    expect(screen.getByRole('link', { name: /Late/ })).toHaveAttribute('href', '/tasks?filter=overdue');
   });
 
   it('draws the finished tasks of the last 12 weeks with every value readable as text', async () => {
@@ -57,7 +57,7 @@ describe('Dashboard', () => {
     expect(rows(await chart('Open tasks by project, top 10'))).toEqual(['Supply Chain3', 'Eluvo1', 'No project1', 'Weekly Tasklist1']);
     expect(within(await chart('Open tasks by project, top 10')).getByRole('link', { name: 'Supply Chain' })).toHaveAttribute('href', `/projects/${supply.id}`);
     expect(rows(await chart('Open tasks by status'))).toEqual(['Inbox1', 'This week1', 'Later3', 'Delegated0', 'Waiting1']);
-    expect(rows(await chart('Overdue tasks by project'))).toEqual(['Supply Chain1']);
+    expect(rows(await chart('Late tasks by project'))).toEqual(['Supply Chain1']);
   });
 
   it('says who has had things longest', async () => {
@@ -73,7 +73,7 @@ describe('Dashboard', () => {
     friday();
     viewsApi({ open: [] });
     renderRoute('/dashboard');
-    expect(within(await chart('Overdue tasks by project')).getByText('Nothing is overdue.')).toBeInTheDocument();
+    expect(within(await chart('Late tasks by project')).getByText('Nothing is late.')).toBeInTheDocument();
     expect(within(await chart('Waiting on others, longest wait first')).getByText('Nothing is waiting on anyone.')).toBeInTheDocument();
   });
 
@@ -100,7 +100,7 @@ describe('Dashboard', () => {
     viewsApi();
     renderRoute(`/dashboard?project=${supply.id}`);
     const tiles = within(await screen.findByRole('list', { name: 'Where things stand' })).getAllByRole('listitem').map((tile) => tile.textContent);
-    expect(tiles).toEqual(['3Open tasks', '1Overdue', '2Due this week', '1Waiting on others', '1Finished in the last 7 days']);
+    expect(tiles).toEqual(['3Open tasks', '1Late', '2Due this week', '1Waiting on others', '1Finished in the last 7 days']);
     expect(rows(await chart('Open tasks by owner'))).toEqual(['No owner named2', 'Umair1']);
     expect(screen.queryByRole('figure', { name: 'Open tasks by area' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Gantt chart' })).toHaveAttribute('href', `/projects/${supply.id}/gantt`);

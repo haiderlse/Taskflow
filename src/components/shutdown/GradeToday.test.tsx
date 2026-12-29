@@ -62,7 +62,7 @@ describe('GradeToday', () => {
     render();
     await userEvent.click(screen.getByRole('button', { name: 'Partial' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Could not roll it to Wednesday 30 September: that day already has a Must Ship')).toBeInTheDocument();
+    expect(await screen.findByText('Could not roll it to Wednesday 30 September: that day already has its one thing')).toBeInTheDocument();
     await waitFor(() => expect(writes(calls).at(-1)).toEqual({ method: 'PATCH', url: `/api/exec/must-ships/${ship.id}`, body: { status: 'partial' } }));
   });
 

@@ -22,7 +22,7 @@ export default function Timeline() {
     setPage(0);
   };
   return (
-    <ScreenShell title="Timeline" wide back={{ to: '/projects', label: 'All projects' }}>
+    <ScreenShell title="Timeline" back={{ to: '/projects', label: 'All projects' }}>
       <WindowControls zoom={zoom} page={page} from={from} to={to} today={today} onZoom={changeZoom} onPage={setPage} />
       {query.isError && <LoadError what="the timeline" error={query.error} onRetry={() => void query.refetch()} />}
       {!timeline && !query.isError && <Loading what="the timeline" lines={5} />}
@@ -32,7 +32,7 @@ export default function Timeline() {
           <TimelineChart timeline={timeline} zoom={zoom} />
           {!dated && <p className="text-ink-muted">Nothing is dated in this window. Give a milestone or a task a due date and it appears here.</p>}
           <p className="text-sm text-ink-muted">
-            Bars are milestones: outlined is planned, solid is active, grey is done. A flag is a gate. A thinner bar is a task from its start to its due date, and a dot is a task on its due date: red is overdue, grey is done, and a number means several fall on one day.
+            Bars are milestones: outlined is planned, solid is active, grey is done. A flag is a gate. A thinner bar is a task from its start to its due date, and a dot is a task on its due date: red is late, grey is done, and a number means several fall on one day.
           </p>
         </>
       )}

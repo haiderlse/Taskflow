@@ -1,20 +1,20 @@
+import { Link } from 'react-router-dom';
 import { ScreenShell } from '../components/ScreenShell';
-import { CaptureBar } from '../components/CaptureBar';
 import { LoadError } from '../components/LoadError';
 import { Loading } from '../components/Loading';
-import { TodayHeader } from '../components/today/TodayHeader';
-import { Banners } from '../components/today/Banners';
-import { PrimaryCard } from '../components/today/PrimaryCard';
+import { Icon } from '../components/Icon';
+import { DueToday } from '../components/today/DueToday';
+import { OneThing } from '../components/today/OneThing';
 import { Secondaries } from '../components/today/Secondaries';
 import { Waiting } from '../components/today/Waiting';
-import { DueNow } from '../components/today/DueNow';
 import { NoticePrompt } from '../components/today/NoticePrompt';
+import { SECONDARY } from '../components/ui';
 import { useDay } from '../api/days';
 import { useSettings } from '../api/settings';
 import { useToday } from '../lib/useToday';
-import { nextWorkDay, todayMode } from '../shared/exec/today';
+import { dayLabel, nextWorkDay, todayMode } from '../shared/exec/today';
 
-/** What must I ship today, and what am I working on right now? (spec C "Today") */
+/** What to do now: today's tasks, the oldest late ones, and the one thing to finish. */
 export default function Today() {
   const { today, now, ready } = useToday();
   const settings = useSettings();
@@ -24,25 +24,31 @@ export default function Today() {
   const loaded = settings.data && day.data ? { settings: settings.data, view: day.data } : null;
   const mode = loaded ? todayMode(now, loaded.settings, loaded.view) : null;
   return (
-    <ScreenShell title="Today">
+    <ScreenShell
+      title="Today"
+      subtitle={ready ? dayLabel(today) : undefined}
+      actions={
+        <>
+          {/* On a phone these two are under More, until the day is ready to be closed. */}
+          {mode?.banners.includes('plan') && <Link to="/plan" className={SECONDARY}><Icon name="plan" className="h-4 w-4" />{loaded?.view.hasHistory ? 'Plan this week' : 'Plan your first week'}</Link>}
+          <Link to="/focus" className={`${SECONDARY} max-md:hidden`}><Icon name="focus" className="h-4 w-4" />Focus</Link>
+          <Link to="/shutdown" className={`${SECONDARY} ${mode?.banners.includes('close') ? '' : 'max-md:hidden'}`}><Icon name="moon" className="h-4 w-4" />Shutdown</Link>
+        </>
+      }
+    >
       {settings.isError && <LoadError what="the schedule" error={settings.error} onRetry={() => void settings.refetch()} />}
+      {ready && <DueToday today={today} />}
       {day.isError && <LoadError what="today" error={day.error} onRetry={() => void day.refetch()} />}
       {tomorrow.isError && <LoadError what="tomorrow" error={tomorrow.error} onRetry={() => void tomorrow.refetch()} />}
       {!loaded && !settings.isError && !day.isError && <Loading what="today" lines={4} />}
       {loaded && mode && (
         <>
-          <TodayHeader date={today} weekStartDay={loaded.settings.weekStartDay} week={loaded.view.week} />
-          <Banners banners={mode.banners} firstWeek={!loaded.view.hasHistory} />
-          <PrimaryCard mode={mode} view={loaded.view} settings={loaded.settings} tomorrow={tomorrow.isSuccess ? { date: next, mustShip: tomorrow.data.mustShip } : null} />
-          <DueNow today={loaded.view.date} />
+          <OneThing mode={mode} settings={loaded.settings} view={loaded.view} tomorrow={tomorrow.isSuccess ? { date: next, mustShip: tomorrow.data.mustShip } : null} />
           <Secondaries date={loaded.view.date} secondaries={loaded.view.secondaries} />
           <Waiting today={loaded.view.date} workDays={loaded.settings.workDays} waiting={loaded.view.waiting} />
           <NoticePrompt />
         </>
       )}
-      <div className="sticky bottom-0 hidden rounded-t-xl border border-b-0 border-line bg-paper-raised/95 px-4 py-3 shadow-[0_-4px_16px_rgba(30,31,33,0.06)] backdrop-blur md:block dark:border-ink-muted dark:bg-ink/95">
-        <CaptureBar />
-      </div>
     </ScreenShell>
   );
 }

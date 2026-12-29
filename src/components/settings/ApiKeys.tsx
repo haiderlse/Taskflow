@@ -126,7 +126,7 @@ export function ApiKeys({ timeZone }: { timeZone: string }) {
     );
   };
   return (
-    <section aria-label="API keys" className="space-y-4 border-t border-line pt-6 dark:border-ink-muted">
+    <section aria-label="API keys" className="space-y-4 border-t border-line pt-6 dark:border-edge">
       <h2 className={SECTION_TITLE}>API keys</h2>
       <p className="text-sm text-ink-muted">A key lets another app (Hermes, Clarus, the phone) read and change this record under its own name.</p>
       <form aria-label="New API key" onSubmit={submit} className="space-y-2">
@@ -153,7 +153,7 @@ export function ApiKeys({ timeZone }: { timeZone: string }) {
       {keys.isError && <LoadError what="the API keys" error={keys.error} onRetry={() => void keys.refetch()} />}
       {keys.isSuccess && keys.data.length === 0 && <p className="text-sm text-ink-muted">No keys yet.</p>}
       {keys.isSuccess && keys.data.length > 0 && (
-        <ul aria-label="Keys" className="divide-y divide-line dark:divide-ink-muted">
+        <ul aria-label="Keys" className="divide-y divide-line dark:divide-edge">
           {keys.data.map((apiKey) => <KeyRow key={apiKey.id} apiKey={apiKey} timeZone={timeZone} />)}
         </ul>
       )}

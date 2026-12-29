@@ -49,12 +49,12 @@ describe('/proposals', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Proposals' })).toBeInTheDocument();
     const waiting = await screen.findByRole('region', { name: 'Waiting' });
     const rows = await within(waiting).findAllByRole('article');
-    expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([older.summary, newer.summary]);
+    expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([older.summary, 'Move the due date of task “Renew the domain” from Sun 20 Dec to none']);
     expect(rows[0]).toHaveTextContent('app:hermes · Sun 13 Dec 10:32');
     expect(rows[0]).toHaveTextContent('Why: Kiran replied on WhatsApp');
     expect(rows[0]).toHaveTextContent('About task “Sign off the wording”');
     expect(rows[0]).toHaveTextContent('status: waiting → done');
-    expect(rows[1]).toHaveTextContent('dueDate: 2026-12-20 → none');
+    expect(rows[1]).toHaveTextContent('dueDate: Sun 20 Dec → none');
     expect(rows[1]).not.toHaveTextContent('Why:');
   });
 
@@ -133,7 +133,7 @@ describe('the proposals badge', () => {
   it('links to the queue with the number waiting, and is absent when none are or the count fails', async () => {
     serve([makeProposal(), makeProposal()]);
     const first = renderRoute('/proposals');
-    const badge = await screen.findByRole('link', { name: '2 proposals waiting' });
+    const badge = (await screen.findAllByRole('link', { name: '2 proposals waiting' }))[0];
     expect(badge).toHaveAttribute('href', '/proposals');
     expect(badge).toHaveTextContent('2 proposals');
     first.unmount();
@@ -141,7 +141,7 @@ describe('the proposals badge', () => {
     vi.unstubAllGlobals();
     serve([makeProposal()]);
     const second = renderRoute('/proposals');
-    expect(await screen.findByRole('link', { name: '1 proposal waiting' })).toHaveTextContent('1 proposal');
+    expect((await screen.findAllByRole('link', { name: '1 proposal waiting' }))[0]).toHaveTextContent('1 proposal');
     second.unmount();
 
     vi.unstubAllGlobals();
@@ -156,6 +156,6 @@ describe('the proposals badge', () => {
     renderRoute('/proposals');
     await screen.findByText('Nothing is waiting for you.');
     expect(screen.queryByRole('link', { name: /waiting/ })).toBeNull();
-    expect(within(screen.getByRole('navigation', { name: 'Primary' })).getAllByRole('link')).toHaveLength(7);
+    expect(within(screen.getByRole('navigation', { name: 'Primary' })).getAllByRole('link')).toHaveLength(10);
   });
 });

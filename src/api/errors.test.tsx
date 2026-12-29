@@ -35,7 +35,7 @@ describe('weekFullOutcomes', () => {
 describe('DAY_TAKEN and SLOT_LIMIT', () => {
   it('speaks plainly and hands back the Must Ship holding the day', () => {
     const taken = new ApiError(409, 'DAY_TAKEN', 'that day already has a must ship', { mustShip: { title: 'First' } });
-    expect(errorMessage(taken)).toBe('that day already has a Must Ship');
+    expect(errorMessage(taken)).toBe('that day already has its one thing');
     expect(errorMessage(new ApiError(400, 'SLOT_LIMIT', 'x'))).toBe('a day holds at most two secondary tasks');
     expect(dayTakenMustShip(taken)).toEqual({ title: 'First' });
     expect(dayTakenMustShip(new ApiError(409, 'WEEK_FULL', 'x'))).toBeNull();

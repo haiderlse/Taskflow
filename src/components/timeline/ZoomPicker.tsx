@@ -7,7 +7,7 @@ type Props = { zoom: Zoom; onZoom: (zoom: Zoom) => void };
 /** Two weeks, six weeks or a quarter on screen. */
 export function ZoomPicker({ zoom, onZoom }: Props) {
   return (
-    <div role="group" aria-label="Zoom" className="inline-flex overflow-hidden rounded border border-line dark:border-ink-muted">
+    <div role="group" aria-label="Zoom" className="inline-flex overflow-hidden rounded border border-line dark:border-edge">
       {ZOOMS.map((option) => (
         <button
           key={option}

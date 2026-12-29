@@ -8,9 +8,10 @@ import { useWeekLookup } from '../api/weeks';
 import { useToday } from '../lib/useToday';
 import { weekNumber, weekRangeLabel } from '../shared/exec/week';
 import { weekStartOf } from '../shared/exec/time';
-import { LINK } from '../components/ui';
+import { Icon } from '../components/Icon';
+import { SECONDARY } from '../components/ui';
 
-/** Spec C "Week": the three outcomes, how far they are, and what is committed or waiting. */
+/** The week a day at a time, then what it should lead to and the focus time set aside for it. */
 export default function Week() {
   const { today, weekStartDay, ready } = useToday();
   const lookup = useWeekLookup(today, { enabled: ready });
@@ -18,15 +19,20 @@ export default function Week() {
   const startDate = view?.week.startDate ?? weekStartOf(today, weekStartDay);
   const planned = (view?.outcomes ?? []).some((outcome) => outcome.slot !== null);
   return (
-    <ScreenShell title="Week">
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="text-ink-muted">Week {weekNumber(startDate)} · {weekRangeLabel(startDate)}</p>
-        {planned ? <span className="text-sm text-ink-muted">Planned</span> : <Link to="/plan" className={`${LINK} text-sm`}>Plan this week</Link>}
-      </div>
+    <ScreenShell
+      title="Week"
+      subtitle={`Week ${weekNumber(startDate)} · ${weekRangeLabel(startDate)}`}
+      actions={
+        <>
+          <Link to="/plan" className={SECONDARY}><Icon name="plan" className="h-4 w-4" />{planned ? 'Change the plan' : 'Plan this week'}</Link>
+          <Link to="/review" className={SECONDARY}><Icon name="review" className="h-4 w-4" />Review</Link>
+        </>
+      }
+    >
       {lookup.isError && <LoadError what="the week" error={lookup.error} onRetry={() => void lookup.refetch()} />}
+      {ready && <WeekTasks weekStartDate={startDate} today={today} />}
       <WeekSlots view={view} today={today} weekStartDate={startDate} />
       <WeekDeepWork weekStartDate={startDate} today={today} outcomes={view?.outcomes ?? []} />
-      <WeekTasks weekStartDate={startDate} outcomes={view?.outcomes ?? []} />
     </ScreenShell>
   );
 }

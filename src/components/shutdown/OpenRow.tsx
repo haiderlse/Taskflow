@@ -26,7 +26,7 @@ export function OpenRow({ task, today, next, weekStartDay }: Props) {
     { label: 'Kill', name: `Kill "${task.title}"`, act: () => patch({ status: 'killed' }) },
   ];
   return (
-    <li className="space-y-2 border-t border-line py-2 dark:border-ink-muted">
+    <li className="space-y-2 border-t border-line py-2 dark:border-edge">
       <span className="block">{task.title}</span>
       <div className="flex flex-wrap gap-1">
         {actions.map((action) => (

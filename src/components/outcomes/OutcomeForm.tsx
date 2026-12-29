@@ -6,6 +6,7 @@ import { useProjects } from '../../api/projects';
 import { contextOf } from '../../shared/exec/week';
 import { NudgeLine } from './NudgeLine';
 import { CARD, FIELD as BASE_FIELD, PRIMARY, QUIET } from '../ui';
+import { DateField } from '../DateField';
 
 type Props = {
   initial?: Partial<OutcomeInput>;
@@ -60,7 +61,7 @@ export function OutcomeForm({ initial = {}, defaultTargetDate, submitLabel, requ
       <label htmlFor={`${id}-definition`} className="block text-sm">Definition of done</label>
       <textarea id={`${id}-definition`} ref={definitionRef} rows={2} value={f.definition} onChange={(e) => f.setDefinition(e.target.value)} className={FIELD} />
       <label htmlFor={`${id}-target`} className="block text-sm">Target date</label>
-      <input id={`${id}-target`} type="date" value={f.targetDate} onChange={(e) => f.setTargetDate(e.target.value)} className={FIELD} />
+      <DateField id={`${id}-target`} value={f.targetDate} onChange={(e) => f.setTargetDate(e.target.value)} className={FIELD} />
       <label htmlFor={`${id}-project`} className="block text-sm">Project</label>
       <select id={`${id}-project`} value={f.projectId} onChange={(e) => f.setProjectId(e.target.value)} className={FIELD}>
         <option value="">No project</option>

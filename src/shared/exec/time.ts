@@ -30,6 +30,8 @@ export function hhmmToMinutes(hhmm: string): number {
   return hours * 60 + minutes;
 }
 
+export const minutesToHhmm = (minutes: number): string => `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+
 export const isWorkDay = (clock: LocalClock, settings: Settings): boolean => settings.workDays.includes(clock.weekday);
 
 /** Office hours run from officeStart (inclusive) to officeEnd (exclusive) on work days. */

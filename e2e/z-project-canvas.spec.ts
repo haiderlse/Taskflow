@@ -158,7 +158,7 @@ test('an area shows its projects side by side, and each opens its own canvas', a
 
   // The same name wherever the group is shown.
   await page.goto('/projects');
-  await expect(page.getByRole('region', { name: 'The company' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'The company (12)' })).toBeVisible();
+  await expect(page.getByRole('article', { name: 'Work project 12' })).toContainText('The company');
+  await expect(page.getByRole('option', { name: 'The company (12)' })).toBeAttached();
   await page.screenshot({ path: info.outputPath('portfolio-named.png') });
 });

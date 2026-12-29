@@ -8,10 +8,10 @@ export function UndatedTasks({ tasks, done, onSelect }: Props) {
   if (tasks.length === 0 && done === 0) return null;
   return (
     <section role="group" aria-label="Undated tasks">
-      <details className="rounded-xl border border-line bg-paper-raised px-4 py-2 dark:border-ink-muted dark:bg-ink">
+      <details className="rounded-xl border border-line bg-paper-raised px-4 py-2 dark:border-edge dark:bg-ink">
         <summary className="cursor-pointer py-1 text-sm font-medium">Undated ({tasks.length})</summary>
         {tasks.length === 0 && <p className="py-2 text-sm text-ink-muted">Every open task has a date.</p>}
-        <ul className="divide-y divide-line text-sm dark:divide-ink-muted">
+        <ul className="divide-y divide-line text-sm dark:divide-edge">
           {tasks.map((task) => (
             <li key={task.id} className="flex items-center gap-3 py-1.5">
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{task.title}</span>

@@ -9,6 +9,8 @@ import { useApproveProposal, useProposals, useRejectProposal } from '../api/acce
 import { useSettings } from '../api/settings';
 import { useReportError } from '../api/errors';
 import { formatStamp } from '../lib/recordText';
+import { useToday } from '../lib/useToday';
+import { datesInText } from '../shared/exec/dates';
 import type { ProposalView } from '../shared/exec/accessSchemas';
 
 const DEFAULT_ZONE = 'Asia/Karachi';
@@ -19,6 +21,12 @@ const STATUS_WORDS: Record<ProposalView['status'], string> = { pending: 'Waiting
 function shown(value: unknown): string {
   if (value === null || value === undefined || value === '') return 'none';
   return typeof value === 'object' ? JSON.stringify(value) : String(value);
+}
+
+/** The proposal with its stored dates written like every other date. */
+function withDates(proposal: ProposalView, today: string): ProposalView {
+  const words = (value: unknown): unknown => (typeof value === 'string' ? datesInText(value, today) : value);
+  return { ...proposal, summary: datesInText(proposal.summary, today), changes: proposal.changes.map((change) => ({ ...change, before: words(change.before), after: words(change.after) })) };
 }
 
 /** What a failed run answered, when it said so. */
@@ -85,7 +93,7 @@ function PendingRow({ proposal, timeZone }: { proposal: ProposalView; timeZone: 
             </div>
           </form>
         ) : (
-          <div className="flex gap-2 border-t border-line pt-3 dark:border-ink-muted">
+          <div className="flex gap-2 border-t border-line pt-3 dark:border-edge">
             <button type="button" aria-label={`Approve: ${proposal.summary}`} disabled={busy} onClick={onApprove} className={PRIMARY}>Approve</button>
             <button type="button" aria-label={`Reject: ${proposal.summary}`} disabled={busy} onClick={() => setRejecting(true)} className={SECONDARY}>Reject</button>
           </div>
@@ -117,9 +125,11 @@ export default function Proposals() {
   const proposals = useProposals('pending');
   const recent = useProposals();
   const timeZone = useSettings().data?.timezone ?? DEFAULT_ZONE;
-  const pending = (proposals.data ?? []).filter((proposal) => proposal.status === 'pending').sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const { today } = useToday();
+  const readable = (proposal: ProposalView): ProposalView => withDates(proposal, today);
+  const pending = (proposals.data ?? []).filter((proposal) => proposal.status === 'pending').sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(readable);
   // What was decided reads newest first, as the API lists it.
-  const decided = (recent.data ?? []).filter((proposal) => proposal.status !== 'pending').slice(0, DECIDED_SHOWN);
+  const decided = (recent.data ?? []).filter((proposal) => proposal.status !== 'pending').slice(0, DECIDED_SHOWN).map(readable);
   return (
     <ScreenShell title="Proposals" subtitle="Changes other apps asked for. Each one waits for your yes or no, one at a time.">
       {proposals.isError && <LoadError what="the proposals" error={proposals.error} onRetry={() => void proposals.refetch()} />}
@@ -137,7 +147,7 @@ export default function Proposals() {
           {decided.length > 0 && (
             <section aria-label="Decided" className="space-y-2">
               <h2 className={SECTION_TITLE}>Decided</h2>
-              <ul className="divide-y divide-line dark:divide-ink-muted">
+              <ul className="divide-y divide-line dark:divide-edge">
                 {decided.map((proposal) => <DecidedRow key={proposal.id} proposal={proposal} timeZone={timeZone} />)}
               </ul>
             </section>

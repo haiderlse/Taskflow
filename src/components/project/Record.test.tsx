@@ -1,12 +1,14 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { screen, waitFor, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { OwedToMe } from './OwedToMe';
+import { TaskLine } from '../tasks/TaskLine';
+import { OwedActions } from '../tasks/OwedActions';
 import { UpdateLog } from './UpdateLog';
 import { HistoryTimeline } from './HistoryTimeline';
 import { renderWithProviders } from '../../test/render';
 import { stubFetch, json, failure } from '../../test/fetch';
 import { makeEvent, makeTask, makeUpdate } from '../../test/fixtures';
+import type { Task } from '../../shared/exec/schemas';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -15,21 +17,21 @@ const ZONE = 'Asia/Karachi';
 const PROJECT = '30000000-0000-4000-8000-000000000000';
 const writes = (calls: { method: string }[]) => calls.filter((call) => call.method !== 'GET');
 
-describe('OwedToMe', () => {
+/** What someone else owes, as every list shows it. */
+const OwedToMe = ({ tasks, today }: { tasks: Task[]; today: string }) => (
+  <ul aria-label="Owed">{tasks.map((task) => <TaskLine key={task.id} task={task} today={today} actions={<OwedActions task={task} today={today} />} />)}</ul>
+);
+
+describe('what others owe', () => {
   const wording = () => makeTask({ title: 'Sign off the wording', status: 'waiting', ownerName: 'Kiran', dueDate: '2026-12-17', followUpDate: '2026-12-13' });
   const invoice = () => makeTask({ title: 'Hosting invoice', status: 'delegated', ownerName: 'Sana', followUpDate: '2026-12-20' });
 
   it('lists who owes what, with due and chase dates, and flags a chase that is due', () => {
     renderWithProviders(<OwedToMe tasks={[wording(), invoice()]} today={TODAY} />);
-    const rows = within(screen.getByRole('region', { name: 'Owed to me' })).getAllByRole('listitem');
-    expect(rows[0]).toHaveTextContent('Kiran: Sign off the wording · due Thu 17 Dec · chase Sun 13 Dec · chase now');
-    expect(rows[1]).toHaveTextContent('Sana: Hosting invoice · chase Sun 20 Dec');
-    expect(rows[1]).not.toHaveTextContent('chase now');
-  });
-
-  it('says so when nothing is owed', () => {
-    renderWithProviders(<OwedToMe tasks={[]} today={TODAY} />);
-    expect(screen.getByText('Nothing is owed on this project.')).toBeInTheDocument();
+    const rows = within(screen.getByRole('list', { name: 'Owed' })).getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent('Sign off the wordingThu 17 DecWaiting on Kiran · ask now');
+    expect(rows[1]).toHaveTextContent('Hosting invoiceWith Sana · ask again Sun 20 Dec');
+    expect(rows[1]).not.toHaveTextContent('ask now');
   });
 
   it('logs a chase with what was said and the next chase three days on by default', async () => {
@@ -88,7 +90,7 @@ describe('UpdateLog', () => {
     const calls = stubFetch(() => json(log));
     renderWithProviders(<UpdateLog projectId={PROJECT} timeZone={ZONE} today={TODAY} />);
     const rows = await within(screen.getByRole('region', { name: 'Updates' })).findAllByRole('listitem');
-    expect(rows[0]).toHaveTextContent('Sun 13 Dec 10:32 · Decision · ali');
+    expect(rows[0]).toHaveTextContent('Today 10:32 · Decision · ali');
     expect(rows[0]).toHaveTextContent('Taskflow replaces Asana');
     expect(rows[1]).toHaveTextContent('Sat 12 Dec 00:30 · Status · app:hermes');
     expect(calls[0].url).toBe(`/api/exec/projects/${PROJECT}/updates`);
@@ -140,7 +142,7 @@ describe('HistoryTimeline', () => {
     const calls = stubFetch(() => json(history()));
     renderWithProviders(<HistoryTimeline projectId={PROJECT} timeZone={ZONE} today={TODAY} />);
     const rows = await within(screen.getByRole('region', { name: 'History' })).findAllByRole('listitem');
-    expect(rows[0]).toHaveTextContent('Sun 13 Dec 10:32');
+    expect(rows[0]).toHaveTextContent('Today 10:32');
     expect(rows[0]).toHaveTextContent('Task “Sign off the wording”: due date none → Thu 17 Dec — Kiran asked for Thursday · app:hermes');
     expect(rows[1]).toHaveTextContent('Task “Sign off the wording” added · ali');
     expect(calls[0].url).toBe(`/api/exec/projects/${PROJECT}/history?limit=100`);

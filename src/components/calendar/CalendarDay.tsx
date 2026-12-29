@@ -22,12 +22,11 @@ function TaskEntry({ task, late, onOpen }: { task: Task; late: boolean; onOpen: 
         draggable
         onDragStart={onDragStart}
         onClick={onOpen}
-        aria-label={late ? `${task.title}, overdue` : task.title}
+        aria-label={late ? `${task.title}, late` : task.title}
         title={task.title}
-        className={`${ENTRY} border-l-2 bg-paper hover:bg-line/60 dark:bg-ink-muted/20 dark:hover:bg-ink-muted/35 ${late ? 'border-red-600 dark:border-red-400' : 'border-brand dark:border-[#8fb0f0]'}`}
+        className={`${ENTRY} border-l-2 bg-paper hover:bg-line/60 dark:bg-wash/20 dark:hover:bg-wash/35 ${late ? 'border-red-600 dark:border-red-400' : 'border-brand dark:border-[#8fb0f0]'}`}
       >
         <span className="min-w-0 flex-1 [overflow-wrap:anywhere] md:line-clamp-2">{task.title}</span>
-        {late && <span className="shrink-0 rounded bg-red-100 px-1 text-[10px] font-medium text-red-800 dark:bg-red-900/50 dark:text-red-200">overdue</span>}
       </button>
     </li>
   );
@@ -44,7 +43,7 @@ export function CalendarDay({ day, entries, today, onOpen, onDropTask }: Props) 
   const tasks = entries?.tasks ?? [];
   const milestones = entries?.milestones ?? [];
   const empty = tasks.length === 0 && milestones.length === 0;
-  const name = formatDay(date, today);
+  const name = formatDay(date);
   const onDragOver = (event: DragEvent) => {
     if (!event.dataTransfer.types.includes(DUE_DRAG_TYPE)) return;
     event.preventDefault();
@@ -65,7 +64,7 @@ export function CalendarDay({ day, entries, today, onOpen, onDropTask }: Props) 
       onDragOver={onDragOver}
       onDragLeave={() => setOver(false)}
       onDrop={onDrop}
-      className={`min-w-0 space-y-1 border-line p-1.5 md:min-h-28 md:border-b md:border-r dark:border-ink-muted ${!inMonth || (empty && !isToday) ? 'max-md:hidden' : 'max-md:border-b max-md:py-3'} ${inMonth ? '' : 'md:bg-paper md:text-ink-muted dark:md:bg-ink-muted/10'} ${over ? 'bg-brand-soft dark:bg-brand/25' : ''}`}
+      className={`min-w-0 space-y-1 border-line p-1.5 md:min-h-28 md:border-b md:border-r dark:border-edge ${!inMonth || (empty && !isToday) ? 'max-md:hidden' : 'max-md:border-b max-md:py-3'} ${inMonth ? '' : 'md:bg-paper md:text-ink-muted dark:md:bg-wash/10'} ${over ? 'bg-brand-soft dark:bg-brand/25' : ''}`}
     >
       <p className="flex items-center gap-2 text-sm md:text-xs">
         <span className="font-medium md:hidden">{name}</span>
@@ -79,9 +78,9 @@ export function CalendarDay({ day, entries, today, onOpen, onDropTask }: Props) 
             <li key={milestone.id}>
               <Link
                 to={`/projects/${milestone.projectId}`}
-                aria-label={`Milestone: ${milestone.title}, ${milestone.projectName}${milestone.open && milestone.date < today ? ', overdue' : ''}${milestone.open ? '' : ', done'}`}
+                aria-label={`Milestone: ${milestone.title}, ${milestone.projectName}${milestone.open && milestone.date < today ? ', late' : ''}${milestone.open ? '' : ', done'}`}
                 title={`Milestone of ${milestone.projectName}`}
-                className={`${ENTRY} border border-dashed border-ink-muted/70 font-medium hover:bg-paper dark:hover:bg-ink-muted/25 ${milestone.open ? '' : 'text-ink-muted line-through'}`}
+                className={`${ENTRY} border border-dashed border-ink-muted/70 font-medium hover:bg-paper dark:hover:bg-wash/25 ${milestone.open ? '' : 'text-ink-muted line-through'}`}
               >
                 <span aria-hidden="true" className={milestone.open && milestone.date < today ? 'text-red-700 dark:text-red-400' : ''}>◆</span>
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere] md:line-clamp-2">{milestone.title}</span>

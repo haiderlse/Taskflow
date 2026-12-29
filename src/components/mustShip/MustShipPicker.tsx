@@ -13,7 +13,7 @@ export function MustShipPicker({ date, context, outcomes, onDone }: Props) {
   const create = useCreateMustShip();
   const update = useUpdateMustShip();
   const report = useReportError();
-  const settle = { onSuccess: () => onDone?.(), onError: report('set the Must Ship') };
+  const settle = { onSuccess: () => onDone?.(), onError: report('save that') };
   const list = candidates.data ?? [];
   return (
     <div className="space-y-4">
@@ -22,7 +22,7 @@ export function MustShipPicker({ date, context, outcomes, onDone }: Props) {
       {candidates.isSuccess && list.length > 0 && (
         <ul aria-label="Candidates" className="space-y-1">
           {list.map((candidate) => (
-            <li key={candidate.id} className="flex items-center justify-between gap-3 border-t border-line py-2 dark:border-ink-muted">
+            <li key={candidate.id} className="flex items-center justify-between gap-3 border-t border-line py-2 dark:border-edge">
               <span>{candidate.title}</span>
               <button
                 type="button"
@@ -37,7 +37,7 @@ export function MustShipPicker({ date, context, outcomes, onDone }: Props) {
           ))}
         </ul>
       )}
-      <MustShipForm outcomes={outcomes} submitLabel="Set Must Ship" pending={create.isPending} onSubmit={(fields) => create.mutate({ ...fields, context, date }, settle)} />
+      <MustShipForm outcomes={outcomes} submitLabel="Pick this" pending={create.isPending} onSubmit={(fields) => create.mutate({ ...fields, context, date }, settle)} />
     </div>
   );
 }

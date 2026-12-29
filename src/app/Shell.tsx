@@ -1,134 +1,128 @@
-import { useState, type FormEvent } from 'react';
-import { Link, NavLink, Outlet, useMatch, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, NavLink, Outlet, useMatch } from 'react-router-dom';
 import { ApiStatus } from '../components/ApiStatus';
 import { CaptureShortcut, useQuickAdd } from '../components/CaptureShortcut';
 import { FocusShortcut } from '../components/FocusShortcut';
+import { SearchShortcut } from '../components/SearchShortcut';
 import { ProposalBadge } from '../components/ProposalBadge';
-import { Icon, type IconName } from '../components/Icon';
+import { Icon } from '../components/Icon';
+import { TaskPanelProvider } from '../components/tasks/TaskPanel';
 import { PRIMARY } from '../components/ui';
+import { useTasks } from '../api/tasks';
 import { useDeepWorkNotice } from '../lib/useDeepWorkNotice';
+import { MAIN, PHONE, SECOND, SETTINGS, type NavItem } from './nav';
+import { MoreSheet } from './MoreSheet';
 
-const NAV: { to: string; label: string; end: boolean; icon: IconName }[] = [
-  { to: '/', label: 'Today', end: true, icon: 'today' },
-  { to: '/tasks', label: 'All tasks', end: false, icon: 'tasks' },
-  { to: '/week', label: 'Week', end: false, icon: 'week' },
-  { to: '/inbox', label: 'Inbox', end: false, icon: 'inbox' },
-  // Portfolio took the place of the Projects list at the same address.
-  { to: '/projects', label: 'Portfolio', end: false, icon: 'portfolio' },
-  { to: '/canvas', label: 'Canvas', end: false, icon: 'canvas' },
-  { to: '/review', label: 'Review', end: false, icon: 'review' },
-];
+const sideClass = ({ isActive }: { isActive: boolean }) =>
+  `flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
+    isActive ? 'bg-line font-medium text-ink dark:bg-[#2b2d31] dark:text-paper' : 'text-ink-muted hover:bg-line/60 hover:text-ink dark:hover:bg-[#232528] dark:hover:text-paper'
+  }`;
 
-const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `group flex flex-col items-center gap-1 whitespace-nowrap rounded-lg px-1 py-1 text-[11px] leading-tight md:w-full ${isActive ? 'font-medium text-ink dark:text-paper' : 'text-ink-muted hover:text-ink dark:hover:text-paper'}`;
+const barClass = 'flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-lg text-xs';
+const barLook = (active: boolean): string => `${barClass} ${active ? 'font-semibold text-ink dark:text-paper' : 'text-ink-muted'}`;
 
-const tileClass = (isActive: boolean) =>
-  `flex h-9 w-9 items-center justify-center rounded-full ${isActive ? 'bg-ink text-paper dark:bg-paper dark:text-ink' : 'group-hover:bg-line/70 dark:group-hover:bg-ink-muted/30'}`;
+/** How many items still need a decision; nothing until it is known. */
+function InboxCount() {
+  const inbox = useTasks({ status: ['inbox'] }).data;
+  const count = Array.isArray(inbox) ? inbox.length : 0;
+  if (count === 0) return null;
+  return <span aria-label={`${count} to decide`} className="ml-auto text-xs tabular-nums">{count}</span>;
+}
 
-/** Finds a task from anywhere: Enter opens All tasks with the words searched. */
-function FindTask() {
-  const navigate = useNavigate();
-  const [words, setWords] = useState('');
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const q = words.trim();
-    void navigate(q ? `/tasks?q=${encodeURIComponent(q)}` : '/tasks', { state: { found: Date.now() } });
-    setWords('');
-  };
+function SideItem({ item }: { item: NavItem }) {
   return (
-    <form role="search" onSubmit={submit} className="relative w-full max-w-xl">
-      <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
-      <input
-        type="search"
-        aria-label="Find a task"
-        placeholder="Search"
-        value={words}
-        onChange={(event) => setWords(event.target.value)}
-        className="w-full rounded-full border border-line bg-paper-raised py-2 pl-10 pr-4 text-sm outline-none placeholder:text-ink-muted focus:border-brand focus:ring-2 focus:ring-brand-soft dark:border-ink-muted dark:bg-ink"
-      />
-    </form>
+    <NavLink to={item.to} end={item.end} className={sideClass}>
+      <Icon name={item.icon} className="h-[18px] w-[18px]" />
+      {item.label}
+      {item.to === '/inbox' && <InboxCount />}
+    </NavLink>
   );
 }
 
-/** The way to add a task from every screen: a button in the top bar, and a round one within thumb's reach on a phone. */
-function AddTask() {
+/** From the tablet up: every page by name, with Settings last. */
+function Sidebar() {
   const { open } = useQuickAdd();
   return (
-    <>
-      <span className="hidden shrink-0 md:block">
-        <button type="button" onClick={open} title="Add task (C)" className={PRIMARY}>
-          <Icon name="plus" className="h-4 w-4" />
-          Add task
-        </button>
-      </span>
-      <button
-        type="button"
-        onClick={open}
-        aria-label="Add task"
-        className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-brand text-white shadow-lg shadow-brand/30 transition-transform active:scale-95 md:hidden"
-      >
-        <Icon name="plus" className="h-6 w-6" />
+    <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col gap-4 overflow-y-auto bg-paper px-3 py-4 md:flex dark:bg-rail">
+      <Link to="/" aria-label="Taskflow home" className="px-3 text-base font-semibold tracking-tight">Taskflow</Link>
+      <button type="button" onClick={open} title="Add a task (C)" className={`${PRIMARY} w-full`}>
+        <Icon name="plus" className="h-4 w-4" />
+        Add task
       </button>
+      <nav aria-label="Primary" className="flex flex-1 flex-col gap-0.5">
+        {MAIN.map((item) => <SideItem key={item.to} item={item} />)}
+        <div className="my-2 border-t border-line dark:border-edge" />
+        {SECOND.map((item) => <SideItem key={item.to} item={item} />)}
+        <div className="mt-auto space-y-2 pt-4">
+          <ProposalBadge />
+          <SideItem item={SETTINGS} />
+        </div>
+      </nav>
+    </aside>
+  );
+}
+
+/** On a phone: the three daily lists, Add in the middle, and More for the rest. */
+function BottomBar() {
+  const { open } = useQuickAdd();
+  const [more, setMore] = useState(false);
+  const item = (entry: NavItem) => (
+    <NavLink key={entry.to} to={entry.to} end={entry.end} className={({ isActive }) => barLook(isActive)}>
+      <Icon name={entry.icon} className="h-[22px] w-[22px]" />
+      {entry.label}
+    </NavLink>
+  );
+  return (
+    <>
+      <nav
+        aria-label="Phone"
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 items-center border-t border-line bg-paper-raised px-1 pb-[env(safe-area-inset-bottom)] md:hidden dark:border-edge dark:bg-rail"
+      >
+        {PHONE.slice(0, 2).map(item)}
+        <button type="button" onClick={open} aria-label="Add task" className={`${barClass} text-ink dark:text-paper`}>
+          <span className="flex h-8 w-11 items-center justify-center rounded-lg bg-brand text-white"><Icon name="plus" className="h-5 w-5" /></span>
+          Add
+        </button>
+        {item(PHONE[2])}
+        <button type="button" onClick={() => setMore(true)} aria-haspopup="dialog" className={barLook(more)}>
+          <Icon name="more" className="h-[22px] w-[22px]" />
+          More
+        </button>
+      </nav>
+      {more && <MoreSheet onClose={() => setMore(false)} />}
     </>
   );
 }
 
-/** The seven-entry navigation (a slim rail on desktop, a bottom bar on phones), a bar to search from, and the white surface every screen sits on. */
+/** The menu and the page beside it. One Add box and one task panel serve every page. */
 export function Shell() {
   useDeepWorkNotice();
-  // A canvas fills the surface edge to edge and scrolls inside itself; every other screen scrolls the page.
+  // A canvas fills the page edge to edge and scrolls inside itself; every other screen scrolls the page.
   const matches = [useMatch('/canvas'), useMatch('/canvas/areas/:area'), useMatch('/projects/:id/canvas')];
   const onCanvas = matches.some((match) => match !== null);
   return (
     <CaptureShortcut>
-    <div className={`relative bg-paper md:flex dark:bg-ink ${onCanvas ? 'flex h-dvh overflow-hidden' : 'min-h-screen'}`}>
-      <Link to="/" aria-label="Taskflow home" className="absolute left-[22px] top-2.5 hidden h-9 w-9 items-center justify-center rounded-xl bg-ink text-paper md:flex dark:bg-paper dark:text-ink">
-        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M5 12.5l4.5 4.5L19 7" />
-        </svg>
-      </Link>
-      <nav
-        aria-label="Primary"
-        className="fixed inset-x-0 bottom-0 z-10 flex justify-around border-t border-line bg-paper-raised px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] md:static md:w-20 md:shrink-0 md:flex-col md:justify-start md:gap-3 md:border-t-0 md:bg-transparent md:px-2 md:pt-16 dark:border-ink-muted dark:bg-ink"
-      >
-        {NAV.map((item) => (
-          <NavLink key={item.to} to={item.to} end={item.end} className={linkClass}>
-            {({ isActive }) => (
-              <>
-                <span className={tileClass(isActive)}>
-                  <Icon name={item.icon} />
-                </span>
-                {item.label}
-              </>
-            )}
-          </NavLink>
-        ))}
-      </nav>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-2 px-4 md:gap-4 pt-[calc(0.625rem+env(safe-area-inset-top))] pb-2.5 md:px-6">
-          <div className="flex flex-1 justify-center">
-            <FindTask />
-          </div>
-          <AddTask />
-          <ProposalBadge />
-          <Link to="/settings" className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-ink-muted hover:bg-line/60 hover:text-ink max-md:min-h-10 dark:hover:text-paper">
-            <Icon name="settings" className="h-4 w-4 max-md:h-5 max-md:w-5" />
-            <span className="max-md:sr-only">Settings</span>
-          </Link>
-        </header>
-        <main
-          className={`min-w-0 flex-1 bg-paper-raised md:rounded-tl-2xl md:border-l md:border-t md:border-line dark:border-ink-muted dark:bg-ink ${
-            onCanvas
-              ? 'flex min-h-0 flex-col overflow-hidden pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-0'
-              : 'space-y-4 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-5 md:px-8 md:pb-10 md:pt-6'
-          }`}
-        >
-          <ApiStatus />
-          <FocusShortcut />
-          <Outlet />
-        </main>
-      </div>
-    </div>
+      <TaskPanelProvider>
+        <div className={`bg-paper-raised md:flex dark:bg-ink ${onCanvas ? 'flex h-dvh overflow-hidden' : 'min-h-dvh'}`}>
+          <Sidebar />
+          <main
+            className={`min-w-0 flex-1 pt-[env(safe-area-inset-top)] ${
+              onCanvas
+                ? 'flex min-h-0 flex-col overflow-hidden pb-[calc(3.6rem+env(safe-area-inset-bottom))] md:pb-0'
+                : 'px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12'
+            }`}
+          >
+            <div className={onCanvas ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4 pt-5 md:pt-8'}>
+              <ApiStatus />
+              <FocusShortcut />
+              <SearchShortcut />
+              {!onCanvas && <div className="empty:hidden md:hidden"><ProposalBadge /></div>}
+              <Outlet />
+            </div>
+          </main>
+          <BottomBar />
+        </div>
+      </TaskPanelProvider>
     </CaptureShortcut>
   );
 }

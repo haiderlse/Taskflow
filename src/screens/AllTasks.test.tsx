@@ -56,45 +56,48 @@ function api(initial: Task[] = TASKS) {
 }
 
 const group = (name: string) => screen.findByRole('region', { name });
-const titles = (region: HTMLElement) => within(region).getAllByRole('button', { expanded: false }).map((row) => within(row).getByTestId('task-title').textContent);
+const titles = (region: HTMLElement) => within(region).getAllByTestId('task-title').map((title) => title.textContent);
+const open = async (name: RegExp) => {
+  await userEvent.click(screen.getByRole('button', { name }));
+  return screen.findByRole('dialog');
+};
 
-describe('All tasks', () => {
+describe('Tasks', () => {
   it('is in the menu and asks for every open task once', async () => {
     friday();
     const calls = api();
     renderRoute('/tasks');
-    expect(await screen.findByRole('heading', { level: 1, name: 'All tasks' })).toBeInTheDocument();
-    expect(within(screen.getByRole('navigation', { name: 'Primary' })).getByRole('link', { name: 'All tasks' })).toHaveAttribute('href', '/tasks');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Tasks' })).toBeInTheDocument();
+    expect(within(screen.getByRole('navigation', { name: 'Primary' })).getByRole('link', { name: 'Tasks' })).toHaveAttribute('href', '/tasks');
     await group('Supply Chain');
-    expect(calls.filter((call) => call.url.includes('/tasks?')).map((call) => call.url)).toEqual(['/api/exec/tasks?status=inbox%2Cthis_week%2Clater%2Cdelegated%2Cwaiting']);
+    // The other list the page asks for is the menu's: how many are in the Inbox.
+    expect(calls.map((call) => call.url).filter((url) => url.includes('/tasks?') && !url.endsWith('?status=inbox'))).toEqual(['/api/exec/tasks?status=inbox%2Cthis_week%2Clater%2Cdelegated%2Cwaiting']);
   });
 
-  it('groups by project with the Inbox first, counts on each heading, and the overdue and due-today on top', async () => {
+  it('groups by project with the Inbox first, and counts on each heading', async () => {
     friday();
     api();
     renderRoute('/tasks');
     const supplyGroup = await group('Supply Chain');
     const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
-    expect(headings.slice(0, 4)).toEqual(['Inbox1', 'No project1', 'Eluvo1', 'Supply Chain3 · 1 overdue · 1 today']);
+    expect(headings.slice(0, 4)).toEqual(['Inbox1', 'No project1', 'Eluvo1', 'Supply Chain3']);
     expect(titles(supplyGroup)).toEqual(['Monday supplier OTIF send', 'Send the forecast', 'Sell-out data from M&P']);
     expect(within(supplyGroup).getByRole('link', { name: 'Supply Chain' })).toHaveAttribute('href', `/projects/${supply.id}`);
-    expect(screen.getByText('7 open tasks · 1 overdue · 1 due today')).toBeInTheDocument();
   });
 
-  it('shows on a row the due date (marked when overdue), status, who asked, the repeat rule and where it came from', async () => {
+  it('shows on a row the due date (red when late, and nothing else), status when no date says more, who asked, the repeat rule and where it came from', async () => {
     friday();
     api();
     renderRoute('/tasks');
     const row = within(await group('Supply Chain')).getByRole('button', { name: /Monday supplier OTIF send/ });
     const due = within(row).getByText('Mon 14 Dec');
     expect(due).toHaveClass('text-red-700');
-    expect(within(row).getByText('overdue')).toBeInTheDocument();
-    expect(within(row).getByText('Later')).toBeInTheDocument();
-    expect(within(row).getByText('Fahad Anwar')).toBeInTheDocument();
-    expect(within(row).getByText('Every Mon at 13:00')).toBeInTheDocument();
+    expect(within(row).queryByText('overdue')).toBeNull();
+    expect(row).toHaveTextContent('asked by Fahad Anwar · Every Mon at 13:00');
+    expect(row).not.toHaveTextContent('Later');
     expect(within(row).getByRole('img', { name: 'From Mail' })).toBeInTheDocument();
     const waiting = within(await group('Supply Chain')).getByRole('button', { name: /Sell-out data/ });
-    expect(within(waiting).getByText('Waiting on Umair')).toBeInTheDocument();
+    expect(within(waiting).getByText(/Waiting on Umair/)).toBeInTheDocument();
     expect(within(waiting).queryByRole('img')).not.toBeInTheDocument();
     const today = within(await group('Supply Chain')).getByRole('button', { name: /Send the forecast/ });
     expect(within(today).getByText('Today')).not.toHaveClass('text-red-700');
@@ -117,12 +120,14 @@ describe('All tasks', () => {
     renderRoute('/tasks');
     await group('Supply Chain');
     const filters = screen.getByRole('group', { name: 'Quick filters' });
-    expect(within(filters).getAllByRole('button').map((button) => button.textContent)).toEqual(['All7', 'Overdue1', 'Today1', 'This week2', 'Waiting1', 'Recurring1', 'No project2']);
+    expect(within(filters).getAllByRole('button').map((button) => button.textContent)).toEqual(['All7', 'Late1', 'Today1', 'This week2', 'Waiting1']);
     await userEvent.click(within(filters).getByRole('button', { name: /Waiting/ }));
     expect(within(filters).getByRole('button', { name: /Waiting/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getAllByTestId('task-title').map((title) => title.textContent)).toEqual(['Sell-out data from M&P']);
     expect(screen.getByRole('heading', { level: 2, name: /Supply Chain/ }).textContent).toBe('Supply Chain1');
-    await userEvent.click(within(filters).getByRole('button', { name: /No project/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Only' }), 'no_project');
+    expect(screen.getByRole('button', { name: 'Filter (1)' })).toBeInTheDocument();
     expect(screen.getAllByTestId('task-title').map((title) => title.textContent)).toEqual(['Reply to Ayaz on AGP', 'Renew the car insurance']);
   });
 
@@ -211,9 +216,7 @@ describe('All tasks', () => {
     });
     renderRoute('/tasks');
     const row = await screen.findByRole('button', { name: /Decide on the AGP discount/ });
-    expect(within(row).getByText('Decision')).toBeInTheDocument();
-    expect(within(row).getByText('#agp')).toBeInTheDocument();
-    expect(within(row).getByText('#credit-terms')).toBeInTheDocument();
+    expect(row).toHaveTextContent('Decision · #agp · #credit-terms');
     const shown = () => screen.getAllByTestId('task-title').map((title) => title.textContent);
 
     const search = screen.getByRole('searchbox', { name: 'Search tasks' });
@@ -224,6 +227,8 @@ describe('All tasks', () => {
     expect(shown()).toEqual(['Finalize the P&L']);
     await userEvent.clear(search);
 
+    expect(screen.queryByRole('combobox', { name: 'Area' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Filter' }));
     const area = screen.getByRole('combobox', { name: 'Area' });
     expect(within(area).getAllByRole('option').map((option) => option.textContent)).toEqual(['Any area', 'Job (1)', 'Business (1)', 'Partner (0)', 'Future (0)', 'Build (0)', 'Personal (1)', 'No area (1)']);
     await userEvent.selectOptions(area, 'personal');
@@ -253,28 +258,35 @@ describe('All tasks', () => {
     expect((await screen.findAllByTestId('task-title')).map((title) => title.textContent)).toEqual(['Replace my CNIC']);
   });
 
-  it('opens a task in place: notes, latest news, sources and the way to its project', async () => {
+  it('opens a task in the side panel: notes, latest news, sources and the way to its project', async () => {
     friday();
     api();
     renderRoute('/tasks');
-    const row = within(await group('Supply Chain')).getByRole('button', { name: /Sell-out data/ });
-    await userEvent.click(row);
-    expect(row).toHaveAttribute('aria-expanded', 'true');
-    const detail = screen.getByRole('region', { name: 'Sell-out data from M&P' });
+    await group('Supply Chain');
+    const detail = await open(/Sell-out data/);
+    expect(detail).toHaveAccessibleName('Sell-out data from M&P');
     expect(within(detail).getByText('Needed for the January order.')).toBeInTheDocument();
     expect(within(detail).getByRole('link', { name: 'Open Supply Chain' })).toHaveAttribute('href', `/projects/${supply.id}`);
-    await userEvent.click(row);
-    expect(screen.queryByRole('region', { name: 'Sell-out data from M&P' })).not.toBeInTheDocument();
+    expect(within(detail).getByRole('button', { name: 'Chased: Sell-out data from M&P' })).toBeInTheDocument();
+    await userEvent.click(within(detail).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
 
-    await userEvent.click(screen.getByRole('button', { name: /Monday supplier OTIF send/ }));
-    const otifDetail = screen.getByRole('region', { name: 'Monday supplier OTIF send' });
-    expect(await within(otifDetail).findByRole('link', { name: 'Mail · Fahad Anwar · OTIF report' })).toHaveAttribute('href', MAIL.url);
-    expect(within(otifDetail).getByText('No notes.')).toBeInTheDocument();
+    const mail = await open(/Monday supplier OTIF send/);
+    expect(await within(mail).findByRole('link', { name: 'Mail · Fahad Anwar · OTIF report' })).toHaveAttribute('href', MAIL.url);
+    await userEvent.keyboard('{Escape}');
 
-    await userEvent.click(screen.getByRole('button', { name: /Reply to Ayaz/ }));
-    const inboxDetail = screen.getByRole('region', { name: 'Reply to Ayaz on AGP' });
-    expect(within(inboxDetail).getByText('He asked again on Thursday')).toBeInTheDocument();
-    expect(within(inboxDetail).getByRole('link', { name: 'Decide in the Inbox' })).toHaveAttribute('href', '/inbox');
+    const inbox = await open(/Reply to Ayaz/);
+    expect(within(inbox).getByText('He asked again on Thursday')).toBeInTheDocument();
+    expect(within(inbox).getByRole('link', { name: 'Decide in the Inbox' })).toHaveAttribute('href', '/inbox');
+  });
+
+  it('says why the Inbox counts more than the Inbox group here', async () => {
+    friday();
+    api([capture, makeTask({ title: 'Filed but undecided', status: 'inbox', projectId: supply.id }), makeTask({ title: 'Another', status: 'inbox', projectId: eluvo.id })]);
+    renderRoute('/tasks');
+    expect(await group('Inbox')).toHaveTextContent('Your Inbox holds 3. This one has no project yet; the other 2 are listed under theirs.');
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search tasks' }), 'ayaz');
+    expect(await group('Inbox')).not.toHaveTextContent('Your Inbox holds');
   });
 
   it('marks a task done from its detail, and reports a failure', async () => {
@@ -327,7 +339,7 @@ describe('All tasks', () => {
     const calls = api();
     renderRoute('/tasks');
     await userEvent.click(within(await group('Eluvo')).getByRole('button', { name: /Approve the logo/ }));
-    const detail = screen.getByRole('region', { name: 'Approve the logo' });
+    const detail = screen.getByRole('dialog', { name: 'Approve the logo' });
     const moves = within(detail).getByRole('group', { name: 'Move to' });
     expect(within(moves).getByRole('button', { name: 'Later' })).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(within(moves).getByRole('button', { name: 'This week' }));
@@ -345,7 +357,7 @@ describe('All tasks', () => {
     api();
     renderRoute('/tasks');
     await userEvent.click(within(await group('Supply Chain')).getByRole('button', { name: /Sell-out data/ }));
-    const detail = screen.getByRole('region', { name: 'Sell-out data from M&P' });
+    const detail = screen.getByRole('dialog', { name: 'Sell-out data from M&P' });
     expect(within(detail).queryByRole('group', { name: 'Move to' })).toBeNull();
     expect(within(detail).getByText('With')).toBeInTheDocument();
     expect(within(detail).getByText('Umair')).toBeInTheDocument();

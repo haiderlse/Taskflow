@@ -6,7 +6,8 @@ import { criteriaTally, type Tally } from '../../shared/exec/structure';
 import type { PortfolioCard } from '../../shared/exec/recordViews';
 
 const CELL = 'px-2 py-2 align-top';
-const none = <span className="text-ink-muted">Not set</span>;
+/** The last column names what is not set, so an empty cell stays quiet. */
+const none = <span className="text-ink-muted"><span aria-hidden="true">–</span><span className="sr-only">Not set</span></span>;
 const Late = ({ children }: { children: React.ReactNode }) => <span className="text-red-700 dark:text-red-400">{children}, late</span>;
 const tally = ({ done, total }: Tally) => (total === 0 ? none : `${done} of ${total}`);
 
@@ -22,10 +23,10 @@ export function ProjectsTable({ cards, today }: { cards: readonly PortfolioCard[
       <h2 className={SECTION_TITLE}>How each project is run</h2>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[56rem] text-left text-sm">
-          <thead className="border-b border-line text-xs text-ink-muted dark:border-ink-muted">
+          <thead className="border-b border-line text-xs text-ink-muted dark:border-edge">
             <tr>{['Project', 'Status', 'Owner', 'Target', 'Success criteria met', 'Milestones done', 'Next gate', 'Still to set'].map((name) => <th key={name} scope="col" className="px-2 py-1.5 font-medium">{name}</th>)}</tr>
           </thead>
-          <tbody className="divide-y divide-line dark:divide-ink-muted">
+          <tbody className="divide-y divide-line dark:divide-edge">
             {cards.map(({ project, milestones, nextGate, gaps }) => (
               <tr key={project.id}>
                 <th scope="row" className={`${CELL} font-medium`}><Link to={`/projects/${project.id}`} className={LINK}>{project.name}</Link></th>
@@ -34,7 +35,7 @@ export function ProjectsTable({ cards, today }: { cards: readonly PortfolioCard[
                 <td className={CELL}><Day date={project.targetDate} today={project.status === 'done' ? '' : today} /></td>
                 <td className={`${CELL} tabular-nums`}>{tally(criteriaTally(project.successCriteria))}</td>
                 <td className={`${CELL} tabular-nums`}>{tally(milestones)}</td>
-                <td className={CELL}>{nextGate ? <>{nextGate.title}{nextGate.decision === 'hold' && ' (on hold)'}{nextGate.dueDate && <span className="block text-ink-muted"><Day date={nextGate.dueDate} today={today} /></span>}</> : <span className="text-ink-muted">None</span>}</td>
+                <td className={CELL}>{nextGate ? <>{nextGate.title}{nextGate.decision === 'hold' && ' (on hold)'}{nextGate.dueDate && <span className="block text-ink-muted"><Day date={nextGate.dueDate} today={today} /></span>}</> : none}</td>
                 <td className={`${CELL} text-ink-muted`}>{gaps.length > 0 ? gaps.join(', ') : 'Nothing'}</td>
               </tr>
             ))}

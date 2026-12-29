@@ -39,6 +39,21 @@ export function tasksOfPerson(person: Pick<PersonRecord, 'name' | 'aliases'>, ta
   };
 }
 
+export type Asker = { name: string; tasks: Task[] };
+
+/** Whoever is named in "asked by" on an open task and goes by no person's name yet, most asks first. */
+export function unlistedAskers(people: readonly Named[], tasks: readonly Task[]): Asker[] {
+  const find = createPersonFinder(people);
+  const byKey = new Map<string, Asker>();
+  for (const task of tasks) {
+    const name = task.askedBy?.trim();
+    if (!name || !isOpen(task) || find(name)) continue;
+    const known = byKey.get(personKey(name));
+    byKey.set(personKey(name), { name: known?.name ?? name, tasks: [...(known?.tasks ?? []), task] });
+  }
+  return [...byKey.values()].map((asker) => ({ ...asker, tasks: [...asker.tasks].sort(byDue) })).sort((a, b) => b.tasks.length - a.tasks.length || a.name.localeCompare(b.name));
+}
+
 export type PersonCounts = { openAsks: number; openWaiting: number };
 
 /** The same two lists as counts, for every person in one pass over the tasks. */

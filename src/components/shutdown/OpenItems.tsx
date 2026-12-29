@@ -18,8 +18,8 @@ function WaitingRow({ task, next }: { task: Task; next: string }) {
   const report = useReportError();
   const act = (patch: TaskPatch, verb: string) => update.mutate({ id: task.id, patch }, { onError: report(verb) });
   return (
-    <li className="flex flex-wrap items-center gap-2 border-t border-line py-2 dark:border-ink-muted">
-      <span className="min-w-[11rem] flex-1 [overflow-wrap:anywhere]">{task.title} — {task.ownerName}</span>
+    <li className="flex flex-wrap items-center gap-2 border-t border-line py-2 dark:border-edge">
+      <span className="min-w-[11rem] flex-1 [overflow-wrap:anywhere] max-md:basis-full">{task.title} — {task.ownerName}</span>
       <button type="button" disabled={update.isPending} aria-label={`Follow up on "${task.title}" tomorrow`} onClick={() => act({ followUpDate: next }, 'move the follow-up')} className={SMALL}>Tomorrow</button>
       <button type="button" disabled={update.isPending} aria-label={`Received "${task.title}"`} onClick={() => act({ status: 'done' }, 'mark it received')} className={SMALL}>Received</button>
       <button type="button" disabled={update.isPending} aria-label={`Kill "${task.title}"`} onClick={() => act({ status: 'killed' }, 'kill it')} className={SMALL}>Kill</button>
@@ -53,11 +53,11 @@ export function OpenItems({ today, next, weekStartDay, view, onNext }: Props) {
       )}
       {view.inboxCount > 0 && (
         <p>
-          {captured(view.inboxCount)} in the Inbox. <Link to="/inbox" className={LINK}>Process now</Link>, or leave them for tomorrow.
+          {captured(view.inboxCount)} in the Inbox. <Link to="/inbox" className={LINK}>Decide now</Link>, or leave them for tomorrow.
         </p>
       )}
       <div className="flex items-center gap-3">
-        <button type="button" disabled={!week.isSuccess || remaining > 0} onClick={onNext} className={PRIMARY}>Next: tomorrow's Must Ship</button>
+        <button type="button" disabled={!week.isSuccess || remaining > 0} onClick={onNext} className={PRIMARY}>Next: one thing for tomorrow</button>
         {week.isSuccess && remaining > 0 && <p className="text-sm text-ink-muted">{remaining} still open.</p>}
       </div>
     </section>

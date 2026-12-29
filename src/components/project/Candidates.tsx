@@ -14,22 +14,22 @@ export function Candidates({ project, outcomes }: { project: Project; outcomes: 
   const [formKey, setFormKey] = useState(0);
   const list = candidates.data ?? [];
   return (
-    <section aria-label="Must Ship candidates" className="space-y-2">
-      <h2 className={SECTION_TITLE}>Must Ship candidates</h2>
+    <section aria-label="Things to finish next" className="space-y-2">
+      <h2 className={SECTION_TITLE}>Things to finish next</h2>
       {candidates.isError ? (
         <LoadError what="candidates" error={candidates.error} onRetry={() => void candidates.refetch()} />
       ) : !candidates.isSuccess ? (
         <p className="text-ink-muted">Loading candidates…</p>
       ) : (
         <>
-          {list.length === 0 && <p className="text-ink-muted">No candidates yet. Planned outputs with no date wait here.</p>}
+          {list.length === 0 && <p className="text-ink-muted">Nothing waiting. What you add here is offered when you pick one thing to finish.</p>}
           <ul>{list.map((candidate) => <li key={candidate.id}>{candidate.title}</li>)}</ul>
         </>
       )}
       <MustShipForm
         key={formKey}
         outcomes={outcomes}
-        submitLabel="Add candidate"
+        submitLabel="Add it"
         pending={create.isPending}
         onSubmit={(fields) =>
           create.mutate({ ...fields, context: project.context, date: null, projectId: project.id }, { onSuccess: () => setFormKey((key) => key + 1), onError: report('add the candidate') })

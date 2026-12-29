@@ -2,6 +2,7 @@ import { ERROR_TEXT, FIELD } from '../ui';
 import { useAreaNames } from '../../api/areas';
 import { AREAS, type Area } from '../../shared/exec/schemas';
 import { periodInOrder, type GoalProgressMode } from '../../shared/exec/goalSchemas';
+import { DateField } from '../DateField';
 
 export type GoalDraft = { title: string; why: string; area: Area; periodStart: string; periodEnd: string; progressMode: GoalProgressMode };
 
@@ -27,11 +28,11 @@ export function GoalFields({ draft, onChange }: Props) {
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <label className="flex items-center gap-2">
           <span className="text-ink-muted">From</span>
-          <input aria-label="Period start" type="date" value={draft.periodStart} onChange={(e) => onChange({ periodStart: e.target.value })} className={FIELD} />
+          <DateField aria-label="Period start" value={draft.periodStart} onChange={(e) => onChange({ periodStart: e.target.value })} className={FIELD} />
         </label>
         <label className="flex items-center gap-2">
           <span className="text-ink-muted">to</span>
-          <input aria-label="Period end" type="date" value={draft.periodEnd} onChange={(e) => onChange({ periodEnd: e.target.value })} className={FIELD} />
+          <DateField aria-label="Period end" value={draft.periodEnd} onChange={(e) => onChange({ periodEnd: e.target.value })} className={FIELD} />
         </label>
         <select aria-label="Progress" value={draft.progressMode} onChange={(e) => onChange({ progressMode: e.target.value as GoalProgressMode })} className={FIELD}>
           <option value="projects">{`Progress: ${MODE_LABELS.projects.toLowerCase()}`}</option>

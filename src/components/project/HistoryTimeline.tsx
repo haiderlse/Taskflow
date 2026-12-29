@@ -28,7 +28,7 @@ export function HistoryTimeline({ projectId, timeZone, today }: Props) {
       <h2 className={SECTION_TITLE}>History</h2>
       {events.isError && <LoadError what="the history" error={events.error} onRetry={() => void events.refetch()} />}
       {events.isSuccess && list.length === 0 && <p className="text-ink-muted">Nothing has changed yet.</p>}
-      <ol className="divide-y divide-line dark:divide-ink-muted">
+      <ol className="divide-y divide-line dark:divide-edge">
         {shown.map((event) => {
           const text = describeEvent(event, names, today);
           return (

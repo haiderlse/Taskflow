@@ -63,7 +63,7 @@ export function OutcomeCard({ outcome, onUpdate, onKill, mustShipCount, deepWork
         </details>
       )}
       {outcome.targetDate && <p className="text-sm text-ink-muted">Target {outcome.targetDate}</p>}
-      {mustShipCount && mustShipCount.total > 0 && <p className="text-sm text-ink-muted">Must Ships shipped {mustShipCount.shipped} of {mustShipCount.total}</p>}
+      {mustShipCount && mustShipCount.total > 0 && <p className="text-sm text-ink-muted">Daily picks finished {mustShipCount.shipped} of {mustShipCount.total}</p>}
       {deepWork && <p className="text-sm text-ink-muted">{deepWork.planned === 0 ? 'No time allocated' : `Deep work ${deepWork.planned} min planned · ${deepWork.done} min done`}</p>}
       {mode === 'kill' ? (
         <KillPrompt onCancel={() => setMode('view')} onConfirm={(reason) => { onKill(reason); setMode('view'); }} />

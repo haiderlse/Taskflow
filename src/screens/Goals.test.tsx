@@ -100,6 +100,7 @@ describe('/goals', () => {
   it('adds a goal with a title, an area, a period and one project', async () => {
     const calls = api([]);
     renderRoute('/goals');
+    await userEvent.click(screen.getByRole('button', { name: 'New goal' }));
     const form = await screen.findByRole('form', { name: 'New goal' });
     const addButton = within(form).getByRole('button', { name: 'Add goal' });
     expect(addButton).toBeDisabled();
@@ -121,6 +122,7 @@ describe('/goals', () => {
   it('does not send a period that ends before it starts, and says why', async () => {
     const calls = api([]);
     renderRoute('/goals');
+    await userEvent.click(screen.getByRole('button', { name: 'New goal' }));
     const form = await screen.findByRole('form', { name: 'New goal' });
     await userEvent.type(within(form).getByLabelText('Title'), 'Ten paying customers');
     fireEvent.change(within(form).getByLabelText('Period start'), { target: { value: '2027-04-01' } });
@@ -133,6 +135,7 @@ describe('/goals', () => {
   it('keeps what was typed and says what went wrong when the goal is refused', async () => {
     api([], failure(400, 'VALIDATION', 'title is too long'));
     renderRoute('/goals');
+    await userEvent.click(screen.getByRole('button', { name: 'New goal' }));
     const form = await screen.findByRole('form', { name: 'New goal' });
     await userEvent.type(within(form).getByLabelText('Title'), 'Ten paying customers');
     await userEvent.click(within(form).getByRole('button', { name: 'Add goal' }));
@@ -239,15 +242,12 @@ describe('/goals', () => {
 });
 
 describe('where Goals is linked from', () => {
-  it('is on the Portfolio beside People and Notes, and not in the main menu', async () => {
-    stubFetch((url) => (url.endsWith('/settings') ? json(SETTINGS) : json({ today: '2026-12-21', areas: [] })));
-    renderRoute('/projects');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Portfolio' })).toBeInTheDocument();
-    const goals = screen.getByRole('link', { name: 'Goals' });
-    expect(goals).toHaveAttribute('href', '/goals');
-    expect(goals.parentElement).toContainElement(screen.getByRole('link', { name: 'People' }));
-    expect(goals.parentElement).toContainElement(screen.getByRole('link', { name: 'Notes' }));
-    // The one link on the page: the main menu has no Goals entry.
-    expect(screen.getAllByRole('link', { name: 'Goals' })).toHaveLength(1);
+  it('is in the menu beside Canvas, Notes and People', async () => {
+    stubFetch((url) => (url.endsWith('/settings') ? json(SETTINGS) : json([])));
+    renderRoute('/goals');
+    const menu = await screen.findByRole('navigation', { name: 'Primary' });
+    for (const [name, to] of [['Goals', '/goals'], ['Canvas', '/canvas'], ['Notes', '/notes'], ['People', '/people']]) {
+      expect(within(menu).getByRole('link', { name })).toHaveAttribute('href', to);
+    }
   });
 });

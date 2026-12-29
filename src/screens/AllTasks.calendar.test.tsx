@@ -23,7 +23,7 @@ describe('All tasks as a calendar', () => {
     expect(month()).toBe('December 2026');
     expect(today).toHaveAttribute('aria-current', 'date');
     expect(within(today).getByRole('button', { name: forecast.title })).toBeInTheDocument();
-    expect(within(await day('Mon 14 Dec')).getByRole('button', { name: `${otif.title}, overdue` })).toBeInTheDocument();
+    expect(within(await day('Mon 14 Dec')).getByRole('button', { name: `${otif.title}, late` })).toBeInTheDocument();
     expect(within(await day('Fri 25 Dec')).getByRole('button', { name: logo.title })).toBeInTheDocument();
     // The archived project's chore, due on the 22nd, stays on the list.
     expect(within(await day('Tue 22 Dec')).queryByRole('button')).not.toBeInTheDocument();
@@ -63,7 +63,7 @@ describe('All tasks as a calendar', () => {
     expect(screen.getByRole('button', { name: 'Today' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Next month' }));
     expect(month()).toBe('January 2027');
-    expect(await day('Fri 1 Jan 2027')).toBeInTheDocument();
+    expect(await day('Fri 1 Jan')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Previous month' }));
     await userEvent.click(screen.getByRole('button', { name: 'Previous month' }));
     expect(month()).toBe('November 2026');

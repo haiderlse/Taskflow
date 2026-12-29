@@ -16,7 +16,7 @@ export function datesInWords(task: Pick<GanttTask, 'startDate' | 'dueDate'>, tod
 const OUTSIDE = { before: ', before this window', after: ', after this window' } as const;
 
 export function rowLabel(row: GanttRow, span: GanttSpan, today: string): string {
-  const state = row.state === 'open' ? '' : `, ${row.state}`;
+  const state = row.state === 'open' ? '' : `, ${STATE_WORDS[row.state].toLowerCase()}`;
   const waits = row.waitsOn.map((other) => `, waits on “${other.title}”${other.conflict ? ', which is not due until after this starts' : ''}`).join('');
   return `${row.task.title}, ${datesInWords(row.task, today)}${state}${span.outside ? OUTSIDE[span.outside] : ''}${waits}`;
 }
@@ -32,4 +32,4 @@ export function milestoneLabel(group: GanttGroup, today: string): string {
 export const arrowLabel = (arrow: Pick<GanttArrow, 'conflict'>, waiting: string, waitedOn: string): string =>
   `${waiting} waits on ${waitedOn}${arrow.conflict ? ': it starts before that is due' : ''}`;
 
-export const STATE_WORDS: Record<GanttRow['state'], string> = { open: 'Open', overdue: 'Overdue', done: 'Done' };
+export const STATE_WORDS: Record<GanttRow['state'], string> = { open: 'Open', overdue: 'Late', done: 'Done' };

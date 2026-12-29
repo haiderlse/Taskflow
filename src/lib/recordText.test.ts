@@ -74,9 +74,9 @@ describe('describeEvent', () => {
     expect(describeEvent(makeEvent({ entityType: 'milestone', entityId: 'm1', kind: 'moved', before: { sortOrder: 2 }, after: { sortOrder: 1 } }), names)).toBe('Milestone “Pilot”: position 2 → 1');
   });
 
-  it('adds the year to a date in another year than today', () => {
+  it('leaves the year off a date a few weeks away, whatever its year', () => {
     const event = makeEvent({ ...task, kind: 'due_set', before: { dueDate: null }, after: { dueDate: '2027-01-02' } });
-    expect(describeEvent(event, names, '2026-12-13')).toBe('Task “Call supplier”: due date none → Sat 2 Jan 2027');
+    expect(describeEvent(event, names, '2026-12-13')).toBe('Task “Call supplier”: due date none → Sat 2 Jan');
     expect(describeEvent(event, names, '2027-01-01')).toBe('Task “Call supplier”: due date none → Sat 2 Jan');
   });
 

@@ -108,10 +108,10 @@ describe('/plan', () => {
     const calls = fakePlanApi(makeLookup({ current: makeWeekView([makeOutcome({ slot: 1 }), makeOutcome({ slot: 2 }), makeOutcome({ slot: 3 })]) }));
     renderRoute('/plan');
     await userEvent.click(await screen.findByRole('button', { name: 'Done planning time' }));
-    const next = await screen.findByRole('region', { name: 'Next Must Ship' });
-    expect(within(next).getByRole('heading', { name: 'Must Ship for Wednesday 23 September' })).toBeInTheDocument();
-    await userEvent.type(await within(next).findByLabelText('Must Ship'), 'Price list approved');
-    await userEvent.click(within(next).getByRole('button', { name: 'Set Must Ship' }));
+    const next = await screen.findByRole('region', { name: 'Next one thing' });
+    expect(within(next).getByRole('heading', { name: 'One thing to finish on Wednesday 23 September' })).toBeInTheDocument();
+    await userEvent.type(await within(next).findByLabelText('One thing to finish'), 'Price list approved');
+    await userEvent.click(within(next).getByRole('button', { name: 'Pick this' }));
     await waitFor(() => expect(calls.find((c) => c.url === '/api/exec/must-ships' && c.method === 'POST')?.body).toMatchObject({ title: 'Price list approved', date: '2026-09-23', context: 'work' }));
   });
 
@@ -125,7 +125,7 @@ describe('/plan', () => {
     });
     renderRoute('/plan');
     await userEvent.click(await screen.findByRole('button', { name: 'Done planning time' }));
-    const next = await screen.findByRole('region', { name: 'Next Must Ship' });
+    const next = await screen.findByRole('region', { name: 'Next one thing' });
     expect(await within(next).findByRole('alert')).toHaveTextContent('Could not load that day: internal server error');
   });
 
@@ -168,7 +168,7 @@ describe('/plan', () => {
     fakePlanApi(makeLookup({ hasHistory: true, previous }));
     renderRoute('/plan');
     expect(await screen.findByRole('heading', { level: 2, name: 'Last week' })).toBeInTheDocument();
-    expect(await screen.findByText('Last week: 1 of 3 outcomes · 0 of 0 Must Ships · 0 min deep work')).toBeInTheDocument();
+    expect(await screen.findByText('Last week: 1 of 3 outcomes · 0 of 0 daily picks · 0 min deep work')).toBeInTheDocument();
     expect(screen.getByText("Friday's review rolled these forward. Carry the ones that still matter.")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Carry "Delivery tracker sent" into this week' })).toBeInTheDocument();
     expect(screen.queryByText(/Price list approved/)).toBeNull();
@@ -182,7 +182,7 @@ describe('/plan', () => {
     fakePlanApi(makeLookup({ hasHistory: true, previous }));
     renderRoute('/plan');
     expect(await screen.findByLabelText('Outcome')).toBeInTheDocument();
-    expect(await screen.findByText('Last week: 1 of 3 outcomes · 0 of 0 Must Ships · 0 min deep work')).toBeInTheDocument();
+    expect(await screen.findByText('Last week: 1 of 3 outcomes · 0 of 0 daily picks · 0 min deep work')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 2, name: 'Last week' })).toBeNull();
   });
 

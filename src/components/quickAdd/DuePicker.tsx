@@ -3,6 +3,7 @@ import { chip, SMALL_FIELD } from '../ui';
 import { formatDay } from '../../shared/exec/dates';
 import type { Settings } from '../../shared/exec/schemas';
 import { dueChoices } from './dueChoices';
+import { DateField } from '../DateField';
 
 type Props = {
   value: string | null;
@@ -29,8 +30,7 @@ export function DuePicker({ value, today, settings, disabled = false, label = 'D
           {choice.label}
         </button>
       ))}
-      <input
-        type="date"
+      <DateField
         aria-label={`${label} date`}
         disabled={disabled}
         value={commitOnBlur ? draft : (value ?? '')}

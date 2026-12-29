@@ -37,7 +37,7 @@ export default function ProjectGantt() {
     row?.focus();
   };
   return (
-    <ScreenShell title={gantt?.name ?? 'Gantt chart'} subtitle={gantt ? 'Gantt chart' : undefined} wide back={back}>
+    <ScreenShell title={gantt?.name ?? 'Gantt chart'} subtitle={gantt ? 'Gantt chart' : undefined} back={back}>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
         <WindowControls
           zoom={zoom}
@@ -81,7 +81,7 @@ export default function ProjectGantt() {
           {selected && <GanttPanel key={selected.id} task={selected} saving={saving} onSave={(dates) => reschedule(selected, dates, close)} onClose={close} />}
           {!empty && (
             <p className={HINT}>
-              With a mouse, drag a bar to move a task, or an end of it to change one date. Or select it (click or tap, or Tab then Enter) and type the dates. A diamond is a task with one date, and a flag is a gate. The dashed blue line is the project’s target date. Red is overdue, grey is done. An arrow runs from a task to the one that waits on it; a dashed red arrow and a yellow mark mean the waiting task starts before the other is due.
+              With a mouse, drag a bar to move a task, or an end of it to change one date. Or select it (click or tap, or Tab then Enter) and type the dates. A diamond is a task with one date, and a flag is a gate. The dashed blue line is the project’s target date. Red is late, grey is done. An arrow runs from a task to the one that waits on it; a dashed red arrow and a yellow mark mean the waiting task starts before the other is due.
             </p>
           )}
           <UndatedTasks tasks={model.undated} done={model.undatedDone} onSelect={(task) => setSelectedId(task.id)} />

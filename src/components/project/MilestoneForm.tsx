@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { FIELD, PRIMARY, SECONDARY } from '../ui';
 import { OwnerField } from './OwnerField';
 import type { Milestone, MilestoneKind } from '../../shared/exec/projectSchemas';
+import { DateField } from '../DateField';
 
 export type MilestoneFields = { title: string; startDate: string | null; dueDate: string | null; definitionOfDone: string; kind: MilestoneKind; ownerName: string | null };
 
@@ -46,11 +47,11 @@ export function MilestoneForm({ initial, submitLabel, pending, onSubmit, onCance
       <div className="flex flex-wrap gap-3">
         <label className="space-y-1">
           <span className="block">Starts</span>
-          <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={FIELD} />
+          <DateField value={startDate} onChange={(e) => setStartDate(e.target.value)} className={FIELD} />
         </label>
         <label className="space-y-1">
           <span className="block">{gate ? 'Decide by' : 'Due'}</span>
-          <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className={FIELD} />
+          <DateField value={dueDate} onChange={(e) => setDueDate(e.target.value)} className={FIELD} />
         </label>
       </div>
       {backwards && <p role="alert" className="text-red-700 dark:text-red-400">The start is after the due date.</p>}

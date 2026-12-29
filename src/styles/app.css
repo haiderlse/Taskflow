@@ -20,10 +20,14 @@
 
   /* Execution system tokens: a grey canvas, a white work surface, hairline rules, one blue for the main action. */
   --color-ink: #1e1f21;
-  --color-ink-muted: #6d6e6f;
+  --color-ink-muted: #66686a;
   --color-paper: #f6f7f8;
   --color-paper-raised: #ffffff;
-  --color-line: #ebe9e8;
+  --color-line: #e6e5e3;
+  /* Hairlines and soft fills on the dark surface; `rail` is the menu beside it. */
+  --color-edge: #33363a;
+  --color-wash: #6d6e6f;
+  --color-rail: #17181a;
   --color-brand: #3f6ac4;
   --color-brand-strong: #3359ab;
   --color-brand-soft: #e9effb;
@@ -37,6 +41,8 @@
   }
   html.dark {
     color-scheme: dark;
+    /* The quiet text of the dark theme: 7:1 on the page, over 4.5:1 on every fill. */
+    --color-ink-muted: #adb0b5;
   }
   body {
     @apply bg-paper text-ink antialiased dark:bg-ink dark:text-paper;

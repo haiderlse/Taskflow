@@ -7,7 +7,7 @@ type Tile = { key: keyof Stats; label: string; to?: string };
 /** A tile links to the list behind its number where All tasks has that exact filter. */
 const TILES: Tile[] = [
   { key: 'open', label: 'Open tasks', to: '/tasks' },
-  { key: 'overdue', label: 'Overdue', to: '/tasks?filter=overdue' },
+  { key: 'overdue', label: 'Late', to: '/tasks?filter=overdue' },
   { key: 'dueThisWeek', label: 'Due this week' },
   { key: 'waiting', label: 'Waiting on others', to: '/tasks?filter=waiting' },
   { key: 'finishedLast7', label: 'Finished in the last 7 days' },

@@ -27,8 +27,8 @@ function NextMustShip({ today, settings, outcomes }: { today: string; settings: 
   const day = useDay(next);
   const work = outcomes.filter((outcome) => outcome.status === 'active' && contextOf(outcome.category) === 'work');
   return (
-    <section aria-label="Next Must Ship" className="space-y-2 border-t border-line pt-4 dark:border-ink-muted">
-      <h3 className="text-lg font-medium">Must Ship for {dayLabel(next)}</h3>
+    <section aria-label="Next one thing" className="space-y-2 border-t border-line pt-4 dark:border-edge">
+      <h3 className="text-lg font-medium">One thing to finish on {dayLabel(next)}</h3>
       {day.isError && <LoadError what="that day" error={day.error} onRetry={() => void day.refetch()} />}
       {!day.isSuccess && !day.isError && <p className="text-ink-muted">Loading…</p>}
       {day.isSuccess && (day.data.mustShip ? <p>{day.data.mustShip.title}</p> : <MustShipPicker date={next} context="work" outcomes={work} />)}

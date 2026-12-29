@@ -49,10 +49,10 @@ export function MonthCalendar({ month, today, weekStartDay, tasks, keepMilestone
         <h2 aria-live="polite" className="text-base font-semibold tracking-tight">{monthLabel(month)}</h2>
       </div>
       {timeline.isError && <LoadError what="the milestones" error={timeline.error} onRetry={() => void timeline.refetch()} />}
-      <div className="overflow-hidden rounded-xl border-line bg-paper-raised md:border-l md:border-t dark:border-ink-muted dark:bg-ink">
+      <div className="overflow-hidden rounded-xl border-line bg-paper-raised md:border-l md:border-t dark:border-edge dark:bg-ink">
         <div aria-hidden="true" className="hidden grid-cols-7 md:grid">
           {weekdayOrder(weekStartDay).map((weekday) => (
-            <span key={weekday} data-testid="weekday" className="border-b border-r border-line px-2 py-1.5 text-xs font-medium text-ink-muted dark:border-ink-muted">{DAY_NAMES[weekday]}</span>
+            <span key={weekday} data-testid="weekday" className="border-b border-r border-line px-2 py-1.5 text-xs font-medium text-ink-muted dark:border-edge">{DAY_NAMES[weekday]}</span>
           ))}
         </div>
         <ol className="md:grid md:grid-cols-7">

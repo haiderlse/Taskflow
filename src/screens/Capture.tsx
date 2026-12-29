@@ -1,38 +1,33 @@
 import { useTasks } from '../api/tasks';
 import { Link } from 'react-router-dom';
-import { CaptureBar } from '../components/CaptureBar';
 import { LoadError } from '../components/LoadError';
-import { LINK, PILL } from '../components/ui';
-import { CONTEXT_LABELS } from '../lib/labels';
+import { ScreenShell } from '../components/ScreenShell';
+import { QuickAddForm } from '../components/quickAdd/QuickAddForm';
+import { useToast } from '../components/Toast';
+import { LINK, SECTION_TITLE } from '../components/ui';
 
-/** The phone page (§10, spec C "Capture"): one field, the count, the last five. Nothing else. */
+/** What the phone's home-screen icon opens: the Add box, ready to type into, and the last five that went in. */
 export default function Capture() {
+  const toast = useToast();
   const inbox = useTasks({ status: ['inbox'] });
   const count = inbox.data?.length ?? 0;
   const recent = (inbox.data ?? []).slice(0, 5);
   return (
-    <section className="mx-auto max-w-md space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold tracking-tight">Capture</h1>
-        <Link to="/inbox" className={`${LINK} text-sm`}>Open the Inbox</Link>
-      </div>
-      <CaptureBar autoFocus large />
+    <ScreenShell title="Add a task">
+      <QuickAddForm onAdded={(task, projectName) => toast.show(`Added to ${projectName ?? 'the Inbox'}: "${task.title}"`)} />
       {inbox.isError && <LoadError what="the inbox" error={inbox.error} onRetry={() => void inbox.refetch()} />}
       <div className="space-y-2">
-        <p className="text-ink-muted" aria-live="polite">
-          {count} in inbox
-        </p>
+        <h2 className={SECTION_TITLE}>Last added</h2>
         {recent.length > 0 && (
-          <ul aria-label="Recent captures" className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-paper-raised dark:divide-ink-muted dark:border-ink-muted dark:bg-ink">
-            {recent.map((task) => (
-              <li key={task.id} className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm">
-                <span className="min-w-0 [overflow-wrap:anywhere]">{task.title}</span>
-                <span className={PILL}>{CONTEXT_LABELS[task.context]}</span>
-              </li>
-            ))}
+          <ul aria-label="Last added" className="divide-y divide-line text-sm dark:divide-edge">
+            {recent.map((task) => <li key={task.id} className="py-2.5 [overflow-wrap:anywhere]">{task.title}</li>)}
           </ul>
         )}
+        <p className="text-sm text-ink-muted" aria-live="polite">
+          {`${count} in the Inbox. `}
+          <Link to="/inbox" className={LINK}>Open the Inbox</Link>
+        </p>
       </div>
-    </section>
+    </ScreenShell>
   );
 }

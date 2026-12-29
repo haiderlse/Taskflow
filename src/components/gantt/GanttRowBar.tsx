@@ -9,7 +9,7 @@ const BAR_HEIGHT = 14;
 /** How wide the strip at each end of a bar is that changes one date, and the narrowest bar that has them. */
 const HANDLE = 7;
 const MIN_FOR_HANDLES = 24;
-/** The word "overdue" stands clear of an arrow leaving the bar. */
+/** The word "late" stands clear of an arrow leaving the bar. */
 const WORD_GAP = 13;
 
 const FILL: Record<TaskLine['row']['state'], string> = {
@@ -73,19 +73,19 @@ export function GanttRowBar({ line, today, selected, moving, onSelect, drag }: P
       {box && conflict && (
         <g aria-hidden="true" className="pointer-events-none">
           <circle cx={markX} cy={y} r={6} className="fill-amber-400 stroke-ink" strokeWidth={0.75} />
-          <text x={markX} y={y + 3.5} textAnchor="middle" className="fill-ink text-[10px] font-bold">!</text>
+          <text x={markX} y={y + 3.5} textAnchor="middle" className="fill-ink text-xs font-bold">!</text>
         </g>
       )}
       {box && row.state === 'overdue' && (
-        <text aria-hidden="true" x={wordRight ? box.x + box.width + WORD_GAP : box.x - WORD_GAP} y={y + 3.5} textAnchor={wordRight ? 'start' : 'end'} className="pointer-events-none fill-red-700 text-[10px] font-medium dark:fill-red-300">
-          overdue
+        <text aria-hidden="true" x={wordRight ? box.x + box.width + WORD_GAP : box.x - WORD_GAP} y={y + 3.5} textAnchor={wordRight ? 'start' : 'end'} className="pointer-events-none fill-red-700 text-xs font-medium dark:fill-red-300">
+          late
         </text>
       )}
       {span.outside === 'before' && (
-        <text aria-hidden="true" x={LABEL_WIDTH + 6} y={y + 3.5} className="fill-ink-muted text-[10px]">‹ {formatDay(span.dueDate, today)}</text>
+        <text aria-hidden="true" x={LABEL_WIDTH + 6} y={y + 3.5} className="fill-ink-muted text-xs">‹ {formatDay(span.dueDate, today)}</text>
       )}
       {span.outside === 'after' && (
-        <text aria-hidden="true" x={WIDTH - PAD - 6} y={y + 3.5} textAnchor="end" className="fill-ink-muted text-[10px]">{formatDay(span.startDate, today)} ›</text>
+        <text aria-hidden="true" x={WIDTH - PAD - 6} y={y + 3.5} textAnchor="end" className="fill-ink-muted text-xs">{formatDay(span.startDate, today)} ›</text>
       )}
     </g>
   );

@@ -24,7 +24,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (saved === 'light' || saved === 'dark') {
         return saved;
       }
-      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      // The app is dark unless light was chosen; the old workspace still follows the system.
+      if (!window.location.pathname.startsWith('/legacy') || window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
         return 'dark';
       }
     }

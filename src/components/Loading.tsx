@@ -4,7 +4,7 @@ export function Loading({ what, lines = 3 }: { what: string; lines?: number }) {
     <div role="status" aria-live="polite" className="space-y-3 py-1">
       <span className="sr-only">{`Loading ${what}…`}</span>
       {Array.from({ length: lines }, (_, index) => (
-        <div key={index} aria-hidden="true" className="h-10 animate-pulse rounded-lg bg-paper motion-reduce:animate-none dark:bg-ink-muted/15" style={{ width: `${100 - index * 12}%` }} />
+        <div key={index} aria-hidden="true" className="h-10 animate-pulse rounded-lg bg-paper motion-reduce:animate-none dark:bg-wash/15" style={{ width: `${100 - index * 12}%` }} />
       ))}
     </div>
   );

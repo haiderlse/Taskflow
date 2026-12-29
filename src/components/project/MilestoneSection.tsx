@@ -1,7 +1,5 @@
 import { useState, type DragEvent } from 'react';
 import { ProgressBar } from '../ProgressBar';
-import { TaskRows } from './TaskRows';
-import { AddTaskForm } from './AddTaskForm';
 import { MilestoneForm } from './MilestoneForm';
 import { GateDecision } from './GateDecision';
 import { GATE_DECISION_LABELS, isGate } from '../../shared/exec/structure';
@@ -11,14 +9,12 @@ import { useReportError } from '../../api/errors';
 import { MILESTONE_STATUS_LABELS } from '../../lib/labels';
 import { formatDay } from '../../shared/exec/dates';
 import { CLOSED_MILESTONE_STATUSES, MILESTONE_STATUSES, type MilestoneStatus } from '../../shared/exec/projectSchemas';
-import type { Project } from '../../shared/exec/schemas';
 import type { Brief } from '../../shared/exec/recordViews';
 
 export const MILESTONE_DRAG_TYPE = 'application/x-taskflow-milestone';
 
 type Props = {
   entry: Brief['milestones'][number];
-  project: Project;
   today: string;
   /** 1 is first. */
   position: number;
@@ -34,9 +30,9 @@ function dates(start: string | null, due: string | null, today: string): string 
   return start ? `starts ${formatDay(start, today)}` : 'no dates';
 }
 
-/** One milestone: a header that folds, its open tasks, and an inline "add task". Drag the header, or use Up and Down, to reorder. */
-export function MilestoneSection({ entry, project, today, position, count, moving, onMove }: Props) {
-  const { milestone, done, total, openTasks } = entry;
+/** One milestone: a header that folds, how far it is, and what closes it. Its tasks are on the Tasks tab. Drag the header, or use Up and Down, to reorder. */
+export function MilestoneSection({ entry, today, position, count, moving, onMove }: Props) {
+  const { milestone, done, total } = entry;
   const [open, setOpen] = useState(!CLOSED_MILESTONE_STATUSES.includes(milestone.status));
   const [mode, setMode] = useState<'view' | 'edit' | 'delete'>('view');
   const update = useUpdateMilestone();
@@ -90,8 +86,6 @@ export function MilestoneSection({ entry, project, today, position, count, movin
         <>
           {milestone.definitionOfDone && <p className="whitespace-pre-wrap text-sm"><span className="text-ink-muted">{gate ? 'To pass: ' : 'Done when: '}</span>{milestone.definitionOfDone}</p>}
           {gate && milestone.status !== 'dropped' && <GateDecision gate={milestone} today={today} pending={update.isPending} onDecide={(patch, done) => save(patch, done)} />}
-          <TaskRows tasks={openTasks} today={today} />
-          <AddTaskForm project={project} milestoneId={milestone.id} label={`New task in ${milestone.title}`} />
           <div className="flex flex-wrap gap-1">
             <button type="button" aria-label={`Move ${milestone.title} up`} disabled={position === 1 || moving} onClick={() => onMove(milestone.id, position - 1)} className={QUIET}>Up</button>
             <button type="button" aria-label={`Move ${milestone.title} down`} disabled={position === count || moving} onClick={() => onMove(milestone.id, position + 1)} className={QUIET}>Down</button>

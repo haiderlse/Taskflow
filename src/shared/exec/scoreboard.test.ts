@@ -114,6 +114,6 @@ describe('scoreboard helpers', () => {
   it('writes minutes as hours and minutes, and the week as one line', () => {
     expect([0, 45, 60, 200].map((minutes) => deepWorkLabel(minutes))).toEqual(['0 min', '45 min', '1 h', '3 h 20 min']);
     const board = scoreboard(rows({ mustShips: [makeMustShip({ date: '2026-09-28', status: 'shipped' })] }), SCHEDULE);
-    expect(scoreLine(board)).toBe('0 of 0 outcomes · 1 of 1 Must Ships · 0 min deep work');
+    expect(scoreLine(board)).toBe('0 of 0 outcomes · 1 of 1 daily picks · 0 min deep work');
   });
 });

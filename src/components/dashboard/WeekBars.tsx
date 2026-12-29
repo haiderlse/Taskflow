@@ -19,11 +19,11 @@ export function WeekBars({ title, weeks, today }: Props) {
       <div aria-hidden="true" className="flex items-stretch gap-1 sm:gap-2">
         {weeks.map((week, index) => (
           <div key={week.weekStart} title={`Week of ${formatDay(week.weekStart, today)}${index === last ? ' (so far)' : ''}: ${week.count} finished`} className="flex min-w-0 flex-1 flex-col items-center gap-1">
-            <div className="flex h-32 w-full flex-col items-center justify-end border-b border-line dark:border-ink-muted">
+            <div className="flex h-32 w-full flex-col items-center justify-end border-b border-line dark:border-edge">
               <span className={`text-xs tabular-nums ${week.count === 0 ? 'text-ink-muted' : ''}`}>{week.count}</span>
               <span className={`mt-0.5 w-full max-w-6 rounded-t-[4px] ${BAR} ${index === last ? 'opacity-60' : ''}`} style={{ height: week.count === 0 ? 0 : `max(2px, ${(week.count / max) * 78}%)` }} />
             </div>
-            <span className="text-center text-[10px] leading-tight text-ink-muted">
+            <span className="text-center text-xs leading-tight text-ink-muted">
               <span className="block tabular-nums">{Number(week.weekStart.slice(8))}</span>
               <span className="block">{index === 0 || monthOf(week.weekStart) !== monthOf(weeks[index - 1].weekStart) ? monthOf(week.weekStart) : '\u00a0'}</span>
             </span>

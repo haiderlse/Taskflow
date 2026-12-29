@@ -58,7 +58,7 @@ export default function Dashboard() {
   }, [open.data, done.data, projects.data, clock, enabled, areaNames, only]);
 
   return (
-    <ScreenShell title="Dashboard" wide back={{ to: '/projects', label: 'All projects' }} subtitle="Counts of what is open, what is late and what got finished. Nothing here is a score.">
+    <ScreenShell title="Dashboard" back={{ to: '/projects', label: 'All projects' }} subtitle="Counts of what is open, what is late and what got finished. Nothing here is a score.">
       <div className="flex flex-wrap items-end gap-3">
         <label className="min-w-0 max-w-full space-y-1 text-sm max-md:w-full">
           <span className="block">Project</span>
@@ -92,7 +92,7 @@ export default function Dashboard() {
               empty="Nothing is open."
               note={view.top.rest.groups > 0 ? `${plural(view.top.rest.groups, 'more project')} hold${view.top.rest.groups === 1 ? 's' : ''} another ${plural(view.top.rest.count, 'open task')}.` : undefined}
             />}
-            {!only && <HBars title="Overdue tasks by project" rows={view.overdue} empty="Nothing is overdue." />}
+            {!only && <HBars title="Late tasks by project" rows={view.overdue} empty="Nothing is late." />}
             <HBars
               title="Waiting on others, longest wait first"
               rows={view.waiting.map((owner) => ({ key: owner.owner, label: owner.owner, value: owner.longestDays, text: `${days(owner.longestDays)} · ${plural(owner.count, 'task')}` }))}

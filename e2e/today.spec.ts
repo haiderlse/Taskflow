@@ -2,7 +2,6 @@ import { test, expect } from '@playwright/test';
 
 // A fixed browser clock makes Today's moment deterministic: Tuesday 2 March 2027, 09:00 in Karachi.
 // The date is far from any week week.spec.ts plans, and one worker runs the files in order on one database.
-// Playwright matches role names by substring unless told otherwise, so "Must Ship" is exact where other regions share the words.
 const TUESDAY_0900 = new Date('2027-03-02T04:00:00Z');
 const DATE = '2027-03-02';
 const NUDGE = 'This sounds like an activity. What will exist when it is finished?';
@@ -31,22 +30,22 @@ test.afterAll(async ({ request }) => {
   expect(restored.status()).toBe(200);
 });
 
-test('chooses the Must Ship, refuses a second, and holds two secondaries', async ({ page, request }) => {
+test('picks one thing to finish, refuses a second, and holds two more', async ({ page, request }) => {
   for (const title of SECONDARIES) await request.post('/api/exec/tasks', { data: { title, context: 'work' } });
 
   await page.goto('/');
-  const choose = page.getByRole('region', { name: "Choose today's Must Ship" });
-  await expect(choose).toBeVisible();
-  const title = choose.getByLabel('Must Ship', { exact: true });
+  const choose = page.getByRole('region', { name: 'One thing' });
+  await expect(choose.getByRole('textbox', { name: 'Pick one thing to finish today' })).toBeVisible();
+  await choose.getByRole('button', { name: 'More choices' }).click();
+  const title = choose.getByLabel('One thing to finish', { exact: true });
   await title.fill('Follow up with suppliers');
   await expect(choose.getByRole('note')).toHaveText(NUDGE);
   await title.fill('Delivery tracker sent to the top 20');
   await choose.getByLabel('Definition of done').fill('Sent and acknowledged by all 20');
-  await choose.getByRole('button', { name: 'Set Must Ship' }).click();
+  await choose.getByRole('button', { name: 'Pick this' }).click();
 
-  const card = page.getByRole('region', { name: 'Must Ship', exact: true });
-  await expect(card.getByRole('heading', { level: 2, name: 'Delivery tracker sent to the top 20' })).toBeVisible();
-  await expect(card.getByRole('link', { name: 'Start deep work' })).toHaveAttribute('href', '/focus');
+  await expect(choose).toContainText('Finish today: Delivery tracker sent to the top 20');
+  await expect(choose.getByRole('link', { name: 'Focus on it' })).toHaveAttribute('href', '/focus');
 
   const second = await request.post('/api/exec/must-ships', { data: { title: 'Another one', context: 'work', date: DATE } });
   expect(second.status()).toBe(409);
@@ -54,11 +53,11 @@ test('chooses the Must Ship, refuses a second, and holds two secondaries', async
 
   const secondary = page.getByRole('region', { name: 'Secondary' });
   for (const name of SECONDARIES.slice(0, 2)) {
-    await secondary.getByRole('button', { name: 'Add a secondary' }).click();
-    await secondary.getByRole('list', { name: 'Choose a secondary' }).getByRole('button', { name }).click();
+    await secondary.getByRole('button', { name: 'Add a second thing for today' }).click();
+    await secondary.getByRole('list', { name: 'Choose a second thing' }).getByRole('button', { name }).click();
     await expect(secondary.getByRole('checkbox', { name })).toBeVisible();
   }
-  await expect(secondary.getByRole('button', { name: 'Add a secondary' })).toHaveCount(0);
+  await expect(secondary.getByRole('button', { name: 'Add a second thing for today' })).toHaveCount(0);
 
   const tasks = (await (await request.get('/api/exec/tasks')).json()).data as { id: string; title: string }[];
   const ids = SECONDARIES.map((name) => tasks.find((task) => task.title === name)?.id);
@@ -67,15 +66,15 @@ test('chooses the Must Ship, refuses a second, and holds two secondaries', async
   expect((await third.json()).code).toBe('SLOT_LIMIT');
 });
 
-test('moves through the day: Build before the office, Close the day after shutdown time', async ({ page }) => {
+test('moves through the day: the build work before the office, the shutdown after its time', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2027-03-02T01:00:00Z'));
   await page.goto('/');
-  await expect(page.getByRole('region', { name: 'Build' })).toContainText('Build block 06:30 · 50 min');
+  await expect(page.getByRole('region', { name: 'One thing' })).toContainText('Build block 06:30, 50 min');
 
   await page.clock.setFixedTime(new Date('2027-03-02T12:30:00Z'));
   await page.reload();
-  await expect(page.getByRole('link', { name: 'Close the day' })).toHaveAttribute('href', '/shutdown');
-  await expect(page.getByRole('region', { name: 'Must Ship', exact: true })).toContainText('Delivery tracker sent to the top 20');
+  await expect(page.getByRole('main').getByRole('link', { name: 'Shutdown' })).toHaveAttribute('href', '/shutdown');
+  await expect(page.getByRole('region', { name: 'One thing' })).toContainText('Delivery tracker sent to the top 20');
 });
 
 test('edits the schedule and Today follows it', async ({ page }) => {
@@ -87,6 +86,7 @@ test('edits the schedule and Today follows it', async ({ page }) => {
   await expect(page.getByText('Settings saved.')).toBeVisible();
 
   await page.goto('/');
-  await expect(page.getByRole('region', { name: 'Build' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Must Ship', exact: true })).toHaveCount(0);
+  // A day off belongs to the build work, so the office one steps aside.
+  await expect(page.getByRole('region', { name: 'One thing' })).toContainText('Build block 06:30, 50 min');
+  await expect(page.getByText('Delivery tracker sent to the top 20')).toHaveCount(0);
 });

@@ -6,6 +6,7 @@ import { OwnerField } from './OwnerField';
 import { criteriaToText, linksToText, peopleToText, textToCriteria, textToLinks, textToPeople } from '../../lib/recordText';
 import type { WithReason } from '../../api/record';
 import { AREAS, PROJECT_STATUSES, RAGS, VISION_MAX, startsByTarget, type Area, type Project, type ProjectPatch, type ProjectStatus, type Rag } from '../../shared/exec/schemas';
+import { DateField } from '../DateField';
 
 type Props = { project: Project; pending: boolean; onSave: (patch: WithReason<ProjectPatch>) => void; onCancel: () => void };
 
@@ -116,10 +117,10 @@ export function BriefForm({ project, pending, onSave, onCancel }: Props) {
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
         <OwnerField value={draft.owner} onChange={(value) => set('owner', value)} />
         <Labelled label="Start date">
-          <input type="date" value={draft.startDate} onChange={(e) => set('startDate', e.target.value)} className={`${FIELD} block`} />
+          <DateField value={draft.startDate} onChange={(e) => set('startDate', e.target.value)} className={`${FIELD} block`} />
         </Labelled>
         <Labelled label="Target date">
-          <input type="date" value={draft.targetDate} onChange={(e) => set('targetDate', e.target.value)} className={`${FIELD} block`} />
+          <DateField value={draft.targetDate} onChange={(e) => set('targetDate', e.target.value)} className={`${FIELD} block`} />
         </Labelled>
       </div>
       <Labelled label="Next move">

@@ -60,23 +60,23 @@ export function GanttChart({ gantt, model, from, to, zoom, selectedId, pending, 
   const showToday = today >= from && today <= to;
   const previewAnchor = preview ? layout.anchors.get(preview.taskId) : undefined;
   return (
-    <div className="overflow-x-auto rounded-xl border border-line bg-paper-raised dark:border-ink-muted dark:bg-ink">
+    <div className="overflow-x-auto">
       <svg
         ref={svg}
         role="group"
         aria-label={`Gantt chart of ${gantt.name} from ${formatDay(from, today)} to ${formatDay(to, today)}`}
         viewBox={`0 0 ${WIDTH} ${layout.height}`}
-        className="w-full min-w-[880px] select-none font-sans"
+        className="w-full min-w-[960px] select-none font-sans"
       >
         {layout.rows.map((line) => (line.kind === 'group' ? <GroupRow key={`g-${line.group.key}`} line={line} today={today} /> : null))}
         {axisTicks(from, to, zoom).map((tick) => (
           <g key={tick.date} aria-hidden="true">
-            <line x1={scale.start(tick.date)} x2={scale.start(tick.date)} y1={AXIS_HEIGHT - 8} y2={bottom} className="stroke-line dark:stroke-ink-muted/60" />
-            <text x={scale.start(tick.date) + 3} y={AXIS_HEIGHT - 12} className="fill-ink-muted text-[11px]">{tick.label}</text>
+            <line x1={scale.start(tick.date)} x2={scale.start(tick.date)} y1={AXIS_HEIGHT - 8} y2={bottom} className="stroke-line dark:stroke-edge" />
+            <text x={scale.start(tick.date) + 3} y={AXIS_HEIGHT - 12} className="fill-ink-muted text-xs">{tick.label}</text>
           </g>
         ))}
-        <line x1={LABEL_WIDTH} x2={LABEL_WIDTH} y1={AXIS_HEIGHT - 8} y2={bottom} className="stroke-line dark:stroke-ink-muted" />
-        <line x1={0} x2={WIDTH} y1={bottom} y2={bottom} className="stroke-line dark:stroke-ink-muted" />
+        <line x1={LABEL_WIDTH} x2={LABEL_WIDTH} y1={AXIS_HEIGHT - 8} y2={bottom} className="stroke-line dark:stroke-edge" />
+        <line x1={0} x2={WIDTH} y1={bottom} y2={bottom} className="stroke-line dark:stroke-edge" />
         {layout.rows.map((line) =>
           line.kind === 'task' ? (
             <GanttRowBar
@@ -105,17 +105,17 @@ export function GanttChart({ gantt, model, from, to, zoom, selectedId, pending, 
         {gantt.targetDate !== null && gantt.targetDate >= from && gantt.targetDate <= to && (
           <g className="pointer-events-none">
             <line role="img" aria-label={`Target date, ${formatDay(gantt.targetDate, today)}`} x1={scale.end(gantt.targetDate)} x2={scale.end(gantt.targetDate)} y1={AXIS_HEIGHT - 8} y2={bottom} strokeWidth={1.5} strokeDasharray="6 4" className="stroke-brand" />
-            <text aria-hidden="true" x={scale.end(gantt.targetDate) - 4} y={layout.height - 1} textAnchor="end" className="fill-brand-strong text-[10px] font-medium dark:fill-[#a9c1f5]">Target</text>
+            <text aria-hidden="true" x={scale.end(gantt.targetDate) - 4} y={layout.height - 1} textAnchor="end" className="fill-brand-strong text-xs font-medium dark:fill-[#a9c1f5]">Target</text>
           </g>
         )}
         {showToday && (
           <g className="pointer-events-none">
             <line role="img" aria-label={`Today, ${formatDay(today)}`} x1={scale.mid(today)} x2={scale.mid(today)} y1={AXIS_HEIGHT - 8} y2={bottom} strokeWidth={1.5} className="stroke-red-600" />
-            <text aria-hidden="true" x={scale.mid(today)} y={layout.height - 1} textAnchor="middle" className="fill-red-600 text-[10px] font-medium">Today</text>
+            <text aria-hidden="true" x={scale.mid(today)} y={layout.height - 1} textAnchor="middle" className="fill-red-700 text-xs dark:fill-red-400 font-medium">Today</text>
           </g>
         )}
         {preview && previewAnchor && (
-          <text aria-hidden="true" x={Math.min(previewAnchor.left, WIDTH - PAD - 150)} y={previewAnchor.y - ROW / 2 - 1} className="pointer-events-none fill-ink text-[10px] font-medium dark:fill-paper">
+          <text aria-hidden="true" x={Math.min(previewAnchor.left, WIDTH - PAD - 150)} y={previewAnchor.y - ROW / 2 - 1} className="pointer-events-none fill-ink text-xs font-medium dark:fill-paper">
             {datesInWords(preview.dates, today)}
           </text>
         )}

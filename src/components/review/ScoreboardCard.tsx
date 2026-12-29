@@ -10,7 +10,7 @@ const shortDay = (date: string): string => SHORT_DAYS[new Date(`${date}T00:00:00
 export function ScoreboardCard({ board }: { board: Scoreboard }) {
   const numbers: [string, string][] = [
     ['Outcomes shipped', `${board.outcomes.shipped} of ${board.outcomes.total}`],
-    ['Must Ships shipped', `${board.mustShips.shipped} of ${board.mustShips.total}`],
+    ['Daily picks finished', `${board.mustShips.shipped} of ${board.mustShips.total}`],
     ['Deep work', deepWorkLabel(board.deepWorkMinutes)],
     ['Rolled forward', String(board.rolledForward)],
     ['Killed', String(board.killed)],
@@ -28,7 +28,7 @@ export function ScoreboardCard({ board }: { board: Scoreboard }) {
       </dl>
       <ol aria-label="Day strip" className="flex flex-wrap gap-2">
         {board.strip.map((day) => (
-          <li key={day.date} className="rounded-lg border border-line px-2.5 py-1 text-sm dark:border-ink-muted">
+          <li key={day.date} className="rounded-lg border border-line px-2.5 py-1 text-sm dark:border-edge">
             {shortDay(day.date)} · {day.status ? MUST_SHIP_STATUS_LABELS[day.status] : 'None'}
           </li>
         ))}

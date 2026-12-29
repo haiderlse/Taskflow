@@ -8,9 +8,9 @@ const FRIENDLY: Partial<Record<ApiError['code'], string>> = {
   NETWORK: 'the local API is not reachable',
   WEEK_FULL: 'this week already has three outcomes',
   CONSTRAINT: 'that conflicts with saved data',
-  DAY_TAKEN: 'that day already has a Must Ship',
+  DAY_TAKEN: 'that day already has its one thing',
   SLOT_LIMIT: 'a day holds at most two secondary tasks',
-  SHUTDOWN_NOT_READY: "grade today's Must Ship first",
+  SHUTDOWN_NOT_READY: "say how today's one thing went first",
   REVIEW_NOT_READY: 'grade every outcome first',
 };
 

@@ -37,7 +37,7 @@ export function BoardColumn({ column, folded, onFold, state = null, onDropCard, 
       onDragOver={onDragOver}
       onDragLeave={() => setOver(false)}
       onDrop={onDrop}
-      className={`flex w-[17rem] shrink-0 snap-start flex-col rounded-xl border bg-paper p-2 xl:w-auto xl:min-w-[13rem] xl:flex-1 dark:bg-ink-muted/10 ${over ? 'border-brand ring-2 ring-brand-soft dark:border-paper dark:ring-paper/20' : 'border-line dark:border-ink-muted'}`}
+      className={`flex w-[17rem] shrink-0 snap-start flex-col rounded-xl border bg-paper p-2 xl:w-auto xl:min-w-[13rem] xl:flex-1 dark:bg-wash/10 ${over ? 'border-brand ring-2 ring-brand-soft dark:border-paper dark:ring-paper/20' : 'border-line dark:border-edge'}`}
     >
       <h2 className="px-1 text-sm font-semibold">
         {onFold ? (
@@ -55,7 +55,7 @@ export function BoardColumn({ column, folded, onFold, state = null, onDropCard, 
       </h2>
       {column.note && <p className="px-1 pt-0.5 text-xs text-ink-muted">{column.note}</p>}
       {!folded && (state ?? (
-        <ul className="mt-2 max-h-[70vh] min-h-12 space-y-2 overflow-y-auto pr-0.5">
+        <ul className="relative mt-2 max-h-[70vh] min-h-12 space-y-2 overflow-y-auto pr-0.5">
           {children}
           {column.tasks.length === 0 && <li className="px-1 py-2 text-xs text-ink-muted">Nothing here.</li>}
         </ul>

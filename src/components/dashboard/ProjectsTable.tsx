@@ -7,7 +7,7 @@ import type { PortfolioCard } from '../../shared/exec/recordViews';
 
 const CELL = 'px-2 py-2 align-top';
 /** The last column names what is not set, so an empty cell stays quiet. */
-const none = <span className="text-ink-muted"><span aria-hidden="true">–</span><span className="sr-only">Not set</span></span>;
+const none = <span className="relative text-ink-muted"><span aria-hidden="true">–</span><span className="sr-only">Not set</span></span>;
 const Late = ({ children }: { children: React.ReactNode }) => <span className="text-red-700 dark:text-red-400">{children}, late</span>;
 const tally = ({ done, total }: Tally) => (total === 0 ? none : `${done} of ${total}`);
 

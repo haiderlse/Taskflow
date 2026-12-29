@@ -78,7 +78,7 @@ describe('/plan', () => {
       `/api/exec/weeks/${WEEK_ID}/outcomes`,
       `/api/exec/weeks/${WEEK_ID}/outcomes`,
     ]);
-  });
+  }, 15_000); // It types three whole outcomes, which takes most of the usual five seconds on a busy computer.
 
   it('offers last week\'s open outcomes first, carries one, then moves on', async () => {
     const open = makeOutcome({ title: 'Delivery tracker sent', weekId: '20000000-0000-4000-8000-000000000002', progress: 60 });

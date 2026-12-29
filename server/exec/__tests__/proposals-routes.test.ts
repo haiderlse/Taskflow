@@ -284,4 +284,21 @@ describe('a gate', () => {
     // What is not the decision is still the app's to tidy.
     expect((await app_().patch(`/milestones/${gate.id}`, { title: 'Launch in March?' })).status).toBe(200);
   });
+
+  it('changes nothing when the decision it already has is sent again, on a dropped gate too, whoever added it', async () => {
+    const { projectId } = await eluvo();
+    for (const adder of [app_(), ali]) {
+      for (const decision of [null, 'hold', 'go', 'stop']) {
+        const gate = (await adder.post(`/projects/${projectId}/milestones`, { title: 'Launch?', kind: 'gate' })).body.data;
+        const read = async () => (await ali.get(`/projects/${projectId}/milestones`)).body.data.find((row: { id: string }) => row.id === gate.id);
+        if (decision) await ali.patch(`/milestones/${gate.id}`, { decision, decisionNote: 'Said so' });
+        await ali.patch(`/milestones/${gate.id}`, { status: 'dropped' });
+        const { updatedAt: _before, ...before } = await read();
+        expect(before.status).toBe('dropped');
+        await app_().patch(`/milestones/${gate.id}`, { decision });
+        const { updatedAt: _after, ...after } = await read();
+        expect(after).toEqual(before);
+      }
+    }
+  });
 });

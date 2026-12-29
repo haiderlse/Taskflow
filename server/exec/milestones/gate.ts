@@ -18,12 +18,13 @@ export function standingAfter(current: Milestone, patch: MilestonePatch, now: st
   const isFinal = (decision: Milestone['decision']) => decision !== null && FINAL_DECISIONS.includes(decision);
   const reopened = patch.status !== undefined && !CLOSED_MILESTONE_STATUSES.includes(patch.status) && isFinal(current.decision);
   const decision = patch.decision !== undefined ? patch.decision : reopened ? null : current.decision;
-  const followed = patch.decision === undefined ? current.status : isFinal(decision) ? 'done' : CLOSED_MILESTONE_STATUSES.includes(current.status) ? 'active' : current.status;
+  const changed = decision !== current.decision;
+  // Sending the decision it already has moves nothing: the approval gate sees no change in that, so there must be none.
+  const followed = patch.decision === undefined || !changed ? current.status : isFinal(decision) ? 'done' : CLOSED_MILESTONE_STATUSES.includes(current.status) ? 'active' : current.status;
   const status = patch.status ?? followed;
   if ((status === 'done') !== isFinal(decision) && status !== 'dropped') {
     throw refuse('a gate is closed by its decision: send decision go or stop to close it, or hold to keep it open');
   }
   if (decision === null) return { kind, status, decision, decisionNote: '', decidedAt: null };
-  const changed = decision !== current.decision;
   return { kind, status, decision, decisionNote: patch.decisionNote ?? (changed ? '' : current.decisionNote), decidedAt: changed ? now : current.decidedAt };
 }

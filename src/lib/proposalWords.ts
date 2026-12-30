@@ -50,17 +50,18 @@ const APPS: Record<string, string> = { chatgpt: 'ChatGPT' };
 const RESERVED = new Set([OWNER, 'you']);
 
 /**
- * `app:chatgpt-connector` is ChatGPT. The host and port a connection adds say nothing to a reader,
- * but its number stays, so two connections of one app can be told apart. An app chooses its own
+ * `app:chatgpt-connector` is ChatGPT. A program on this computer keeps its host and port,
+ * and a second connection its number, so none of them passes for the app whose name it uses. An app chooses its own
  * name, so only the owner's own actor is ever "You".
  */
 export function actorName(actor: string): string {
   if (actor === OWNER) return 'You';
   const raw = actor.replace(/^app:/, '');
-  const [, base, number] = raw.match(/^(.*?)(?:-localhost(?:-\d+)?)?(?:-connector(?:-(\d+))?)?$/) ?? [raw, raw];
+  const [, base, port, number] = raw.match(/^(.*?)(?:-(localhost(?:-\d+)?))?(?:-connector(?:-(\d+))?)?$/) ?? [raw, raw];
   if (base === '' || RESERVED.has(base.toLowerCase().split(/[-_ ]/)[0])) return `App “${raw}”`;
   const name = APPS[base] ?? base.replace(/[-_]+/g, ' ').replace(/^./, (first) => first.toUpperCase());
-  return number ? `${name} (${number})` : name;
+  const rest = [port?.replace('-', ' '), number].filter(Boolean).join(', ');
+  return rest ? `${name} (${rest})` : name;
 }
 
 function valueWords(field: string, value: unknown, names: ProposalView['names'], today: string): unknown {

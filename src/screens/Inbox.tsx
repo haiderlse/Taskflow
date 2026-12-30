@@ -13,6 +13,7 @@ import { SchedulePanel } from '../components/inbox/SchedulePanel';
 import { ProjectPicker } from '../components/inbox/ProjectPicker';
 import { useInboxKeys, type InboxAction } from '../components/inbox/useInboxKeys';
 import { movedTo, useTakeBack, wasDeleted } from '../components/tasks/useTakeBack';
+import { inboxSplit } from '../shared/exec/allTasks';
 import { scheduleStatus, tomorrowFrom } from '../lib/inboxRules';
 import { toCalendarDate } from '../shared/exec/dates';
 import { localClock } from '../shared/exec/time';
@@ -41,6 +42,7 @@ export default function Inbox() {
   const undoOf = useTakeBack();
 
   const items = tasks.data ?? [];
+  const split = inboxSplit(items);
   const now = new Date();
   const today = settings.data ? localClock(now, settings.data.timezone).date : toCalendarDate(now);
   const weekStartDay = settings.data?.weekStartDay ?? 0;
@@ -81,8 +83,8 @@ export default function Inbox() {
     ) : null;
 
   return (
-    <ScreenShell title="Inbox">
-      <div role="tablist" aria-label="Which list" className="flex gap-1 border-b border-line dark:border-ink-muted">
+    <ScreenShell title="Inbox" subtitle="Things that came in and need a decision. Choose for the open one and the next opens.">
+      <div role="tablist" aria-label="Which list" className="flex gap-1 border-b border-line dark:border-edge">
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => { setTab(t.id); setPanel(null); setSelected(0); }} className={tabClass(tab === t.id)}>
             {t.label}
@@ -93,13 +95,16 @@ export default function Inbox() {
       {!tasks.data && !tasks.isError && <Loading what={parked ? 'the parked items' : 'the inbox'} lines={4} />}
       {tasks.data && (
         <>
-          <p className="text-ink-muted">{parked ? `${items.length} parked` : `${items.length} to process`}</p>
+          <p className="text-sm text-ink-muted">
+            <span className="font-medium text-ink dark:text-paper">{parked ? `${items.length} parked` : `${items.length} to decide`}</span>
+            {!parked && split.inProjects > 0 && `. ${split.inProjects} already have a project, so Tasks lists them under it; the other ${split.loose} are under Inbox there.`}
+          </p>
           {items.length === 0 ? (
             <EmptyState title={parked ? 'Nothing parked for later.' : 'Inbox zero.'}>
-              {parked ? 'Items you park with Later, or schedule beyond this week, wait here.' : 'Everything captured has been decided. Add task (or the C key) captures the next one.'}
+              {parked ? 'What you put off with Later, or schedule beyond this week, waits here.' : 'Everything has been decided. What you add, and what arrives from mail and other apps, waits here until you say where it goes.'}
             </EmptyState>
           ) : (
-            <InboxList label={parked ? 'Later' : 'Inbox'} tasks={items} selected={selected} now={now} panel={panel && form ? { taskId: panel.task.id, node: form } : null} onSelect={(index) => { if (index !== selected) setPanel(null); setSelected(index); }} onAction={act} />
+            <InboxList label={parked ? 'Later' : 'Inbox'} tasks={items} selected={selected} now={now} today={today} panel={panel && form ? { taskId: panel.task.id, node: form } : null} onSelect={(index) => { if (index !== selected) setPanel(null); setSelected(index); }} onAction={act} />
           )}
         </>
       )}

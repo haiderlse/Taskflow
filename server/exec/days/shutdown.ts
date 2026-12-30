@@ -12,7 +12,7 @@ export function shutDown(db: Database.Database, date: string, now: string, weekS
   db.transaction(() => {
     if (db.prepare('SELECT shutdown_at FROM days WHERE date = ?').pluck().get(date)) return;
     const status = db.prepare("SELECT status FROM must_ships WHERE date = ? AND context = 'work'").pluck().get(date);
-    if (status === 'planned') throw new ApiError(409, 'SHUTDOWN_NOT_READY', "grade today's Must Ship before closing the day");
+    if (status === 'planned') throw new ApiError(409, 'SHUTDOWN_NOT_READY', "say how today's one thing went before closing the day");
     const live = db.prepare('SELECT id FROM deep_work_blocks WHERE date = ? AND started_at IS NOT NULL AND ended_at IS NULL').pluck().all(date) as string[];
     for (const id of live) finishBlock(db, id, { result: 'abandoned', notes: '' }, now);
     db.prepare(

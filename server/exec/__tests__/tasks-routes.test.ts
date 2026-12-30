@@ -166,7 +166,7 @@ describe('DELETE /api/exec/tasks/:id', () => {
     expect(deleted.body).toEqual({ success: true, data: { id: inbox.id } });
     const refused = await request(app).delete(`/api/exec/tasks/${later.id}`);
     expect(refused.status).toBe(409);
-    expect(refused.body).toEqual({ success: false, error: 'only an inbox item can be deleted; kill it instead', code: 'DELETE_NOT_ALLOWED' });
+    expect(refused.body).toEqual({ success: false, error: 'only an inbox item can be deleted; drop it instead', code: 'DELETE_NOT_ALLOWED' });
     expect((await request(app).delete('/api/exec/tasks/missing')).status).toBe(404);
   });
 });

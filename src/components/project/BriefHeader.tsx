@@ -1,13 +1,12 @@
 import { useState } from 'react';
-import { RagBadge } from '../RagBadge';
 import { BriefForm } from './BriefForm';
+import { SuccessCriteria } from './SuccessCriteria';
+import { formatDay } from '../../shared/exec/dates';
 import { SECONDARY, LINK } from '../ui';
-import { useAreaNames } from '../../api/areas';
-import { PROJECT_STATUS_LABELS } from '../../lib/labels';
 import { briefMarkdownHref, type WithReason } from '../../api/record';
 import type { Link as ProjectLink, Project, ProjectPatch } from '../../shared/exec/schemas';
 
-type Props = { project: Project; pending: boolean; onSave: (patch: WithReason<ProjectPatch>, done: () => void) => void };
+type Props = { project: Project; today: string; /** What the project has not set yet. */ gaps?: readonly string[]; pending: boolean; onSave: (patch: WithReason<ProjectPatch>, done: () => void) => void };
 
 const isWeb = (url: string) => /^https?:\/\//i.test(url);
 
@@ -29,11 +28,8 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-const notSet = <span className="text-ink-muted">Not set</span>;
-
-/** The top of the project page: the brief an agent reads, shown for a person and editable in place. */
-export function BriefHeader({ project, pending, onSave }: Props) {
-  const areaNames = useAreaNames();
+/** The brief an agent reads, shown for a person and editable in place. What is not set is not drawn, only named once below. */
+export function BriefHeader({ project, today, gaps = [], pending, onSave }: Props) {
   const [editing, setEditing] = useState(false);
   if (editing) {
     return (
@@ -42,31 +38,36 @@ export function BriefHeader({ project, pending, onSave }: Props) {
       </section>
     );
   }
+  const late = project.targetDate !== null && project.targetDate < today && project.status === 'active';
+  const dates = [
+    project.startDate ? `starts ${formatDay(project.startDate, today)}` : '',
+    project.targetDate ? `target ${formatDay(project.targetDate, today)}${late ? ' (passed)' : ''}` : '',
+  ].filter(Boolean).join(', ');
+  const rows: { label: string; body: React.ReactNode }[] = [
+    { label: 'Vision', body: project.vision },
+    { label: 'Goal', body: project.goal },
+    { label: 'Why', body: project.why },
+    { label: 'Success', body: project.successCriteria.length > 0 && <SuccessCriteria criteria={project.successCriteria} pending={pending} onChange={(successCriteria) => onSave({ successCriteria }, () => undefined)} /> },
+    { label: 'Owner', body: project.ownerName },
+    { label: 'Dates', body: dates },
+    { label: 'People', body: project.people.map((person) => (person.role ? `${person.name} (${person.role})` : person.name)).join(', ') },
+    {
+      label: 'Links',
+      body: project.links.length > 0 && (
+        <ul className="flex flex-wrap gap-x-4 gap-y-1">
+          {project.links.map((link) => <li key={`${link.label} ${link.url}`}><LinkItem link={link} /></li>)}
+        </ul>
+      ),
+    },
+  ].filter((row) => Boolean(row.body));
   return (
     <section aria-label="Brief" className="space-y-3">
+      {rows.length > 0 && <dl className="space-y-2">{rows.map((row) => <Row key={row.label} label={row.label}>{row.body}</Row>)}</dl>}
+      {gaps.length > 0 && <p className="text-sm text-ink-muted">Still to set: {gaps.join(', ')}.</p>}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <RagBadge rag={project.rag} />
-        <span className="text-sm">{areaNames[project.area]}</span>
-        {project.status !== 'active' && <span className="text-sm text-ink-muted">{PROJECT_STATUS_LABELS[project.status]}</span>}
-        <span className="flex-1" />
-        <a href={briefMarkdownHref(project.id)} target="_blank" rel="noreferrer" className={`${LINK} text-sm`}>Brief as markdown</a>
         <button type="button" onClick={() => setEditing(true)} className={SECONDARY}>Edit brief</button>
+        <a href={briefMarkdownHref(project.id)} target="_blank" rel="noreferrer" className={`${LINK} text-sm`}>Brief as markdown</a>
       </div>
-      <dl className="space-y-1.5">
-        <Row label="Goal">{project.goal || notSet}</Row>
-        <Row label="Why">{project.why || notSet}</Row>
-        <Row label="Next move">{project.nextMove || notSet}</Row>
-        <Row label="People">
-          {project.people.length === 0 ? notSet : project.people.map((person) => (person.role ? `${person.name} (${person.role})` : person.name)).join(', ')}
-        </Row>
-        <Row label="Links">
-          {project.links.length === 0 ? notSet : (
-            <ul className="flex flex-wrap gap-x-4 gap-y-1">
-              {project.links.map((link) => <li key={`${link.label} ${link.url}`}><LinkItem link={link} /></li>)}
-            </ul>
-          )}
-        </Row>
-      </dl>
     </section>
   );
 }

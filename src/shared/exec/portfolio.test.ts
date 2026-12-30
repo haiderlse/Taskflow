@@ -14,10 +14,10 @@ describe('daysBetween and formatDay', () => {
     expect(daysBetween('2026-12-13', '2026-12-10')).toBe(-3);
   });
 
-  it('writes a date as Thu 17 Dec and adds the year only when it differs', () => {
+  it('writes a date as Thu 17 Dec and adds the year only when it is far off, and says Today for the day itself', () => {
     expect(formatDay('2026-12-17')).toBe('Thu 17 Dec');
     expect(formatDay('2026-12-17', TODAY)).toBe('Thu 17 Dec');
-    expect(formatDay('2027-01-04', TODAY)).toBe('Mon 4 Jan 2027');
+    expect(formatDay('2027-01-04', TODAY)).toBe('Mon 4 Jan');
   });
 });
 

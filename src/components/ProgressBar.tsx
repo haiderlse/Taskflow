@@ -13,7 +13,7 @@ export function ProgressBar({ label, done, total }: Props) {
         aria-valuemax={total}
         aria-valuenow={done}
         aria-valuetext={text}
-        className="h-1.5 min-w-16 flex-1 overflow-hidden rounded-full bg-line dark:bg-ink-muted"
+        className="h-1.5 min-w-16 flex-1 overflow-hidden rounded-full bg-line dark:bg-edge"
       >
         <div className="h-full rounded-full bg-ink dark:bg-paper" style={{ width: `${percent}%` }} />
       </div>

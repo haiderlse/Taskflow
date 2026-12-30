@@ -133,8 +133,8 @@ describe('a task and its milestone', () => {
   it('takes a milestone of its own project and refuses one of another, saying what to send', () => {
     const mine = project('Mine');
     const theirs = project('Theirs');
-    const m1 = createMilestone(db, mine.id, { title: 'M1', definitionOfDone: '', startDate: null, dueDate: null, status: 'planned' }, T0)!;
-    const m2 = createMilestone(db, theirs.id, { title: 'M2', definitionOfDone: '', startDate: null, dueDate: null, status: 'planned' }, T0)!;
+    const m1 = createMilestone(db, mine.id, { title: 'M1', definitionOfDone: '', startDate: null, dueDate: null, status: 'planned', kind: 'milestone', ownerName: null }, T0)!;
+    const m2 = createMilestone(db, theirs.id, { title: 'M2', definitionOfDone: '', startDate: null, dueDate: null, status: 'planned', kind: 'milestone', ownerName: null }, T0)!;
     const task = capture();
 
     expect(() => patchTask(db, task.id, { milestoneId: m1.id }, T1)).toThrow(/belongs to another project/);
@@ -147,7 +147,7 @@ describe('a task and its milestone', () => {
   it('leaves its milestone when it moves to another project, logged as one move', () => {
     const mine = project('Mine');
     const theirs = project('Theirs');
-    const m1 = createMilestone(db, mine.id, { title: 'M1', definitionOfDone: '', startDate: null, dueDate: null, status: 'planned' }, T0)!;
+    const m1 = createMilestone(db, mine.id, { title: 'M1', definitionOfDone: '', startDate: null, dueDate: null, status: 'planned', kind: 'milestone', ownerName: null }, T0)!;
     const task = capture();
     patchTask(db, task.id, { projectId: mine.id, milestoneId: m1.id }, T1);
     expect(patchTask(db, task.id, { projectId: theirs.id }, T2)).toMatchObject({ projectId: theirs.id, milestoneId: null });

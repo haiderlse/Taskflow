@@ -41,7 +41,7 @@ describe('shutDown', () => {
     expect(refusal(() => shutDown(db, DATE, CLOSE, 0))).toMatchObject({
       status: 409,
       code: 'SHUTDOWN_NOT_READY',
-      message: "grade today's Must Ship before closing the day",
+      message: "say how today's one thing went before closing the day",
     });
     expect(db.prepare('SELECT COUNT(*) FROM days').pluck().get()).toBe(0);
   });

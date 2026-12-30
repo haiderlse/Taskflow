@@ -32,8 +32,8 @@ export function AddTaskForm({ project, milestoneId, label }: Props) {
     );
   };
   return (
-    <form onSubmit={submit} className="group/add flex items-center gap-1 rounded-lg pr-2 focus-within:bg-paper dark:focus-within:bg-ink-muted/15">
-      <span aria-hidden="true" className="ml-0.5 flex h-9 w-9 shrink-0 items-center justify-center text-ink-muted/70 max-md:h-10 max-md:w-10">
+    <form onSubmit={submit} className="group/add flex items-center gap-1 rounded-lg pr-2 focus-within:bg-paper dark:focus-within:bg-wash/15">
+      <span aria-hidden="true" className="ml-0.5 flex h-9 w-9 shrink-0 items-center justify-center text-ink-muted max-md:h-10 max-md:w-10">
         <Icon name="plus" className="h-4 w-4" />
       </span>
       <input

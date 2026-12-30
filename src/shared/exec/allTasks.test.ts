@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { dueNow, filterCounts, groupOpenTasks, matchesFilter, matchesSearch, statusLabel, type WeekSpan } from './allTasks';
+import { dueNow, filterCounts, groupOpenTasks, inboxSplit, matchesFilter, matchesSearch, statusLabel, type WeekSpan } from './allTasks';
 import { makeTask } from '../../test/fixtures';
 
 // Friday 18 December 2026; the week runs Sunday 13 to Saturday 19.
@@ -123,5 +123,12 @@ describe('dueNow and statusLabel', () => {
     expect(statusLabel(makeTask({ status: 'later' }))).toBe('Later');
     expect(statusLabel(makeTask({ status: 'waiting', ownerName: 'Fahad' }))).toBe('Waiting on Fahad');
     expect(statusLabel(makeTask({ status: 'delegated', ownerName: 'Arqam' }))).toBe('With Arqam');
+  });
+});
+
+describe('inboxSplit', () => {
+  it('counts what is undecided, and how much of it already sits in a project', () => {
+    const tasks = [makeTask(), makeTask({ projectId: P.supply }), makeTask({ projectId: P.eluvo }), makeTask({ status: 'later' })];
+    expect(inboxSplit(tasks)).toEqual({ total: 3, inProjects: 2, loose: 1 });
   });
 });

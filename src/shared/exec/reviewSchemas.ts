@@ -56,7 +56,7 @@ export const outcomeReviewSchema = z
       return;
     }
     if (body.reason === undefined) issue('reason', 'a partial or missed outcome needs a reason');
-    if (body.disposition === undefined) issue('disposition', 'choose roll, reschedule, delegate or kill');
+    if (body.disposition === undefined) issue('disposition', 'choose roll, reschedule, delegate or drop');
     if ((body.disposition === 'reschedule') !== (body.date !== undefined)) issue('date', 'a reschedule, and only a reschedule, takes a date');
     const delegating = body.disposition === 'delegate';
     if (delegating && (body.owner === undefined || body.followUpDate === undefined)) issue('owner', 'a delegation needs an owner and a follow-up date');

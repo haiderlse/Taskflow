@@ -31,7 +31,7 @@ describe('POST /api/exec/outcomes/:id/review', () => {
     expect(bad.status).toBe(400);
     expect(bad.body.details).toEqual([
       { path: 'reason', message: 'a partial or missed outcome needs a reason' },
-      { path: 'disposition', message: 'choose roll, reschedule, delegate or kill' },
+      { path: 'disposition', message: 'choose roll, reschedule, delegate or drop' },
     ]);
     const missing = await request(app).post(`/api/exec/outcomes/${MISSING}/review`).send({ grade: 'done' });
     expect(missing.status).toBe(404);

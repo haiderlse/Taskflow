@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { Task } from '../../shared/exec/schemas';
 import { ERROR_TEXT, FIELD, LABEL, PRIMARY, QUIET } from '../ui';
+import { DateField } from '../DateField';
 
 export type DelegateFields = { ownerName: string; expectedOutput: string | null; followUpDate: string };
 type Props = { task: Task; defaultFollowUp: string; onSubmit: (fields: DelegateFields) => void; onCancel: () => void };
@@ -27,7 +28,7 @@ export function DelegatePanel({ task, defaultFollowUp, onSubmit, onCancel }: Pro
   };
 
   return (
-    <form aria-label={`Delegate ${task.title}`} onSubmit={submit} onKeyDown={(event) => event.key === 'Escape' && onCancel()} className="space-y-3 rounded-xl border border-line bg-paper-raised p-4 dark:border-ink-muted dark:bg-ink">
+    <form aria-label={`Delegate ${task.title}`} onSubmit={submit} onKeyDown={(event) => event.key === 'Escape' && onCancel()} className="space-y-3 rounded-xl border border-line bg-paper-raised p-4 dark:border-edge dark:bg-ink">
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
         <div className="space-y-1">
           <label className={LABEL} htmlFor="delegate-owner">Owner</label>
@@ -35,7 +36,7 @@ export function DelegatePanel({ task, defaultFollowUp, onSubmit, onCancel }: Pro
         </div>
         <div className="space-y-1">
           <label className={LABEL} htmlFor="delegate-follow-up">Follow up on</label>
-          <input id="delegate-follow-up" type="date" value={followUpDate} onChange={(e) => { setFollowUpDate(e.target.value); setError(null); }} className={FIELD} />
+          <DateField id="delegate-follow-up" value={followUpDate} onChange={(e) => { setFollowUpDate(e.target.value); setError(null); }} className={FIELD} />
         </div>
       </div>
       <div className="space-y-1">

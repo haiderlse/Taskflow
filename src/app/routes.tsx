@@ -1,7 +1,6 @@
 import { lazy, Suspense } from 'react';
 import type { RouteObject } from 'react-router-dom';
 import { Shell } from './Shell';
-import { FullScreen } from './FullScreen';
 import { Loading } from '../components/Loading';
 import Today from '../screens/Today';
 import Week from '../screens/Week';
@@ -9,13 +8,16 @@ import Inbox from '../screens/Inbox';
 import AllTasks from '../screens/AllTasks';
 import Portfolio from '../screens/Portfolio';
 import Timeline from '../screens/Timeline';
+import ProjectGantt from '../screens/ProjectGantt';
 import ProjectDetail from '../screens/ProjectDetail';
 import Review from '../screens/Review';
+import Dashboard from '../screens/Dashboard';
 import Proposals from '../screens/Proposals';
 import People from '../screens/People';
 import PersonDetail from '../screens/PersonDetail';
 import Notes from '../screens/Notes';
 import ProjectCanvases from '../screens/ProjectCanvases';
+import Goals from '../screens/Goals';
 import Focus from '../screens/Focus';
 import Shutdown from '../screens/Shutdown';
 import Plan from '../screens/Plan';
@@ -52,19 +54,17 @@ export const routes: RouteObject[] = [
       { path: 'canvas', element: canvas },
       { path: 'canvas/areas/:area', element: canvas },
       { path: 'canvas/projects', element: <ProjectCanvases /> },
+      { path: 'projects/:id/gantt', element: <ProjectGantt /> },
+      { path: 'goals', element: <Goals /> },
       { path: 'review', element: <Review /> },
+      { path: 'dashboard', element: <Dashboard /> },
+      { path: 'focus', element: <Focus /> },
+      { path: 'shutdown', element: <Shutdown /> },
+      { path: 'plan', element: <Plan /> },
+      { path: 'capture', element: <Capture /> },
       { path: 'proposals', element: <Proposals /> },
       { path: 'settings', element: <SettingsScreen /> },
       { path: '*', element: <NotFound /> },
-    ],
-  },
-  {
-    element: <FullScreen />,
-    children: [
-      { path: '/focus', element: <Focus /> },
-      { path: '/shutdown', element: <Shutdown /> },
-      { path: '/plan', element: <Plan /> },
-      { path: '/capture', element: <Capture /> },
     ],
   },
   {

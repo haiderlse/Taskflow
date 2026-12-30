@@ -65,6 +65,6 @@ export function deepWorkLabel(minutes: number): string {
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
 }
 
-/** The week in one line: "1 of 3 outcomes · 2 of 5 Must Ships · 1 h 30 min deep work". */
+/** The week in one line: "1 of 3 outcomes · 2 of 5 daily picks · 1 h 30 min deep work". */
 export const scoreLine = (board: Scoreboard): string =>
-  `${board.outcomes.shipped} of ${board.outcomes.total} outcomes · ${board.mustShips.shipped} of ${board.mustShips.total} Must Ships · ${deepWorkLabel(board.deepWorkMinutes)} deep work`;
+  `${board.outcomes.shipped} of ${board.outcomes.total} outcomes · ${board.mustShips.shipped} of ${board.mustShips.total} daily picks · ${deepWorkLabel(board.deepWorkMinutes)} deep work`;

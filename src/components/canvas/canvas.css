@@ -179,3 +179,10 @@
     transition: none;
   }
 }
+
+.canvas-flow .react-flow__attribution,
+.canvas-flow .react-flow__attribution a {
+  font-size: 12px;
+  color: var(--color-ink-muted);
+  background: transparent;
+}

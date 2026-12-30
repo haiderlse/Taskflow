@@ -1,3 +1,4 @@
+import { GATE_DECISION_LABELS, isGate } from './structure';
 import { CARD_WIDTH, TITLE_BAR, type Box, type Point } from './canvas';
 import { SEGMENT_TITLE_MAX, THOUGHT_MAX, type CardState } from './canvasSchemas';
 import { formatDay } from './dates';
@@ -104,17 +105,18 @@ export function taskState(task: Task, today: string): CardState {
 }
 
 export function milestoneState(milestone: Milestone, tasks: readonly Task[], today: string): CardState {
+  if (milestone.status === 'done' && milestone.decision) return { label: GATE_DECISION_LABELS[milestone.decision], tone: 'done' };
   if (milestone.status === 'done') return { label: 'Done', tone: 'done' };
   if (milestone.status === 'dropped') return { label: 'Dropped', tone: 'done' };
   const { done, total } = milestoneProgress(milestone, [...tasks]);
   const late = milestone.dueDate !== null && milestone.dueDate < today;
   const due = milestone.dueDate ? `${late ? 'Late, was due' : 'Due'} ${formatDay(milestone.dueDate, today)}` : '';
-  const parts = [due, total > 0 ? `${done} of ${total} done` : ''].filter(Boolean);
+  const parts = [milestone.decision ? GATE_DECISION_LABELS[milestone.decision] : '', due, total > 0 ? `${done} of ${total} done` : ''].filter(Boolean);
   return { label: parts.join(', ') || 'No date', tone: late ? 'late' : 'plain' };
 }
 
 export const taskItem = (task: Task, today: string): MapItem => ({ source: `task:${task.id}`, text: task.title, live: taskState(task, today) });
-export const milestoneItem = (milestone: Milestone, tasks: readonly Task[], today: string): MapItem => ({ source: `milestone:${milestone.id}`, text: milestone.title, live: milestoneState(milestone, tasks, today) });
+export const milestoneItem = (milestone: Milestone, tasks: readonly Task[], today: string): MapItem => ({ source: `milestone:${milestone.id}`, text: isGate(milestone) ? `Gate: ${milestone.title}` : milestone.title, live: milestoneState(milestone, tasks, today) });
 
 const BLUE = '#4573d2';
 const YELLOW = '#f1bd6c';

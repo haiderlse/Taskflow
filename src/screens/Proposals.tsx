@@ -9,6 +9,8 @@ import { useApproveProposal, useProposals, useRejectProposal } from '../api/acce
 import { useSettings } from '../api/settings';
 import { useReportError } from '../api/errors';
 import { formatStamp } from '../lib/recordText';
+import { useToday } from '../lib/useToday';
+import { readable } from '../lib/proposalWords';
 import type { ProposalView } from '../shared/exec/accessSchemas';
 
 const DEFAULT_ZONE = 'Asia/Karachi';
@@ -85,7 +87,7 @@ function PendingRow({ proposal, timeZone }: { proposal: ProposalView; timeZone: 
             </div>
           </form>
         ) : (
-          <div className="flex gap-2 border-t border-line pt-3 dark:border-ink-muted">
+          <div className="flex gap-2 border-t border-line pt-3 dark:border-edge">
             <button type="button" aria-label={`Approve: ${proposal.summary}`} disabled={busy} onClick={onApprove} className={PRIMARY}>Approve</button>
             <button type="button" aria-label={`Reject: ${proposal.summary}`} disabled={busy} onClick={() => setRejecting(true)} className={SECONDARY}>Reject</button>
           </div>
@@ -117,9 +119,11 @@ export default function Proposals() {
   const proposals = useProposals('pending');
   const recent = useProposals();
   const timeZone = useSettings().data?.timezone ?? DEFAULT_ZONE;
-  const pending = (proposals.data ?? []).filter((proposal) => proposal.status === 'pending').sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const { today } = useToday();
+  const inWords = (proposal: ProposalView): ProposalView => readable(proposal, today);
+  const pending = (proposals.data ?? []).filter((proposal) => proposal.status === 'pending').sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(inWords);
   // What was decided reads newest first, as the API lists it.
-  const decided = (recent.data ?? []).filter((proposal) => proposal.status !== 'pending').slice(0, DECIDED_SHOWN);
+  const decided = (recent.data ?? []).filter((proposal) => proposal.status !== 'pending').slice(0, DECIDED_SHOWN).map(inWords);
   return (
     <ScreenShell title="Proposals" subtitle="Changes other apps asked for. Each one waits for your yes or no, one at a time.">
       {proposals.isError && <LoadError what="the proposals" error={proposals.error} onRetry={() => void proposals.refetch()} />}
@@ -137,7 +141,7 @@ export default function Proposals() {
           {decided.length > 0 && (
             <section aria-label="Decided" className="space-y-2">
               <h2 className={SECTION_TITLE}>Decided</h2>
-              <ul className="divide-y divide-line dark:divide-ink-muted">
+              <ul className="divide-y divide-line dark:divide-edge">
                 {decided.map((proposal) => <DecidedRow key={proposal.id} proposal={proposal} timeZone={timeZone} />)}
               </ul>
             </section>

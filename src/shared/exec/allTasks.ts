@@ -8,11 +8,11 @@ export type TaskFilter = (typeof TASK_FILTERS)[number];
 
 export const FILTER_LABELS: Record<TaskFilter, string> = {
   all: 'All',
-  overdue: 'Overdue',
+  overdue: 'Late',
   today: 'Today',
   this_week: 'This week',
   waiting: 'Waiting',
-  recurring: 'Recurring',
+  recurring: 'Repeating',
   no_project: 'No project',
 };
 
@@ -61,7 +61,7 @@ export function matchesSearch(task: Task, projectName: string, query: string): b
 }
 
 /** Overdue first (the oldest first), then due today, then by date, then the undated by title. */
-const byUrgency = (a: Task, b: Task): number => {
+export const byUrgency = (a: Task, b: Task): number => {
   if (a.dueDate !== null && b.dueDate !== null) return a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : a.title.localeCompare(b.title);
   if (a.dueDate !== null) return -1;
   if (b.dueDate !== null) return 1;
@@ -103,11 +103,21 @@ export function filterCounts(tasks: readonly Task[], today: string, week: WeekSp
   return Object.fromEntries(TASK_FILTERS.map((filter) => [filter, open.filter((task) => matchesFilter(task, filter, today, week)).length])) as Record<TaskFilter, number>;
 }
 
+/**
+ * Why the Inbox and this list count differently. The Inbox holds everything not
+ * decided about; one that already has a project is listed here under it.
+ */
+export function inboxSplit(tasks: readonly Task[]): { total: number; inProjects: number; loose: number } {
+  const undecided = tasks.filter((task) => task.status === 'inbox');
+  const inProjects = undecided.filter((task) => task.projectId !== null).length;
+  return { total: undecided.length, inProjects, loose: undecided.length - inProjects };
+}
+
 /** Open tasks that are overdue or due today, the oldest first. */
 export const dueNow = (tasks: readonly Task[], today: string): Task[] =>
   tasks.filter((task) => isOpen(task) && task.dueDate !== null && task.dueDate <= today).sort(byUrgency);
 
-const STATUS_LABELS: Record<Task['status'], string> = { inbox: 'Inbox', this_week: 'This week', later: 'Later', delegated: 'With', waiting: 'Waiting on', done: 'Done', killed: 'Killed' };
+const STATUS_LABELS: Record<Task['status'], string> = { inbox: 'Inbox', this_week: 'This week', later: 'Later', delegated: 'With', waiting: 'Waiting on', done: 'Done', killed: 'Dropped' };
 
 /** A status in words: "Waiting on Fahad". */
 export const statusLabel = (task: Task): string =>

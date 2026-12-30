@@ -18,6 +18,7 @@ function servePage({ project, brief = makeBrief({ project }), outcomes = [], mus
     if (init?.method && init.method !== 'GET') return json(url.includes('/must-ships') ? makeMustShip() : project, init.method === 'POST' ? 201 : 200);
     if (url.includes('/must-ships')) return mustShips as Response;
     if (url.endsWith('/brief')) return json(brief);
+    if (url.endsWith('/sources')) return json([]);
     if (url.endsWith('/updates')) return json([makeUpdate({ projectId: project.id, kind: 'decision', body: 'Taskflow replaces Asana' })]);
     if (url.includes('/history')) return json({ events: [], names: {} });
     return json({ project, outcomes, tasks: [] });
@@ -38,18 +39,19 @@ const eluvo = () =>
   });
 
 describe('/projects/:id', () => {
-  it('shows the brief at the top: RAG, area, goal, why, next move, people and links', async () => {
+  it('shows the status and the next step on top, and the brief under About', async () => {
     const project = eluvo();
     servePage({ project });
-    renderRoute(`/projects/${project.id}`);
+    renderRoute(`/projects/${project.id}?tab=about`);
     expect(await screen.findByRole('heading', { level: 1, name: 'Eluvo' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'All projects' })).toHaveAttribute('href', '/projects');
+    const top = screen.getByRole('region', { name: 'Where it stands' });
+    expect(within(top).getByText('Amber')).toBeInTheDocument();
+    expect(top).toHaveTextContent('Partner');
+    expect(top).toHaveTextContent('Next: Kiran signs off the wording');
     const brief = screen.getByRole('region', { name: 'Brief' });
-    expect(within(brief).getByText('Amber')).toBeInTheDocument();
-    expect(brief).toHaveTextContent('Partner');
     expect(brief).toHaveTextContent('Open to the public');
     expect(brief).toHaveTextContent('The pilot proves the model');
-    expect(brief).toHaveTextContent('Kiran signs off the wording');
     expect(brief).toHaveTextContent('Kiran (partner, coach)');
     const live = within(brief).getByRole('link', { name: 'live' });
     expect(live).toHaveAttribute('href', 'https://eluvo.theclarus.org');
@@ -60,19 +62,21 @@ describe('/projects/:id', () => {
     expect(within(brief).getByRole('link', { name: 'Brief as markdown' })).toHaveAttribute('href', `/api/exec/projects/${project.id}/brief?format=md`);
   });
 
-  it('says what is not set on an empty project', async () => {
+  it('draws nothing that is not set, and names it once', async () => {
     const project = makeProject({ name: 'Scout' });
     servePage({ project });
-    renderRoute(`/projects/${project.id}`);
+    renderRoute(`/projects/${project.id}?tab=about`);
     const brief = await screen.findByRole('region', { name: 'Brief' });
-    expect(within(brief).getAllByText('Not set')).toHaveLength(5);
-    expect(within(brief).getByText('No RAG')).toBeInTheDocument();
+    expect(within(brief).queryByText('Not set')).toBeNull();
+    expect(within(brief).queryByText('Goal')).toBeNull();
+    expect(within(brief).getByText('Still to set: vision, goal, success criteria, owner, target date, milestones, gates.')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Where it stands' })).getByText('No RAG')).toBeInTheDocument();
   });
 
   it('edits the brief in place and sends only what changed, with the reason for a RAG change', async () => {
     const project = eluvo();
     const calls = servePage({ project });
-    renderRoute(`/projects/${project.id}`);
+    renderRoute(`/projects/${project.id}?tab=about`);
     await userEvent.click(await screen.findByRole('button', { name: 'Edit brief' }));
     const form = screen.getByRole('form', { name: 'Edit brief' });
     expect(within(form).queryByLabelText(/Why the RAG changed/)).toBeNull();
@@ -106,7 +110,7 @@ describe('/projects/:id', () => {
   it('refuses a link that is not a web address or a folder, and sends nothing', async () => {
     const project = eluvo();
     const calls = servePage({ project });
-    renderRoute(`/projects/${project.id}`);
+    renderRoute(`/projects/${project.id}?tab=about`);
     await userEvent.click(await screen.findByRole('button', { name: 'Edit brief' }));
     const links = screen.getByLabelText(/^Links/);
     await userEvent.clear(links);
@@ -119,7 +123,7 @@ describe('/projects/:id', () => {
   it('closes the form without a request when nothing changed, and Cancel drops the edits', async () => {
     const project = eluvo();
     const calls = servePage({ project });
-    renderRoute(`/projects/${project.id}`);
+    renderRoute(`/projects/${project.id}?tab=about`);
     await userEvent.click(await screen.findByRole('button', { name: 'Edit brief' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save brief' }));
     expect(screen.queryByRole('form', { name: 'Edit brief' })).toBeNull();
@@ -130,7 +134,7 @@ describe('/projects/:id', () => {
     expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
   });
 
-  it('shows milestones with their tasks, what is owed, the update log and the outcomes', async () => {
+  it('keeps tasks, plan and everything else on a tab each', async () => {
     const project = eluvo();
     const milestone = makeMilestone({ projectId: project.id, title: 'Coach sign-off', dueDate: '2026-12-18', status: 'active' });
     const owed = makeTask({ projectId: project.id, milestoneId: milestone.id, title: 'Sign off the wording', status: 'waiting', ownerName: 'Kiran' });
@@ -143,13 +147,24 @@ describe('/projects/:id', () => {
     const outcomes = [{ ...makeOutcome({ title: 'Delivery plan confirmed' }), weekStartDate: '2026-09-20' }];
     servePage({ project, brief, outcomes });
     renderRoute(`/projects/${project.id}`);
-    const section = await screen.findByRole('region', { name: 'Coach sign-off' });
-    expect(section).toHaveTextContent('due Fri 18 Dec');
-    expect(within(section).getByText('Sign off the wording')).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Other tasks' })).getByText('Renew the domain')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Other tasks' })).toHaveTextContent('Renew the domain · Monthly on the last day');
-    expect(screen.getByRole('region', { name: 'Owed to me' })).toHaveTextContent('Kiran: Sign off the wording');
-    expect(await within(screen.getByRole('region', { name: 'Updates' })).findByText('Taskflow replaces Asana')).toBeInTheDocument();
+    const tabs = await screen.findByRole('navigation', { name: 'Project pages' });
+    expect(within(tabs).getAllByRole('link').map((link) => link.textContent)).toEqual(['Tasks', 'Plan', 'About', 'Canvas']);
+    expect(within(tabs).getByRole('link', { name: 'Tasks' })).toHaveAttribute('aria-current', 'page');
+    expect(within(tabs).getByRole('link', { name: 'Canvas' })).toHaveAttribute('href', `/projects/${project.id}/canvas`);
+
+    // Tasks: in no milestone, then by milestone, then what others owe, each task once.
+    expect(await screen.findByRole('region', { name: 'Tasks' })).toHaveTextContent('Renew the domainMonthly on the last day');
+    expect(screen.getByRole('region', { name: 'Coach sign-off' })).toHaveTextContent('1 of 2 done');
+    expect(within(screen.getByRole('region', { name: 'Owed to me' })).getByText('Sign off the wording')).toBeInTheDocument();
+    expect(screen.getAllByText('Sign off the wording')).toHaveLength(1);
+
+    await userEvent.click(within(tabs).getByRole('link', { name: 'Plan' }));
+    expect(await screen.findByRole('region', { name: 'Coach sign-off' })).toHaveTextContent('due Fri 18 Dec');
+    expect(screen.getByRole('link', { name: 'Gantt chart' })).toHaveAttribute('href', `/projects/${project.id}/gantt`);
+    expect(screen.queryByRole('region', { name: 'Tasks' })).toBeNull();
+
+    await userEvent.click(within(tabs).getByRole('link', { name: 'About' }));
+    expect(await within(await screen.findByRole('region', { name: 'Updates' })).findByText('Taskflow replaces Asana')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Outcomes' })).getByText('Week 39 · Delivery plan confirmed')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'History' })).toBeInTheDocument();
   });
@@ -157,7 +172,7 @@ describe('/projects/:id', () => {
   it('saves the context when focus leaves it', async () => {
     const project = eluvo();
     const calls = servePage({ project });
-    renderRoute(`/projects/${project.id}`);
+    renderRoute(`/projects/${project.id}?tab=about`);
     const context = await screen.findByRole('textbox', { name: 'Context' });
     expect(context).toHaveValue('Invite code only');
     await userEvent.clear(context);
@@ -171,7 +186,7 @@ describe('/projects/:id', () => {
     stubFetch((url) =>
       url.endsWith('/settings') ? json(SETTINGS) : url.endsWith('/brief') ? failure(500, 'INTERNAL', 'internal server error') : url.includes('/must-ships') || url.endsWith('/updates') ? json([]) : url.includes('/history') ? json({ events: [], names: {} }) : json({ project, outcomes: [], tasks: [] })
     );
-    renderRoute(`/projects/${project.id}`);
+    renderRoute(`/projects/${project.id}?tab=about`);
     expect(await screen.findByText('Could not load milestones and tasks: internal server error')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Brief' })).toHaveTextContent('Open to the public');
   });
@@ -190,15 +205,15 @@ describe('/projects/:id', () => {
     expect(screen.getByRole('link', { name: 'All projects' })).toHaveAttribute('href', '/projects');
   });
 
-  it('lists Must Ship candidates and adds one to the project', async () => {
+  it('lists what waits to be finished and adds one to the project', async () => {
     const project = makeProject({ name: 'Supply plan' });
     const calls = servePage({ project, mustShips: json([makeMustShip({ title: 'Price list approved', date: null, projectId: project.id })]) });
-    renderRoute(`/projects/${project.id}`);
-    const region = await screen.findByRole('region', { name: 'Must Ship candidates' });
+    renderRoute(`/projects/${project.id}?tab=about`);
+    const region = await screen.findByRole('region', { name: 'Things to finish next' });
     expect(await within(region).findByText('Price list approved')).toBeInTheDocument();
     expect(calls.find((c) => c.url.includes('/must-ships'))?.url).toBe(`/api/exec/must-ships?date=none&status=planned&project=${project.id}`);
-    await userEvent.type(within(region).getByLabelText('Must Ship'), 'Delivery tracker sent');
-    await userEvent.click(within(region).getByRole('button', { name: 'Add candidate' }));
+    await userEvent.type(within(region).getByLabelText('One thing to finish'), 'Delivery tracker sent');
+    await userEvent.click(within(region).getByRole('button', { name: 'Add it' }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ title: 'Delivery tracker sent', definitionOfDone: '', outcomeId: null, context: 'work', date: null, projectId: project.id })
     );
@@ -207,19 +222,69 @@ describe('/projects/:id', () => {
   it('says so when the candidates cannot be read instead of showing an empty list', async () => {
     const project = makeProject({ name: 'Supply plan' });
     servePage({ project, mustShips: failure(500, 'INTERNAL', 'internal server error') });
-    renderRoute(`/projects/${project.id}`);
-    const region = await screen.findByRole('region', { name: 'Must Ship candidates' });
+    renderRoute(`/projects/${project.id}?tab=about`);
+    const region = await screen.findByRole('region', { name: 'Things to finish next' });
     expect(await within(region).findByRole('alert')).toHaveTextContent('Could not load candidates: internal server error');
-    expect(within(region).queryByText(/No candidates yet/)).toBeNull();
+    expect(within(region).queryByText(/Nothing waiting/)).toBeNull();
+  });
+
+  it('says which goals the project supports, each linking to Goals, and nothing when it supports none', async () => {
+    const project = eluvo();
+    const goals = [
+      { id: 'c0000000-0000-4000-8000-000000000001', title: 'Launch the Harbour range', status: 'on_track' as const },
+      { id: 'c0000000-0000-4000-8000-000000000002', title: 'Ship the app', status: 'none' as const },
+    ];
+    servePage({ project, brief: makeBrief({ project, goals }) });
+    const first = renderRoute(`/projects/${project.id}?tab=about`);
+    const line = await screen.findByLabelText('Goals this project supports');
+    expect(line).toHaveTextContent('Supports: Launch the Harbour range (on track) · Ship the app');
+    expect(within(line).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/goals', '/goals']);
+    first.unmount();
+    vi.unstubAllGlobals();
+    servePage({ project });
+    renderRoute(`/projects/${project.id}?tab=about`);
+    await screen.findByRole('region', { name: 'Linked notes' });
+    expect(screen.queryByLabelText('Goals this project supports')).toBeNull();
   });
 
   it('lists the notes tied to the project, each opening on the Notes screen', async () => {
     const project = eluvo();
     const note = { id: 'b0000000-0000-4000-8000-0000000000aa', kind: 'decision' as const, title: 'Go with Orchard', date: '2026-12-10' };
     servePage({ project, brief: makeBrief({ project, linkedNotes: [note] }) });
-    renderRoute(`/projects/${project.id}`);
+    renderRoute(`/projects/${project.id}?tab=about`);
     const notes = await screen.findByRole('region', { name: 'Linked notes' });
     expect(within(notes).getByRole('link', { name: 'Go with Orchard' })).toHaveAttribute('href', `/notes?note=${note.id}`);
     expect(notes).toHaveTextContent('Go with Orchard · Decision · Thu 10 Dec');
+  });
+
+  it('shows and ticks the success criteria, and sends the vision, owner and dates from the brief form', async () => {
+    const project = makeProject({ name: 'Shop', successCriteria: [{ text: '100 orders a day', met: false }, { text: 'Licence held', met: true }] });
+    const calls = servePage({ project });
+    const patches = () => calls.filter((call) => call.method === 'PATCH').map((call) => call.body);
+    renderRoute(`/projects/${project.id}?tab=about`);
+    const brief = await screen.findByRole('region', { name: 'Brief' });
+    expect(brief).toHaveTextContent('1 of 2 met');
+    await userEvent.click(within(brief).getByRole('checkbox', { name: '100 orders a day' }));
+    await waitFor(() => expect(patches()).toEqual([{ successCriteria: [{ text: '100 orders a day', met: true }, { text: 'Licence held', met: true }] }]));
+
+    await userEvent.click(within(brief).getByRole('button', { name: 'Edit brief' }));
+    const form = screen.getByRole('form', { name: 'Edit brief' });
+    await userEvent.type(within(form).getByLabelText(/^Vision/), 'A shop people trust');
+    await userEvent.type(within(form).getByLabelText(/^Success criteria/), '{Enter}Rent under 500k');
+    await userEvent.type(within(form).getByLabelText('Owner'), 'Sara');
+    fireEvent.change(within(form).getByLabelText('Start date'), { target: { value: '2027-04-01' } });
+    fireEvent.change(within(form).getByLabelText('Target date'), { target: { value: '2027-03-31' } });
+    await userEvent.click(within(form).getByRole('button', { name: 'Save brief' }));
+    expect(within(form).getByRole('alert')).toHaveTextContent('The start is after the target date.');
+    fireEvent.change(within(form).getByLabelText('Start date'), { target: { value: '2027-01-01' } });
+    await userEvent.click(within(form).getByRole('button', { name: 'Save brief' }));
+    await waitFor(() => expect(patches()).toHaveLength(2));
+    expect(patches()[1]).toEqual({
+      vision: 'A shop people trust',
+      successCriteria: [{ text: '100 orders a day', met: false }, { text: 'Licence held', met: true }, { text: 'Rent under 500k', met: false }],
+      ownerName: 'Sara',
+      startDate: '2027-01-01',
+      targetDate: '2027-03-31',
+    });
   });
 });

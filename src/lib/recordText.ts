@@ -1,6 +1,6 @@
 import { formatDay } from '../shared/exec/dates';
 import { localClock } from '../shared/exec/time';
-import { linkSchema, personSchema, type Link, type Person } from '../shared/exec/schemas';
+import { linkSchema, personSchema, successCriterionSchema, SUCCESS_CRITERIA_MAX, type Link, type Person, type SuccessCriterion } from '../shared/exec/schemas';
 
 /** People and links are edited as plain lines: `Kiran, partner and coach` and `live https://eluvo.example`. */
 
@@ -34,6 +34,17 @@ export function textToLinks(text: string): Parsed<Link> {
     links.push(parsed.data);
   }
   return { ok: true, value: links };
+}
+
+export const criteriaToText = (criteria: readonly SuccessCriterion[]): string => criteria.map((criterion) => criterion.text).join('\n');
+
+/** One criterion a line. A line that was there before keeps its tick. */
+export function textToCriteria(text: string, before: readonly SuccessCriterion[]): Parsed<SuccessCriterion> {
+  const met = new Set(before.filter((criterion) => criterion.met).map((criterion) => criterion.text));
+  const criteria = lines(text).map((line) => ({ text: line, met: met.has(line) }));
+  if (criteria.length > SUCCESS_CRITERIA_MAX) return { ok: false, error: `At most ${SUCCESS_CRITERIA_MAX} success criteria: keep the ones that decide it.` };
+  if (criteria.some((criterion) => !successCriterionSchema.safeParse(criterion).success)) return { ok: false, error: 'Each success criterion is one line of 300 characters at most.' };
+  return { ok: true, value: criteria };
 }
 
 /** `Sun 13 Dec 10:32` in the given time zone. */

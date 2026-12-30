@@ -86,12 +86,21 @@ function verifyApplied(db: Database.Database, migrations: Migration[]): void {
   }
 }
 
+const isApplied = (db: Database.Database, version: number): boolean =>
+  db.prepare('SELECT 1 FROM schema_migrations WHERE version = ?').get(version) !== undefined;
+
 /**
- * Applies every migration above the database's user_version, each inside its own
- * BEGIN IMMEDIATE transaction that re-reads the version first, so two processes
- * racing on a fresh file cannot both apply the same migration. A failing file
- * leaves the database exactly as it was. Migration files must not contain
- * BEGIN/COMMIT of their own.
+ * Applies every migration the ledger does not hold yet, in version order, each
+ * inside its own BEGIN IMMEDIATE transaction that re-reads the ledger first, so
+ * two processes racing on a fresh file cannot both apply the same migration. A
+ * failing file leaves the database exactly as it was. Migration files must not
+ * contain BEGIN/COMMIT of their own.
+ *
+ * What is pending is read from the ledger, not from user_version, so a
+ * migration whose number is below one already applied (two branches each added
+ * a file, and the higher one reached this database first) still runs instead
+ * of being passed over in silence. Such a file must not depend on the higher
+ * ones. user_version stays the highest version applied.
  *
  * `beforeApply` runs once, outside any transaction, when an existing database
  * (version above 0) has migrations pending; the app uses it to take a backup.
@@ -104,16 +113,17 @@ export function migrate(db: Database.Database, dir: string = MIGRATIONS_DIR, hoo
   verifyApplied(db, migrations);
 
   const fromVersion = currentVersion(db);
-  const pending = migrations.filter((migration) => migration.version > fromVersion);
+  const applied = new Set(ledgerRows(db).map((row) => row.version));
+  const pending = migrations.filter((migration) => !applied.has(migration.version));
   if (fromVersion > 0 && pending.length > 0) hooks.beforeApply?.(pending, fromVersion);
 
   const applyIfPending = db.transaction((migration: Migration): boolean => {
-    if (migration.version <= currentVersion(db)) return false;
+    if (isApplied(db, migration.version)) return false;
     db.exec(migration.sql);
     insertLedger(db, migration);
-    db.pragma(`user_version = ${migration.version}`);
+    db.pragma(`user_version = ${Math.max(migration.version, currentVersion(db))}`);
     return true;
   });
 
-  return migrations.filter((migration) => applyIfPending.immediate(migration));
+  return pending.filter((migration) => applyIfPending.immediate(migration));
 }

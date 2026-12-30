@@ -13,8 +13,8 @@ export function TomorrowMustShip({ view, onNext }: { view: DayView; onNext: () =
   // A week with no plan yet has no outcomes: the picker then offers "No outcome" only.
   const work = (view.week?.outcomes ?? []).filter((outcome) => outcome.slot !== null && outcome.status === 'active' && contextOf(outcome.category) === 'work');
   return (
-    <section aria-label="Tomorrow's Must Ship" className="space-y-3">
-      <h2 className={SECTION_TITLE}>Must Ship for {dayLabel(view.date)}</h2>
+    <section aria-label="Tomorrow's one thing" className="space-y-3">
+      <h2 className={SECTION_TITLE}>One thing to finish on {dayLabel(view.date)}</h2>
       {view.mustShip ? (
         <>
           <p className={HERO_TITLE}>{view.mustShip.title}</p>
@@ -31,8 +31,8 @@ export function TomorrowMustShip({ view, onNext }: { view: DayView; onNext: () =
 /** Step 4 (spec C): up to two secondaries for tomorrow, optional; then the day closes. */
 export function TomorrowSecondaries({ view, pending, onFinish }: { view: DayView; pending: boolean; onFinish: () => void }) {
   return (
-    <section aria-label="Tomorrow's secondaries" className="space-y-3">
-      <h2 className={SECTION_TITLE}>Secondary priorities for {dayLabel(view.date)}</h2>
+    <section aria-label="Tomorrow's second things" className="space-y-3">
+      <h2 className={SECTION_TITLE}>Anything else for {dayLabel(view.date)}?</h2>
       <p className="text-ink-muted">Optional. At most two.</p>
       <Secondaries date={view.date} secondaries={view.secondaries} />
       <button type="button" disabled={pending} onClick={onFinish} className={PRIMARY}>Close the day</button>

@@ -67,7 +67,7 @@ export default function Shutdown() {
   const toGrade = todays?.status === 'planned' ? todays : null;
   const close = () => shutdown.mutate(today, { onError: report('close the day') });
   return (
-    <ScreenShell title="Shutdown" back={{ to: '/', label: 'Today' }}>
+    <ScreenShell title="Close the day" back={{ to: '/', label: 'Today' }}>
       {ready && <p className={WAIT}>{dayLabel(today)}</p>}
       {schedule.isError && <LoadError what="the schedule" error={schedule.error} onRetry={() => void schedule.refetch()} />}
       {day.isError && <LoadError what="today" error={day.error} onRetry={() => void day.refetch()} />}

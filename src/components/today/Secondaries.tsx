@@ -5,7 +5,7 @@ import { useReportError } from '../../api/errors';
 import { LoadError } from '../LoadError';
 import type { Task, TaskStatus } from '../../shared/exec/schemas';
 import type { Secondary } from '../../shared/exec/todaySchemas';
-import { CARD, OVERLINE, SMALL_BUTTON } from '../ui';
+import { CARD, SECTION_TITLE, QUIET, SMALL_BUTTON } from '../ui';
 
 type Props = { date: string; secondaries: Secondary[] };
 
@@ -29,9 +29,9 @@ function Chooser({ date, taken, onPick, onClose }: { date: string; taken: string
       ) : !committed.isSuccess || !inbox.isSuccess ? (
         <p className="text-sm text-ink-muted">Loading…</p>
       ) : choices.length === 0 ? (
-        <p className="text-sm text-ink-muted">Nothing to choose. Capture it, or commit it on the Week.</p>
+        <p className="text-sm text-ink-muted">Nothing to choose from: no task is in the Inbox or on this week.</p>
       ) : (
-        <ul aria-label="Choose a secondary" className="space-y-1">
+        <ul aria-label="Choose a second thing" className="space-y-1">
           {choices.map((task) => (
             <li key={task.id}>
               <button type="button" onClick={() => onPick(task)} className="text-left hover:underline">{task.title}</button>
@@ -51,11 +51,11 @@ export function Secondaries({ date, secondaries }: Props) {
   const report = useReportError();
   const [choosing, setChoosing] = useState(false);
   const ids = secondaries.map((secondary) => secondary.task.id);
-  const save = (taskIds: string[]) => set.mutate({ date, taskIds }, { onSuccess: () => setChoosing(false), onError: report('set the secondaries') });
+  const save = (taskIds: string[]) => set.mutate({ date, taskIds }, { onSuccess: () => setChoosing(false), onError: report('save that') });
   const toggle = (task: Task, done: boolean) => update.mutate({ id: task.id, patch: { status: done ? 'done' : 'this_week' } }, { onError: report('update the task') });
   return (
     <section aria-label="Secondary" className="space-y-2">
-      <h2 className={OVERLINE}>Secondary</h2>
+      {secondaries.length > 0 && <h2 className={SECTION_TITLE}>Also today</h2>}
       <ul className="space-y-1">
         {secondaries.map(({ task }) => (
           <li key={task.id} className="flex items-center gap-2">
@@ -69,7 +69,7 @@ export function Secondaries({ date, secondaries }: Props) {
         (choosing ? (
           <Chooser date={date} taken={ids} onPick={(task) => save([...ids, task.id])} onClose={() => setChoosing(false)} />
         ) : (
-          <button type="button" onClick={() => setChoosing(true)} className={SMALL}>Add a secondary</button>
+          <button type="button" onClick={() => setChoosing(true)} className={QUIET}>Add a second thing for today</button>
         ))}
     </section>
   );

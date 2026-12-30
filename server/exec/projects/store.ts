@@ -4,7 +4,8 @@ import { toEntity, insertRow, updateRow, placeholders } from '../rows';
 import { writeContext, type Stamp } from '../actor';
 import { recordChanges, recordEvent } from '../events/store';
 import { insertUpdate } from '../updates/store';
-import { OPEN_STATUSES } from '../../../src/shared/exec/schemas';
+import { ApiError } from '../http';
+import { OPEN_STATUSES, startsByTarget } from '../../../src/shared/exec/schemas';
 import type { Outcome, Project, ProjectCreate, ProjectDetail, ProjectPatch, ProjectSummary, Task } from '../../../src/shared/exec/schemas';
 import type { EventKind } from '../../../src/shared/exec/eventSchemas';
 
@@ -52,6 +53,8 @@ export const PROJECT_EVENT_KINDS: Readonly<Record<string, EventKind>> = {
   rag: 'status_changed',
   area: 'moved',
   sortOrder: 'moved',
+  startDate: 'due_set',
+  targetDate: 'due_set',
 };
 
 /** The log line a RAG change writes, so the project's updates tell the story without the history tab. */
@@ -76,6 +79,9 @@ export function patchProject(db: Database.Database, id: string, patch: ProjectPa
   const ctx = writeContext(stamp);
   const current = getProject(db, id);
   if (!current) return null;
+  if (!startsByTarget({ ...current, ...patch })) {
+    throw new ApiError(400, 'VALIDATION', 'startDate must not be after targetDate; send both dates to move the project');
+  }
   return db.transaction(() => {
     updateRow(db, 'projects', id, { ...patch, updatedAt: ctx.now });
     const project = getProject(db, id) as Project;

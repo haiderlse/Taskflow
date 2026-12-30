@@ -159,7 +159,7 @@ describe('/focus', () => {
   it('says so, with a way back, when there is nothing to focus on or the Must Ship is closed', async () => {
     server(makeDayView());
     const { unmount } = renderRoute('/focus');
-    expect(await screen.findByText('Nothing to focus on.')).toBeInTheDocument();
+    expect(await screen.findByText('Focus is a timer for one thing. Pick the one thing to finish on Today, then come back here to start it.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to Today' })).toHaveAttribute('href', '/');
     unmount();
     vi.unstubAllGlobals();

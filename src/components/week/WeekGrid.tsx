@@ -19,7 +19,7 @@ type Props = {
 const TONES = {
   saved: 'bg-ink text-paper dark:bg-paper dark:text-ink',
   suggested: 'border border-dashed border-ink-muted text-ink-muted',
-  done: 'border border-line bg-paper-raised text-ink-muted dark:border-ink-muted dark:bg-ink',
+  done: 'border border-line bg-paper-raised text-ink-muted dark:border-edge dark:bg-ink',
 };
 
 const shortDay = (date: string): string => `${dayLabel(date).slice(0, 3)} ${Number(date.slice(8))}`;
@@ -56,10 +56,10 @@ export function WeekGrid({ weekStartDate, blocks, proposals, outcomes, onSelect,
         {days.map((date) => (
           <section key={date} aria-label={dayLabel(date)} className="space-y-1">
             <div className="flex items-start justify-between gap-0.5">
-              <h3 className="text-[11px] uppercase leading-tight tracking-wide text-ink-muted md:text-xs">{shortDay(date)}</h3>
+              <h3 className="text-xs uppercase leading-tight tracking-wide text-ink-muted md:text-xs">{shortDay(date)}</h3>
               <button type="button" aria-label={`Add a block on ${dayLabel(date)}`} onClick={() => onAdd(date)} className="px-1.5 py-1 text-sm text-ink-muted hover:text-ink">+</button>
             </div>
-            <div className="relative h-[28rem] rounded border md:h-[36rem] border-line dark:border-ink-muted">
+            <div className="relative h-[28rem] rounded border md:h-[36rem] border-line dark:border-edge">
               {blocks.filter((block) => block.date === date).map((block) => {
                 const title = block.outcomeId ? titles.get(block.outcomeId) ?? null : null;
                 return (

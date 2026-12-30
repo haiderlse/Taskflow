@@ -1,4 +1,4 @@
-import { DANGER, KBD, PRIMARY, SECONDARY } from '../ui';
+import { KBD, PRIMARY, QUIET, SECONDARY } from '../ui';
 import type { InboxAction } from './useInboxKeys';
 
 type Props = { onAction: (action: InboxAction) => void; parked: boolean };
@@ -12,7 +12,7 @@ const ACTIONS: { action: InboxAction; label: string; key: string; inboxOnly: boo
   { action: 'delete', label: 'Delete', key: 'X', inboxOnly: true },
 ];
 
-const look = (action: InboxAction): string => (action === 'this_week' ? `${PRIMARY} py-1.5` : action === 'delete' ? `${DANGER} sm:ml-auto` : SECONDARY);
+const look = (action: InboxAction): string => (action === 'this_week' ? `${PRIMARY} py-1.5` : action === 'delete' ? `${QUIET} sm:ml-auto` : SECONDARY);
 
 /** The same six decisions as the keys, for the mouse and the phone: commit to this week stands out, delete stands apart. */
 export function RowActions({ onAction, parked }: Props) {
@@ -30,7 +30,7 @@ export function RowActions({ onAction, parked }: Props) {
           className={look(action)}
         >
           {label}
-          <kbd aria-hidden="true" className={`${KBD} hidden md:inline ${action === 'this_week' ? 'border-white/40 bg-white/15 text-white dark:border-white/40 dark:bg-white/15' : ''}`}>{key}</kbd>
+          <kbd aria-hidden="true" className={`${KBD} hidden md:inline ${action === 'this_week' ? 'border-white/50 bg-transparent text-white dark:border-white/50 dark:bg-transparent' : ''}`}>{key}</kbd>
         </button>
       ))}
     </div>

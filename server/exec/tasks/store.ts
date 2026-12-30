@@ -8,11 +8,11 @@ import { groupChanges, recordEvent } from '../events/store';
 import { releaseAnchors } from '../updates/store';
 import { addDays } from '../../../src/shared/exec/dates';
 import { weekStartOf } from '../../../src/shared/exec/time';
-import { OPEN_STATUSES, WAITING_STATUSES } from '../../../src/shared/exec/schemas';
+import { OPEN_STATUSES, START_AFTER_DUE, WAITING_STATUSES, startsByDue } from '../../../src/shared/exec/schemas';
 import type { Task, TaskCreate, TaskPatch, TaskListQuery } from '../../../src/shared/exec/schemas';
 import type { EventKind } from '../../../src/shared/exec/eventSchemas';
 import { transitionStamps, requiresOwner } from './transitions';
-import { createNextOccurrence, firstDue, takeBackNext } from './repeat';
+import { createNextOccurrence, firstDue, refuseSecondRound, takeBackNext } from './repeat';
 
 const toTask = (row: unknown): Task => toEntity<Task>(row, 'tasks');
 
@@ -76,6 +76,7 @@ export const TASK_EVENT_KINDS: Readonly<Record<string, EventKind>> = {
   processedAt: 'status_changed',
   delegatedAt: 'status_changed',
   closedAt: 'status_changed',
+  startDate: 'due_set',
   dueDate: 'due_set',
   projectId: 'moved',
   milestoneId: 'moved',
@@ -134,6 +135,11 @@ export function applyTaskChange(
   kinds: Readonly<Record<string, EventKind>> = TASK_EVENT_KINDS,
   reason?: string
 ): Task {
+  if (current.status !== 'done' && fields.status === 'done') refuseSecondRound(db, current, ctx.now);
+  // Checked against the dates the task will have, so sending one date alone cannot cross the other.
+  if (!startsByDue({ ...current, ...fields })) {
+    throw new ApiError(400, 'VALIDATION', `${START_AFTER_DUE}; send both dates to move the task`);
+  }
   return db.transaction(() => {
     updateRow(db, 'tasks', current.id, { ...fields, updatedAt: ctx.now });
     const task = getTask(db, current.id) as Task;

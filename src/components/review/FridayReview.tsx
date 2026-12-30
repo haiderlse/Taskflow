@@ -37,7 +37,7 @@ function Finish({ weekId, outcomes }: { weekId: string; outcomes: Outcome[] }) {
       <p>{outcomes.length === 0 ? 'No outcomes to grade this week.' : 'Every outcome is graded.'}</p>
       {outcomes.length > 0 && <Graded outcomes={outcomes} />}
       <label htmlFor="review-notes" className="block text-sm">Notes (optional)</label>
-      <textarea id="review-notes" rows={2} maxLength={4000} value={notes} onChange={(event) => setNotes(event.target.value)} className="w-full rounded border border-line px-3 py-2 dark:border-ink-muted dark:bg-ink" />
+      <textarea id="review-notes" rows={2} maxLength={4000} value={notes} onChange={(event) => setNotes(event.target.value)} className="w-full rounded border border-line px-3 py-2 dark:border-edge dark:bg-ink" />
       <button type="button" disabled={finish.isPending} onClick={done} className={PRIMARY}>Review done</button>
     </div>
   );

@@ -125,6 +125,7 @@ describe('/notes', () => {
   it('adds a note with its kind, text, day and links, then clears the form', async () => {
     const calls = api();
     renderRoute('/notes');
+    await userEvent.click(screen.getByRole('button', { name: 'New note' }));
     const form = await screen.findByRole('form', { name: 'New note' });
     const add = within(form).getByRole('button', { name: 'Add note' });
     expect(add).toBeDisabled();
@@ -152,6 +153,7 @@ describe('/notes', () => {
   it('adds a note with only a title, as a decision tied to nothing', async () => {
     const calls = api();
     renderRoute('/notes');
+    await userEvent.click(screen.getByRole('button', { name: 'New note' }));
     const form = await screen.findByRole('form', { name: 'New note' });
     await userEvent.type(within(form).getByLabelText('Title'), 'Skip the fair');
     await userEvent.click(within(form).getByRole('button', { name: 'Add note' }));
@@ -161,6 +163,7 @@ describe('/notes', () => {
   it('says why when a note cannot be added, and keeps what was typed', async () => {
     api([], failure(400, 'VALIDATION', 'no such person to link the note to'));
     renderRoute('/notes');
+    await userEvent.click(screen.getByRole('button', { name: 'New note' }));
     const form = await screen.findByRole('form', { name: 'New note' });
     await userEvent.type(within(form).getByLabelText('Title'), 'About Kiran');
     await userEvent.click(within(form).getByRole('button', { name: 'Add note' }));
@@ -222,9 +225,4 @@ describe('/notes', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the notes');
   });
 
-  it('is reached from the Portfolio', async () => {
-    stubFetch((url) => (url.endsWith('/settings') ? json(SETTINGS) : json({ today: '2026-12-13', areas: [] })));
-    renderRoute('/projects');
-    expect(await screen.findByRole('link', { name: 'Notes' })).toHaveAttribute('href', '/notes');
-  });
 });

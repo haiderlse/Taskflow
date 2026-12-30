@@ -18,7 +18,7 @@ const GRADES: { grade: Grade; label: string }[] = [
   { grade: 'blocked', label: 'Blocked' },
 ];
 const CHOICE =
-  'rounded border border-line px-3 py-1.5 aria-pressed:bg-ink aria-pressed:text-paper dark:border-ink-muted dark:aria-pressed:bg-paper dark:aria-pressed:text-ink';
+  'rounded border border-line px-3 py-1.5 aria-pressed:bg-ink aria-pressed:text-paper dark:border-edge dark:aria-pressed:bg-paper dark:aria-pressed:text-ink';
 
 /** Shutdown step 1 (spec C): grade today's Must Ship. Partial and Missed roll it to the next work day unless unticked. */
 export function GradeToday({ next, mustShip, tomorrowMustShip }: Props) {
@@ -36,7 +36,7 @@ export function GradeToday({ next, mustShip, tomorrowMustShip }: Props) {
     if (grade === null || grade === 'blocked') return;
     const rolled = tomorrowMustShip?.rolledFromId === mustShip.id; // a retry after a failed grade must not roll twice
     if (slipped && rollOn && !rolled) await roll.mutateAsync({ id: mustShip.id, date: next }).catch((error: ApiError) => report(`roll it to ${dayLabel(next)}`)(error));
-    await update.mutateAsync({ id: mustShip.id, patch: { status: grade } }).catch((error: ApiError) => report('grade the Must Ship')(error));
+    await update.mutateAsync({ id: mustShip.id, patch: { status: grade } }).catch((error: ApiError) => report('save how it went')(error));
   };
   const saveBlocked = (blocker: Blocker) => block.mutateAsync({ id: mustShip.id, blocker }).catch((error: ApiError) => report('record the blocker')(error));
 

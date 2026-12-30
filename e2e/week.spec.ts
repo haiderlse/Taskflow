@@ -48,15 +48,18 @@ test('plans a week: the nudge, three outcomes, a refused fourth, and a replace',
   await expect(page.getByRole('article', { name: 'Haleon purchase target finalised' })).toHaveCount(0);
 
   await page.goto('/');
-  await expect(page.getByRole('link', { name: '0 of 3 outcomes done' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'One thing' })).toBeVisible();
   await expect(page.getByRole('link', { name: /^Plan (your first|this) week$/ })).toHaveCount(0);
 });
 
 test('creates a project and opens its page', async ({ page }) => {
   await page.goto('/projects');
+  await page.getByRole('button', { name: 'New project' }).click();
   await page.getByRole('textbox', { name: 'Project name' }).fill('September supply plan');
   await page.getByRole('button', { name: 'Create project' }).click();
-  await page.getByRole('region', { name: 'Business' }).getByRole('link', { name: 'September supply plan' }).click();
+  await page.getByRole('article', { name: 'September supply plan' }).getByRole('link').click();
   await expect(page.getByRole('heading', { level: 1, name: 'September supply plan' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Outcomes' })).toContainText('No outcomes yet.');
+  await page.getByRole('link', { name: 'About', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Brief' })).toContainText('Still to set: vision, goal');
+  await expect(page.getByRole('region', { name: 'Outcomes' })).toHaveCount(0);
 });

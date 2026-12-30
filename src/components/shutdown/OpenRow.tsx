@@ -23,10 +23,10 @@ export function OpenRow({ task, today, next, weekStartDay }: Props) {
     { label: 'Schedule', name: `Schedule "${task.title}"`, act: () => setPanel('schedule') },
     { label: 'Delegate', name: `Delegate "${task.title}"`, act: () => setPanel('delegate') },
     { label: 'Later', name: `Park "${task.title}" for later`, act: () => patch({ status: 'later', scheduledDate: null }) },
-    { label: 'Kill', name: `Kill "${task.title}"`, act: () => patch({ status: 'killed' }) },
+    { label: 'Drop', name: `Drop "${task.title}"`, act: () => patch({ status: 'killed' }) },
   ];
   return (
-    <li className="space-y-2 border-t border-line py-2 dark:border-ink-muted">
+    <li className="space-y-2 border-t border-line py-2 dark:border-edge">
       <span className="block">{task.title}</span>
       <div className="flex flex-wrap gap-1">
         {actions.map((action) => (

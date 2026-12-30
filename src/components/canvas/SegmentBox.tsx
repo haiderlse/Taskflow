@@ -48,7 +48,7 @@ export const SegmentBox = memo(function SegmentBox({ id, data, selected }: NodeP
   return (
     <>
       <NodeToolbar isVisible={selected ? undefined : false} position={Position.Top} align="start" className="nodrag nopan flex items-center gap-1">
-        <span role="group" aria-label="Colour" className="flex gap-1 rounded-md border border-line bg-paper-raised p-1 dark:border-ink-muted dark:bg-ink">
+        <span role="group" aria-label="Colour" className="flex gap-1 rounded-md border border-line bg-paper-raised p-1 dark:border-edge dark:bg-ink">
           {SEGMENT_COLORS.map((color) => (
             <button key={color} type="button" aria-label={COLOR_NAMES[color]} aria-pressed={data.color === color} onClick={() => setColor(id, color)} className="canvas-swatch" style={{ background: color }} />
           ))}

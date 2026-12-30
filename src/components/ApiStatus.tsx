@@ -5,7 +5,7 @@ export function ApiStatus() {
   const health = useHealth();
   if (!health.isError) return null;
   return (
-    <p role="status" className="rounded-md border border-line bg-paper-raised px-3 py-2 text-sm text-ink-muted dark:border-ink-muted dark:bg-ink">
+    <p role="status" className="rounded-md border border-line bg-paper-raised px-3 py-2 text-sm text-ink-muted dark:border-edge dark:bg-ink">
       Local API not reachable. Start it with <code className="font-mono">npm run server</code>.
     </p>
   );

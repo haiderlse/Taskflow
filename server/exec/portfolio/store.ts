@@ -10,9 +10,10 @@ import { buildBrief, BRIEF_UPDATES } from '../../../src/shared/exec/brief';
 import { buildTimeline } from '../../../src/shared/exec/timeline';
 import type { Project, Task } from '../../../src/shared/exec/schemas';
 import type { Milestone } from '../../../src/shared/exec/projectSchemas';
-import type { Brief, History, Portfolio, Timeline } from '../../../src/shared/exec/recordViews';
+import type { Brief, Gantt, GanttLink, GanttTask, History, Portfolio, Timeline } from '../../../src/shared/exec/recordViews';
 import { listEvents } from '../events/store';
 import { listNoteRefs } from '../notes/store';
+import { goalRefsByProject, listGoalRefs } from '../goals/store';
 
 /** Today's calendar date in the settings time zone: where "overdue" and "days since" are counted from. */
 export function todayOf(db: Database.Database, now: string): string {
@@ -43,7 +44,7 @@ export function loadPortfolio(db: Database.Database, today: string): Portfolio {
   const timeZone = getSettings(db).timezone;
   const latest = db.prepare('SELECT project_id AS id, MAX(occurred_at) AS at FROM updates GROUP BY project_id').all() as { id: string; at: string }[];
   const lastUpdateDate = Object.fromEntries(latest.map(({ id, at }) => [id, localClock(new Date(at), timeZone).date]));
-  return buildPortfolio({ projects, ...loadWork(db, projects), lastUpdateDate }, today);
+  return buildPortfolio({ projects, ...loadWork(db, projects), lastUpdateDate, goals: goalRefsByProject(db) }, today);
 }
 
 /** Null when the project does not exist. */
@@ -59,6 +60,7 @@ export function loadBrief(db: Database.Database, projectId: string, today: strin
       updates: listUpdates(db, projectId, BRIEF_UPDATES),
       timeZone: getSettings(db).timezone,
       notes: listNoteRefs(db, 'project', projectId),
+      goals: listGoalRefs(db, projectId),
     },
     today
   );
@@ -67,6 +69,25 @@ export function loadBrief(db: Database.Database, projectId: string, today: strin
 export function loadTimeline(db: Database.Database, from: string, to: string, today: string, projectIds?: readonly string[]): Timeline {
   const projects = loadProjects(db, projectIds);
   return buildTimeline({ projects, ...loadWork(db, projects), includeArchived: projectIds !== undefined }, from, to, today);
+}
+
+/** Null when the project does not exist. Links to tasks of other projects are left out: the chart cannot draw them. */
+export function loadGantt(db: Database.Database, projectId: string, today: string): Gantt | null {
+  const project = getProject(db, projectId);
+  if (!project) return null;
+  const tasks = db
+    .prepare("SELECT id, title, status, milestone_id, start_date, due_date FROM tasks WHERE project_id = ? AND status <> 'killed' ORDER BY captured_at, id")
+    .all(projectId)
+    .map((row) => toEntity<GanttTask>(row));
+  const links = db
+    .prepare(
+      `SELECT d.task_id AS taskId, d.blocked_by_id AS blockedById FROM task_dependencies d
+       JOIN tasks t ON t.id = d.task_id AND t.project_id = ? AND t.status <> 'killed'
+       JOIN tasks b ON b.id = d.blocked_by_id AND b.project_id = ? AND b.status <> 'killed'
+       ORDER BY d.created_at, d.task_id, d.blocked_by_id`
+    )
+    .all(projectId, projectId) as GanttLink[];
+  return { projectId, name: project.name, today, startDate: project.startDate, targetDate: project.targetDate, milestones: listMilestones(db, projectId), tasks, links };
 }
 
 type Named = { id: string; title: string };

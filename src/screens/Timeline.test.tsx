@@ -6,7 +6,7 @@ import { renderRoute, renderWithProviders } from '../test/render';
 import { stubFetch, json, failure } from '../test/fetch';
 import { SETTINGS } from '../test/fixtures';
 import { TimelineChart } from '../components/timeline/TimelineChart';
-import { AXIS_HEIGHT, LABEL_WIDTH, LANE, PAD, ROW_PAD, WIDTH, axisTicks, dayScale, groupDots, layoutRows } from '../components/timeline/layout';
+import { AXIS_HEIGHT, LABEL_WIDTH, LANE, PAD, ROW_PAD, WIDTH, axisTicks, dayScale, groupDots, layoutRows, packLanes } from '../components/timeline/layout';
 import type { Timeline, TimelineRow } from '../shared/exec/recordViews';
 
 const TODAY = '2026-12-13';
@@ -15,12 +15,12 @@ const TO = '2026-12-26';
 /** 14 days across the plotting width. */
 const DAY = (WIDTH - PAD - LABEL_WIDTH) / 14;
 
-const row = (overrides: Partial<TimelineRow> = {}): TimelineRow => ({ projectId: 'p1', name: 'Eluvo', area: 'partner', rag: 'amber', bars: [], dots: [], ...overrides });
+const row = (overrides: Partial<TimelineRow> = {}): TimelineRow => ({ projectId: 'p1', name: 'Eluvo', area: 'partner', rag: 'amber', bars: [], dots: [], taskBars: [], ...overrides });
 
 const eluvo = row({
   bars: [
-    { milestoneId: 'm1', title: 'Coach sign-off', status: 'active', startDate: '2026-12-07', dueDate: '2026-12-18', from: '2026-12-13', to: '2026-12-18' },
-    { milestoneId: 'm2', title: 'Pilot', status: 'planned', startDate: '2026-12-21', dueDate: '2026-12-21', from: '2026-12-21', to: '2026-12-21' },
+    { milestoneId: 'm1', title: 'Coach sign-off', status: 'active', kind: 'milestone', decision: null, startDate: '2026-12-07', dueDate: '2026-12-18', from: '2026-12-13', to: '2026-12-18' },
+    { milestoneId: 'm2', title: 'Pilot', status: 'planned', kind: 'milestone', decision: null, startDate: '2026-12-21', dueDate: '2026-12-21', from: '2026-12-21', to: '2026-12-21' },
   ],
   dots: [
     { taskId: 't1', title: 'Sign off the wording', status: 'waiting', date: '2026-12-17' },
@@ -77,6 +77,34 @@ describe('timeline layout', () => {
   });
 });
 
+describe('task bars on the timeline', () => {
+  const taskBar = (taskId: string, from: string, to: string, status: 'later' | 'done' = 'later') => ({ taskId, title: `Task ${taskId}`, status, startDate: from, dueDate: to, from, to });
+  const started = row({
+    bars: eluvo.bars,
+    dots: [{ taskId: 't1', title: 'Sign off the wording', status: 'waiting', date: '2026-12-17' }],
+    taskBars: [taskBar('a', '2026-12-13', '2026-12-15'), taskBar('b', '2026-12-14', '2026-12-16'), taskBar('c', '2026-12-16', '2026-12-18', 'done')],
+  });
+
+  it('packs bars that do not overlap into one lane', () => {
+    expect(packLanes(started.taskBars).map((lane) => lane.map((bar) => bar.taskId))).toEqual([['a', 'c'], ['b']]);
+    expect(packLanes([])).toEqual([]);
+  });
+
+  it('gives the task bars their lanes between the milestones and the dots', () => {
+    const { rows } = layoutRows([started], TODAY);
+    expect(rows[0]).toMatchObject({ height: 5 * LANE + 2 * ROW_PAD, taskLane: 2, dotLane: 4 });
+  });
+
+  it('draws a started task as a bar from its start to its due date, and says so', () => {
+    renderWithProviders(<MemoryRouter><TimelineChart timeline={timeline({ rows: [started], today: '2026-12-17' })} zoom="week" /></MemoryRouter>);
+    const bar = screen.getByRole('img', { name: 'Eluvo: task Task b, Mon 14 Dec to Wed 16 Dec, late' });
+    expect(Number(bar.getAttribute('x'))).toBeCloseTo(LABEL_WIDTH + DAY + 1);
+    expect(Number(bar.getAttribute('width'))).toBeCloseTo(3 * DAY - 2);
+    expect(screen.getByRole('img', { name: 'Eluvo: task Task c, Wed 16 Dec to Fri 18 Dec, done' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Eluvo: task Sign off the wording, due Today' })).toBeInTheDocument();
+  });
+});
+
 describe('TimelineChart', () => {
   const draw = (data: Timeline = timeline()) => renderWithProviders(<MemoryRouter><TimelineChart timeline={data} zoom="week" /></MemoryRouter>);
   const num = (element: Element, attribute: string) => Number(element.getAttribute(attribute));
@@ -93,7 +121,7 @@ describe('TimelineChart', () => {
   });
 
   it('labels a bar beside it, inside it when it runs to the right edge, and before it when it is too short for that', () => {
-    const bar = (title: string, from: string, to: string) => ({ milestoneId: title, title, status: 'planned' as const, startDate: from, dueDate: to, from, to });
+    const bar = (title: string, from: string, to: string) => ({ milestoneId: title, title, status: 'planned' as const, kind: 'milestone' as const, decision: null, startDate: from, dueDate: to, from, to });
     const { container } = draw(timeline({ rows: [row({ bars: [bar('Beside', '2026-12-14', '2026-12-15'), bar('Inside', '2026-12-16', TO), bar('Before the bar', '2026-12-26', TO)] })] }));
     const places = [...container.querySelectorAll('text[data-place]')].map((label) => [label.textContent, label.getAttribute('data-place')]);
     expect(places).toEqual([['Beside', 'right'], ['Inside', 'inside'], ['Before the bar', 'left']]);
@@ -110,7 +138,7 @@ describe('TimelineChart', () => {
 
   it('marks an overdue dot in words', () => {
     draw(timeline({ today: '2026-12-20' }));
-    expect(screen.getByRole('img', { name: /2 tasks due Thu 17 Dec, overdue/ })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /2 tasks due Thu 17 Dec, late/ })).toBeInTheDocument();
   });
 
   it('draws the today line on today, and leaves it out when today is outside the window', () => {
@@ -124,7 +152,7 @@ describe('TimelineChart', () => {
 
   it('names the window and links each row to its project', () => {
     draw();
-    const chart = screen.getByRole('group', { name: 'Timeline from Sun 13 Dec to Sat 26 Dec' });
+    const chart = screen.getByRole('group', { name: 'Timeline from Today to Sat 26 Dec' });
     expect(within(chart).getByRole('link', { name: 'Taskflow' })).toHaveAttribute('href', '/projects/p2');
   });
 });
@@ -141,11 +169,11 @@ describe('/projects/timeline', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Timeline' })).toBeInTheDocument();
     expect(await screen.findByRole('group', { name: /^Timeline from/ })).toBeInTheDocument();
     expect(windows(calls)).toEqual(['from=2026-12-06&to=2027-01-16']);
-    expect(screen.getByText('Sun 6 Dec to Sat 16 Jan 2027')).toBeInTheDocument();
+    expect(screen.getByText('Sun 6 Dec to Sat 16 Jan')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Month' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('link', { name: 'All projects' })).toHaveAttribute('href', '/projects');
-    // The timeline sits under Portfolio, so that menu item stays lit.
-    expect(within(screen.getByRole('navigation', { name: 'Primary' })).getByRole('link', { name: 'Portfolio' })).toHaveAttribute('aria-current', 'page');
+    // The timeline sits under Projects, so that menu item stays lit.
+    expect(within(screen.getByRole('navigation', { name: 'Primary' })).getByRole('link', { name: 'Projects' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('changes the window with the zoom', async () => {

@@ -9,7 +9,6 @@ import { usePerson, useUpdatePerson } from '../api/people';
 import { useProjects } from '../api/projects';
 import { errorMessage, useReportError } from '../api/errors';
 import { useToday } from '../lib/useToday';
-import { useSourceMarks } from '../lib/useSourceMarks';
 import type { Task } from '../shared/exec/schemas';
 
 /** One person: who they are, the open tasks they asked for, the tasks waiting on them, and the notes tied to them. */
@@ -20,7 +19,6 @@ export default function PersonDetail() {
   const update = useUpdatePerson();
   const report = useReportError();
   const toast = useToast();
-  const marksOf = useSourceMarks();
   const { today } = useToday();
   const names = useMemo(() => new Map((projects.data ?? []).map((project) => [project.id, project.name])), [projects.data]);
   const projectOf = (task: Task) => {
@@ -46,8 +44,8 @@ export default function PersonDetail() {
         pending={update.isPending}
         onSave={(patch) => update.mutate({ id, patch }, { onSuccess: () => toast.show('Saved.'), onError: report('save the person') })}
       />
-      <PersonTasks title="Asked by them" empty="No open task was asked for by them." tasks={asked} today={today} marksOf={marksOf} projectOf={projectOf} />
-      <PersonTasks title="Waiting on them" empty="Nothing is waiting on them." tasks={waitingOn} today={today} marksOf={marksOf} projectOf={projectOf} />
+      <PersonTasks title="Asked by them" empty="No open task was asked for by them." tasks={asked} today={today} projectOf={projectOf} />
+      <PersonTasks title="Waiting on them" empty="Nothing is waiting on them." tasks={waitingOn} today={today} projectOf={projectOf} />
       <LinkedNotes notes={linkedNotes} today={today} />
     </ScreenShell>
   );

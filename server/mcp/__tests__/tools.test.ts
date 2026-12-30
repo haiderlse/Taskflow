@@ -68,7 +68,7 @@ async function eluvo() {
 const taskOf = async (id: string) => ((await request(app).get(`${API}/tasks`)).body.data as Task[]).find((task) => task.id === id) as Task;
 
 describe('the tool list', () => {
-  it('offers the twenty-six tools, each saying what it is for', async () => {
+  it('offers the twenty-nine tools, each saying what it is for', async () => {
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name)).toEqual([
       'capture', 'get_task', 'add_task_update',
@@ -76,6 +76,7 @@ describe('the tool list', () => {
       'create_task', 'update_task', 'add_task_dependency', 'remove_task_dependency', 'add_update', 'chase', 'get_timeline', 'list_proposals',
       'list_people', 'get_person', 'upsert_person',
       'add_note',
+      'list_goals', 'get_goal', 'upsert_goal',
       'update_project', 'delete_task', 'delete_milestone',
     ]);
     for (const tool of tools) expect([tool.name, (tool.description ?? '').length > 60]).toEqual([tool.name, true]);
@@ -137,6 +138,14 @@ describe('reading', () => {
 });
 
 describe('writing at once', () => {
+  it('sets up a project to be run: vision, success criteria, owner, dates and a gate', async () => {
+    const projectId = idIn((await call('create_project', { name: 'Shop', vision: 'A shop people trust', successCriteria: [{ text: '100 orders a day' }], ownerName: 'Sara', targetDate: '2027-03-31' })).text);
+    const gate = await call('create_milestone', { projectId, title: 'Sign the lease?', kind: 'gate', ownerName: 'Umair', position: 1 });
+    expect(gate.text).toContain('1. Gate: Sign the lease? (id');
+    const brief = (await call('get_project_brief', { projectId })).text;
+    for (const line of ['Vision: A shop people trust', 'Owner: Sara', 'target Wed 31 Mar 2027', '- [ ] 100 orders a day', 'GATE Sign the lease?']) expect(brief).toContain(line);
+  });
+
   it('create_project, create_milestone, create_task and add_update make their items as the app', async () => {
     const project = await call('create_project', { name: 'Scout', area: 'build', goal: 'find leads', reason: 'Ali asked in chat' });
     expect(project.text).toMatch(/^Created project “Scout” \(id [0-9a-f-]{36}\)\.$/);
@@ -181,6 +190,19 @@ describe('writing at once', () => {
     const res = await call('chase', { taskId, followUpDate: '2026-12-16', note: 'no answer yet' });
     expect(res).toEqual({ text: expect.stringContaining('next chase 2026-12-16'), isError: false });
     expect((await taskOf(taskId)).followUpDate).toBe('2026-12-16');
+  });
+
+  it('create_task and update_task take a start date, and a start after the due date is refused', async () => {
+    const created = await call('create_task', { title: 'Shoot the product photos', startDate: '2026-12-15', dueDate: '2026-12-20' });
+    expect(created.text).toMatch(/^Created task Shoot the product photos \(id [0-9a-f-]{36}, inbox, starts 2026-12-15, due 2026-12-20\)\.$/);
+    const taskId = idIn(created.text);
+    const moved = await call('update_task', { taskId, startDate: '2026-12-17' });
+    expect(moved.text).toContain('starts 2026-12-17, due 2026-12-20');
+    expect(await taskOf(taskId)).toMatchObject({ startDate: '2026-12-17', dueDate: '2026-12-20' });
+    const late = await call('update_task', { taskId, startDate: '2026-12-21' });
+    expect(late.isError).toBe(true);
+    expect(late.text).toContain('startDate must not be after dueDate');
+    expect((await call('update_task', { taskId, startDate: null })).text).not.toContain('starts');
   });
 
   it('update_task changes a task the app created itself', async () => {
@@ -426,7 +448,7 @@ describe('the server as an agent starts it', () => {
     const key = await newKey('claude-code', ['read']);
     const mcp = new Client({ name: 'test', version: '1' });
     await mcp.connect(start({ TASKFLOW_API_KEY: key, TASKFLOW_API_URL: baseUrl }));
-    expect((await mcp.listTools()).tools).toHaveLength(26);
+    expect((await mcp.listTools()).tools).toHaveLength(29);
     expect(mcp.getInstructions()).toContain('get_portfolio first');
     const portfolio = await call('get_portfolio', {}, mcp);
     expect(portfolio.isError).toBe(false);

@@ -74,9 +74,9 @@ describe('/shutdown', () => {
     const open = await screen.findByRole('region', { name: 'What remains open?' });
     expect(screen.getByText('Today: Delivery tracker sent · Partial')).toBeInTheDocument();
     await userEvent.click(await within(open).findByRole('button', { name: 'Move "Pricing memo" to tomorrow' }));
-    await clickWhenEnabled("Next: tomorrow's Must Ship");
+    await clickWhenEnabled("Next: one thing for tomorrow");
 
-    const next = await screen.findByRole('region', { name: "Tomorrow's Must Ship" });
+    const next = await screen.findByRole('region', { name: "Tomorrow's one thing" });
     expect(within(next).getByText('Delivery tracker sent')).toBeInTheDocument();
     expect(within(next).getByText('Rolled forward once')).toBeInTheDocument();
     await userEvent.click(within(next).getByRole('button', { name: 'Continue' }));
@@ -99,10 +99,10 @@ describe('/shutdown', () => {
     const open = await screen.findByRole('region', { name: 'What remains open?' });
     expect(await within(open).findByText('Nothing left open today.')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'What shipped today?' })).toBeNull();
-    await clickWhenEnabled("Next: tomorrow's Must Ship");
-    const next = await screen.findByRole('region', { name: "Tomorrow's Must Ship" });
-    expect(within(next).getByRole('heading', { name: 'Must Ship for Wednesday 30 September' })).toBeInTheDocument();
-    expect(within(next).getByRole('button', { name: 'Set Must Ship' })).toBeInTheDocument();
+    await clickWhenEnabled("Next: one thing for tomorrow");
+    const next = await screen.findByRole('region', { name: "Tomorrow's one thing" });
+    expect(within(next).getByRole('heading', { name: 'One thing to finish on Wednesday 30 September' })).toBeInTheDocument();
+    expect(within(next).getByRole('button', { name: 'Pick this' })).toBeInTheDocument();
     expect(within(next).queryByRole('button', { name: 'Continue' })).toBeNull();
   });
 
@@ -115,7 +115,7 @@ describe('/shutdown', () => {
     });
     renderRoute('/shutdown');
     expect(await screen.findByText('Tuesday 29 September')).toBeInTheDocument();
-    await clickWhenEnabled("Next: tomorrow's Must Ship");
+    await clickWhenEnabled("Next: one thing for tomorrow");
     act(() => { vi.advanceTimersByTime(3 * 60_000); });
     expect(screen.getByText('Tuesday 29 September')).toBeInTheDocument();
     await userEvent.click(await screen.findByRole('button', { name: 'Continue' }));
@@ -147,14 +147,14 @@ describe('/shutdown', () => {
       if (url.endsWith('/settings')) return json(SETTINGS);
       if (url === `/api/exec/days/${TODAY}`) return json(makeDayView({ date: TODAY }));
       if (url === `/api/exec/days/${NEXT}`) return json(makeDayView({ date: NEXT, mustShip: makeMustShip({ title: 'Price list sent', date: NEXT }) }));
-      if (url.endsWith('/shutdown')) return failure(409, 'SHUTDOWN_NOT_READY', "grade today's Must Ship before closing the day");
+      if (url.endsWith('/shutdown')) return failure(409, 'SHUTDOWN_NOT_READY', "say how today's one thing went before closing the day");
       return json([]);
     });
     renderRoute('/shutdown');
-    await clickWhenEnabled("Next: tomorrow's Must Ship");
+    await clickWhenEnabled("Next: one thing for tomorrow");
     await userEvent.click(await screen.findByRole('button', { name: 'Continue' }));
     await clickWhenEnabled('Close the day');
-    expect(await screen.findByText("Could not close the day: grade today's Must Ship first")).toBeInTheDocument();
+    expect(await screen.findByText("Could not close the day: say how today's one thing went first")).toBeInTheDocument();
   });
 
   it('says so when today cannot be read', async () => {

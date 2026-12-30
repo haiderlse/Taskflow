@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { OPEN_STATUSES, type Context, type Task, type TaskPatch, type TaskStatus } from '../shared/exec/schemas';
-import type { CaptureResult, TaskDetail, TaskSource } from '../shared/exec/captureSchemas';
+import type { CaptureResult, TaskDetail } from '../shared/exec/captureSchemas';
 import type { TaskType } from '../shared/exec/categories';
 import { api, ApiError } from './client';
 import { toQueryString } from './query';
@@ -23,11 +23,6 @@ export const useOpenTasks = (options: { enabled?: boolean } = {}) => {
   const filters: TaskFilters = { status: [...OPEN_STATUSES] };
   return useQuery<Task[], ApiError>({ queryKey: [...tasksKey, filters], queryFn: () => api.get<Task[]>(taskListPath(filters)), enabled: options.enabled ?? true });
 };
-
-/** Where each open task came from. Under the tasks key, so a capture or a finish refreshes it. */
-export function useTaskSources() {
-  return useQuery<TaskSource[], ApiError>({ queryKey: [...tasksKey, 'sources'], queryFn: () => api.get<TaskSource[]>('/tasks/sources') });
-}
 
 /** One task with the sources it came from. Under the tasks key, so any task write refreshes it. */
 export function useTaskDetail(id: string) {

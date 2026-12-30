@@ -36,7 +36,7 @@ export default function Focus() {
           <button type="button" onClick={state.retry} className={SECONDARY}>Try again</button>
         </div>
       )}
-      {state.kind === 'nothing' && <Nothing text="Nothing to focus on." />}
+      {state.kind === 'nothing' && <Nothing text="Focus is a timer for one thing. Pick the one thing to finish on Today, then come back here to start it." />}
       {state.kind === 'closed' && <Nothing text={`${state.title} is ${MUST_SHIP_STATUS_LABELS[state.status].toLowerCase()}. Nothing left to focus on.`} />}
       {state.kind === 'live' && state.refreshFailed && <p role="status" className={WAIT}>Could not refresh today. Showing the last session we have.</p>}
       {state.kind === 'live' && (

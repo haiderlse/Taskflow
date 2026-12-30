@@ -4,7 +4,9 @@ import { ScreenShell } from '../components/ScreenShell';
 import { LoadError } from '../components/LoadError';
 import { NewNoteForm } from '../components/notes/NewNoteForm';
 import { NoteCard } from '../components/notes/NoteCard';
-import { SMALL_FIELD } from '../components/ui';
+import { EmptyState } from '../components/EmptyState';
+import { Loading } from '../components/Loading';
+import { PRIMARY, SECONDARY, SMALL_FIELD } from '../components/ui';
 import { useNotes } from '../api/notes';
 import { usePeople } from '../api/people';
 import { useProjects } from '../api/projects';
@@ -15,6 +17,7 @@ const isKind = (value: string | null): value is NoteKind => (NOTE_KINDS as reado
 
 /** Notes that belong to no project: decisions, people, meetings, references. The kind shown and the note that is open live in the address. */
 export default function Notes() {
+  const [adding, setAdding] = useState(false);
   const [params, setParams] = useSearchParams();
   const named = params.get('kind');
   const kind = isKind(named) ? named : undefined;
@@ -30,8 +33,8 @@ export default function Notes() {
   const show = (next: string) => setParams(next ? { kind: next } : {}, { replace: true });
 
   return (
-    <ScreenShell title="Notes">
-      <NewNoteForm people={peopleOptions} projects={projectOptions} />
+    <ScreenShell title="Notes" subtitle="Decisions, meetings and references worth keeping." actions={<button type="button" aria-expanded={adding} onClick={() => setAdding(!adding)} className={adding ? SECONDARY : PRIMARY}>{adding ? 'Close' : 'New note'}</button>}>
+      {adding && <NewNoteForm people={peopleOptions} projects={projectOptions} />}
       <label className="flex items-center gap-2 text-sm">
         <span>Show</span>
         <select value={kind ?? ''} onChange={(event) => show(event.target.value)} className={SMALL_FIELD}>
@@ -40,9 +43,9 @@ export default function Notes() {
         </select>
       </label>
       {notes.isError && <LoadError what="the notes" error={notes.error} onRetry={() => void notes.refetch()} />}
-      {!notes.data && !notes.isError && <p className="text-ink-muted">Loading…</p>}
+      {!notes.data && !notes.isError && <Loading what="the notes" />}
       {notes.data && notes.data.length === 0 && (
-        <p className="text-ink-muted">{kind ? `No ${NOTE_KIND_LABELS[kind].toLowerCase()} notes.` : 'No notes yet. Write one above: a decision, something about a person, a meeting, a reference.'}</p>
+        <EmptyState title={kind ? `No ${NOTE_KIND_LABELS[kind].toLowerCase()} notes.` : 'No notes yet.'}>Notes keep what is worth remembering but is not a task: a decision and why, what was said in a meeting, something about a person. Link one to a person or a project and it shows there too.</EmptyState>
       )}
       {notes.data && notes.data.length > 0 && (
         <ul aria-label="Notes" className="space-y-0.5">

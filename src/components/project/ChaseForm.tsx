@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { FIELD, PRIMARY, SECONDARY } from '../ui';
 import { addDays } from '../../shared/exec/dates';
 import type { Task } from '../../shared/exec/schemas';
+import { DateField } from '../DateField';
 
 type Props = {
   task: Task;
@@ -27,7 +28,7 @@ export function ChaseForm({ task, today, pending, onSubmit, onCancel }: Props) {
       </label>
       <label className="space-y-1">
         <span className="block">Chase again on</span>
-        <input type="date" required value={followUpDate} onChange={(e) => setFollowUpDate(e.target.value)} className={FIELD} />
+        <DateField required value={followUpDate} onChange={(e) => setFollowUpDate(e.target.value)} className={FIELD} />
       </label>
       <button type="submit" disabled={!followUpDate || pending} className={PRIMARY}>Save chase</button>
       <button type="button" onClick={onCancel} className={SECONDARY}>Cancel</button>

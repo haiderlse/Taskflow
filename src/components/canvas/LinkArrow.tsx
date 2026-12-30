@@ -33,7 +33,7 @@ export const LinkArrow = memo(function LinkArrow({ id, source, target, markerEnd
                 value={label}
                 onChange={(event) => setLabel(id, event.target.value)}
                 onKeyDown={(event) => event.stopPropagation()}
-                className="w-32 rounded-md border border-line bg-paper-raised px-2 py-1 text-xs outline-none focus:border-brand dark:border-ink-muted dark:bg-ink"
+                className="w-32 rounded-md border border-line bg-paper-raised px-2 py-1 text-xs outline-none focus:border-brand dark:border-edge dark:bg-ink"
               />
               <button type="button" onClick={() => remove([], [id])} className={SMALL_BUTTON}><Icon name="trash" className="h-3.5 w-3.5" />Unlink</button>
             </span>

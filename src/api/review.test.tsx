@@ -82,7 +82,7 @@ describe('shutdown hooks', () => {
   });
 
   it('says the two refusals in plain words', () => {
-    expect(errorMessage(new ApiError(409, 'SHUTDOWN_NOT_READY', 'x'))).toBe("grade today's Must Ship first");
+    expect(errorMessage(new ApiError(409, 'SHUTDOWN_NOT_READY', 'x'))).toBe("say how today's one thing went first");
     expect(errorMessage(new ApiError(409, 'REVIEW_NOT_READY', 'x'))).toBe('grade every outcome first');
   });
 });

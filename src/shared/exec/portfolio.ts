@@ -3,6 +3,8 @@ import { AREAS, OPEN_STATUSES, WAITING_STATUSES } from './schemas';
 import type { Project, Task } from './schemas';
 import type { Milestone } from './projectSchemas';
 import type { MilestoneProgress, Portfolio, PortfolioCard } from './recordViews';
+import type { GoalRef } from './goalSchemas';
+import { gapsOf, milestoneTally, nextGate } from './structure';
 
 export const STALE_AFTER_DAYS = 14;
 
@@ -12,6 +14,8 @@ export type PortfolioInput = {
   tasks: Task[];
   /** Project id → the calendar date of its latest update, in the settings time zone. */
   lastUpdateDate: Record<string, string>;
+  /** Project id → the goals it supports. */
+  goals?: Record<string, GoalRef[]>;
 };
 
 export const isOpen = (task: Task): boolean => OPEN_STATUSES.includes(task.status);
@@ -34,7 +38,8 @@ export function currentMilestone(milestones: Milestone[]): Milestone | null {
 
 function toCard(project: Project, input: PortfolioInput, today: string): PortfolioCard {
   const tasks = input.tasks.filter((task) => task.projectId === project.id);
-  const current = currentMilestone(input.milestones.filter((milestone) => milestone.projectId === project.id));
+  const milestones = input.milestones.filter((milestone) => milestone.projectId === project.id);
+  const current = currentMilestone(milestones);
   const lastUpdateDate = input.lastUpdateDate[project.id] ?? null;
   // An update dated ahead of today (a back-dated clock, another zone) counts as today.
   const daysSinceUpdate = lastUpdateDate === null ? null : Math.max(0, daysBetween(lastUpdateDate, today));
@@ -43,10 +48,14 @@ function toCard(project: Project, input: PortfolioInput, today: string): Portfol
     currentMilestone: current ? milestoneProgress(current, tasks) : null,
     openTasks: tasks.filter(isOpen).length,
     overdue: tasks.filter((task) => isOverdue(task, today)).length,
+    nextGate: nextGate(milestones),
+    milestones: milestoneTally(milestones),
+    gaps: gapsOf(project, milestones),
     owedToMe: tasks.filter(isOwed).length,
     lastUpdateDate,
     daysSinceUpdate,
     stale: daysSinceUpdate === null || daysSinceUpdate > STALE_AFTER_DAYS,
+    goals: input.goals?.[project.id] ?? [],
   };
 }
 

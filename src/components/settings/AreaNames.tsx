@@ -30,8 +30,8 @@ export function AreaNames() {
   return (
     <form aria-label="Names of project groups" onSubmit={(event) => void submit(event)} className={`${CARD} space-y-3`}>
       <h2 className={SECTION_TITLE}>Names of project groups</h2>
-      <p className={HINT}>Shown on the portfolio, in All tasks and on the canvases. Leave one empty for its usual name. No project is moved.</p>
-      <div className="divide-y divide-line dark:divide-ink-muted">
+      <p className={HINT}>Shown on Projects, in Tasks and on the canvases. Leave one empty for its usual name. No project is moved.</p>
+      <div className="divide-y divide-line dark:divide-edge">
         {AREAS.map((area) => (
           <label key={area} className="flex items-center justify-between gap-3 py-2 text-sm">
             <span className="font-medium">{AREA_LABELS[area]}</span>

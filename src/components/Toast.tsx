@@ -10,18 +10,18 @@ const DURATION_MS = 4000;
 /** A toast that offers an action stays long enough to be read and reached. */
 const ACTION_DURATION_MS = 8000;
 
-/** One quiet line at the bottom of the screen, gone after four seconds; eight when it offers an action. */
+/** One quiet line at the bottom of the screen, the newest only, gone after four seconds; eight when it offers an action. */
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [toast, setToast] = useState<Toast | null>(null);
   const nextId = useRef(0);
 
-  const dismiss = useCallback((id: number) => setToasts((current) => current.filter((toast) => toast.id !== id)), []);
+  const dismiss = useCallback((id: number) => setToast((current) => (current?.id === id ? null : current)), []);
 
   const show = useCallback(
     (message: string, action?: ToastAction) => {
       const id = nextId.current;
       nextId.current += 1;
-      setToasts((current) => [...current, { id, message, action }]);
+      setToast({ id, message, action });
       setTimeout(() => dismiss(id), action ? ACTION_DURATION_MS : DURATION_MS);
     },
     [dismiss]
@@ -32,9 +32,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex flex-col items-center gap-2 px-4 md:bottom-6">
-        {toasts.map((toast) => (
-          <div key={toast.id} className="rise-in pointer-events-auto flex max-w-full items-center gap-3 rounded-xl bg-ink px-4 py-2.5 text-sm text-paper shadow-lg dark:bg-paper dark:text-ink">
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-20 z-40 flex flex-col items-center gap-2 px-4 md:bottom-6">
+        {toast && (
+          <div key={toast.id} className="rise-in pointer-events-auto flex max-w-full items-center gap-3 rounded-xl bg-ink px-4 py-3 text-base text-paper shadow-lg dark:bg-paper dark:text-ink">
             <p role="status" className="min-w-0 [overflow-wrap:anywhere]">{toast.message}</p>
             {toast.action && (
               <button
@@ -49,7 +49,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               </button>
             )}
           </div>
-        ))}
+        )}
       </div>
     </ToastContext.Provider>
   );

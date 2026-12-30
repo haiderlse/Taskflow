@@ -81,7 +81,7 @@ describe('itemsOf', () => {
     const live = Object.fromEntries(groups.flatMap((group) => group.items).map((item) => [item.source, item.live]));
     expect(groups.find((group) => group.title === 'Open tasks')?.items.map((item) => item.source)).toEqual(['task:3', 'task:2', 'task:1']);
     expect(live['task:3']).toEqual({ label: 'Late, was due Thu 17 Dec', tone: 'late' });
-    expect(live['task:2']).toEqual({ label: 'Due Mon 4 Jan 2027', tone: 'plain' });
+    expect(live['task:2']).toEqual({ label: 'Due Mon 4 Jan', tone: 'plain' });
     expect(live['task:1']).toEqual({ label: 'No date', tone: 'plain' });
     expect(live['task:4']).toEqual({ label: 'Waiting on Sam, chase Thu 31 Dec', tone: 'waiting' });
     expect(live.standing).toEqual({ label: 'Status on 28 Dec 2026 (evening)', tone: 'plain' });

@@ -12,13 +12,15 @@ const weekFull = (outcomes: unknown) =>
     headers: { 'content-type': 'application/json' },
   });
 
+const callSupplier = makeTask({ title: 'Call supplier', status: 'this_week' });
+
 function api(lookup: WeekLookup, onWrite: (url: string, init?: RequestInit) => Response = () => json(makeOutcome(), 201)) {
   return stubFetch((url, init) => {
     if (init?.method && init.method !== 'GET') return onWrite(url, init);
     if (url.endsWith('/settings')) return json(SETTINGS);
     if (url.startsWith('/api/exec/weeks?')) return json(lookup);
-    if (url.includes('week=')) return json([makeTask({ title: 'Call supplier', status: 'this_week' })]);
-    if (url.includes('status=delegated')) return json([makeTask({ title: 'Send tracker', status: 'delegated', ownerName: 'Bilal', followUpDate: '2026-09-23' })]);
+    if (url.includes('week=')) return json([callSupplier]);
+    if (url.includes('/tasks?')) return json([callSupplier, makeTask({ title: 'Price list', status: 'later', dueDate: '2026-09-24' }), makeTask({ title: 'From before', status: 'later', dueDate: '2026-09-10' }), makeTask({ title: 'Send tracker', status: 'delegated', ownerName: 'Bilal', followUpDate: '2026-09-23' })]);
     return json([]);
   });
 }
@@ -41,9 +43,21 @@ describe('/week', () => {
     expect(await screen.findByText('Week 39 · 20–26 Sep')).toBeInTheDocument();
     expect(await screen.findByRole('article', { name: 'A' })).toBeInTheDocument();
     expect(screen.getAllByRole('article')).toHaveLength(3);
-    expect(screen.getByText('Planned')).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: "This week's tasks" })).getByText('Call supplier')).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Waiting on others' })).getByText(/Send tracker — Bilal/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Change the plan' })).toHaveAttribute('href', '/plan');
+    expect(screen.getByRole('link', { name: 'Review' })).toHaveAttribute('href', '/review');
+    expect(within(await screen.findByRole('region', { name: 'No day yet' })).getByText('Call supplier')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Waiting on others' })).getByText(/With Bilal/)).toBeInTheDocument();
+  });
+
+  it('lists the tasks a day at a time, before the outcomes, and points to what is late from before', async () => {
+    api(makeLookup({ current: makeWeekView(three()) }));
+    renderRoute('/week');
+    const tasks = await screen.findByRole('region', { name: "This week's tasks" });
+    expect(within(tasks).getAllByRole('heading', { level: 2 }).map((day) => day.textContent)).toEqual(['Sun 20 Sep', 'Mon 21 Sep', 'Today', 'Wed 23 Sep', 'Thu 24 Sep', 'Fri 25 Sep', 'Sat 26 Sep']);
+    expect(within(within(tasks).getByRole('region', { name: 'Thu 24 Sep' })).getByText('Price list')).toBeInTheDocument();
+    expect(within(tasks).getByText(/1 from before this week still open/)).toBeInTheDocument();
+    expect(within(tasks).getByRole('link', { name: 'Show them' })).toHaveAttribute('href', '/tasks?filter=overdue');
+    expect(tasks.compareDocumentPosition(await screen.findByRole('article', { name: 'A' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('does not look up the week until the settings have loaded', async () => {

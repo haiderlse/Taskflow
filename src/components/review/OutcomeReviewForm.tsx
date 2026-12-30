@@ -8,6 +8,7 @@ import type { Outcome, ReviewReason } from '../../shared/exec/schemas';
 import type { OutcomeReview } from '../../shared/exec/reviewSchemas';
 import { ReasonSelect } from '../outcomes/ReasonSelect';
 import { CARD, PRIMARY, SMALL_FIELD } from '../ui';
+import { DateField } from '../DateField';
 
 type Grade = OutcomeReview['grade'];
 type Disposition = NonNullable<OutcomeReview['disposition']>;
@@ -48,7 +49,7 @@ function SlipFields({ id, slip, nextWeek, onChange }: { id: string; slip: Slip; 
       {slip.disposition === 'reschedule' && (
         <div className="space-y-1">
           <label htmlFor={`${id}-date`} className="block text-sm">Move to</label>
-          <input id={`${id}-date`} type="date" min={nextWeek} value={slip.date} onChange={(event) => set({ date: event.target.value })} className={FIELD} />
+          <DateField id={`${id}-date`} min={nextWeek} value={slip.date} onChange={(event) => set({ date: event.target.value })} className={FIELD} />
         </div>
       )}
       {slip.disposition === 'delegate' && (
@@ -56,7 +57,7 @@ function SlipFields({ id, slip, nextWeek, onChange }: { id: string; slip: Slip; 
           <label htmlFor={`${id}-owner`} className="block text-sm">Owner</label>
           <input id={`${id}-owner`} value={slip.owner} maxLength={120} onChange={(event) => set({ owner: event.target.value })} className={FIELD} />
           <label htmlFor={`${id}-follow-up`} className="block text-sm">Follow up on</label>
-          <input id={`${id}-follow-up`} type="date" value={slip.followUpDate} onChange={(event) => set({ followUpDate: event.target.value })} className={FIELD} />
+          <DateField id={`${id}-follow-up`} value={slip.followUpDate} onChange={(event) => set({ followUpDate: event.target.value })} className={FIELD} />
         </div>
       )}
     </div>

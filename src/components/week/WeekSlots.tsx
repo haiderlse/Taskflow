@@ -30,7 +30,7 @@ function Slots({ outcomes, mustShips, minutes }: { outcomes: Outcome[]; mustShip
     <>
       {[1, 2, 3].map((slot) => {
         const outcome = outcomes.find((candidate) => candidate.slot === slot);
-        if (!outcome) return <p key={slot} className="rounded-lg border border-dashed border-line p-4 text-ink-muted dark:border-ink-muted">Outcome {slot} is open.</p>;
+        if (!outcome) return <p key={slot} className="rounded-lg border border-dashed border-line p-4 text-ink-muted dark:border-edge">Outcome {slot} is open.</p>;
         return (
           <OutcomeCard
             key={outcome.id}
@@ -49,7 +49,7 @@ function Slots({ outcomes, mustShips, minutes }: { outcomes: Outcome[]; mustShip
                 }
               )
             }
-            onKill={(reason) => update.mutate({ id: outcome.id, patch: { status: 'killed', reviewReason: reason } }, { onError: report('kill the outcome') })}
+            onKill={(reason) => update.mutate({ id: outcome.id, patch: { status: 'killed', reviewReason: reason } }, { onError: report('drop the outcome') })}
           />
         );
       })}

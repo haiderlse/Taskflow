@@ -30,8 +30,8 @@ describe('MustShipPicker', () => {
   it('writes a new one for the date and context', async () => {
     const calls = stubFetch((_url, init) => (init?.method === 'POST' ? json(makeMustShip(), 201) : json([])));
     renderWithProviders(<MustShipPicker date="2026-09-29" context="work" outcomes={[]} />);
-    await userEvent.type(await screen.findByLabelText('Must Ship'), 'Delivery tracker sent');
-    await userEvent.click(screen.getByRole('button', { name: 'Set Must Ship' }));
+    await userEvent.type(await screen.findByLabelText('One thing to finish'), 'Delivery tracker sent');
+    await userEvent.click(screen.getByRole('button', { name: 'Pick this' }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ title: 'Delivery tracker sent', definitionOfDone: '', outcomeId: null, context: 'work', date: '2026-09-29' })
     );
@@ -41,16 +41,16 @@ describe('MustShipPicker', () => {
   it('says so plainly when another tab already set the day', async () => {
     stubFetch((_url, init) => (init?.method === 'POST' ? dayTaken() : json([])));
     renderWithProviders(<MustShipPicker date="2026-09-29" context="work" outcomes={[]} />);
-    await userEvent.type(await screen.findByLabelText('Must Ship'), 'Second one');
-    await userEvent.click(screen.getByRole('button', { name: 'Set Must Ship' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('Could not set the Must Ship: that day already has a Must Ship');
+    await userEvent.type(await screen.findByLabelText('One thing to finish'), 'Second one');
+    await userEvent.click(screen.getByRole('button', { name: 'Pick this' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Could not save that: that day already has its one thing');
   });
 
   it('says so when the candidates cannot be read, and still lets you write one', async () => {
     stubFetch(() => failure(500, 'INTERNAL', 'internal server error'));
     renderWithProviders(<MustShipPicker date="2026-09-29" context="work" outcomes={[]} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load candidates: internal server error');
-    expect(screen.getByLabelText('Must Ship')).toBeInTheDocument();
+    expect(screen.getByLabelText('One thing to finish')).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Candidates' })).toBeNull();
   });
 });

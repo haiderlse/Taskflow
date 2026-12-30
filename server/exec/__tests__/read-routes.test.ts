@@ -120,11 +120,17 @@ describe('GET /projects/:id/brief', () => {
     expect(res.text).toBe(
       [
         '# Eluvo  ·  partner  ·  AMBER',
+        'Vision: (not set)',
         'Goal: open to the public',
         'Why: (not set)',
+        'Owner: (not set)',
+        'Dates: (not set)',
         'Next move: (not set)',
         'People: (none)',
         'Links: (none)',
+        '',
+        '## Success criteria',
+        'None set.',
         '',
         '## Milestones',
         '1. Coach sign-off: due Fri 18 Dec · 1 of 2 done',

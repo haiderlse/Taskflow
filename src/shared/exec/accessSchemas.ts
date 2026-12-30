@@ -84,6 +84,8 @@ export const proposalViewSchema = proposalSchema.extend({
   /** e.g. `task “Sign off the wording”`; null when the item is gone. */
   target: z.string().nullable(),
   changes: z.array(proposalChangeSchema),
+  /** The names behind the ids among those changes. */
+  names: z.record(z.string(), z.string()).optional(),
 });
 export type ProposalView = z.infer<typeof proposalViewSchema>;
 

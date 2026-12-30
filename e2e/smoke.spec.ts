@@ -6,20 +6,23 @@ test('Today opens with the first-week banner and a working API', async ({ page }
   await expect(page.getByRole('link', { name: 'Plan your first week' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link')).toHaveText([
     'Today',
-    'All tasks',
+    /^Inbox/,
+    'Tasks',
+    'Projects',
     'Week',
-    'Inbox',
-    'Portfolio',
+    'Goals',
     'Canvas',
-    'Review',
+    'Notes',
+    'People',
+    'Settings',
   ]);
   await expect(page.getByRole('status')).toHaveCount(0);
 });
 
 test('the primary navigation reaches every screen', async ({ page }) => {
   await page.goto('/');
-  for (const name of ['Week', 'Inbox', 'Portfolio', 'Review']) {
-    await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name }).click();
+  for (const name of ['Inbox', 'Tasks', 'Projects', 'Week', 'Goals', 'Notes', 'People', 'Settings']) {
+    await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: new RegExp(`^${name}`) }).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
   }
 });

@@ -18,7 +18,7 @@ describe('MustShipForm', () => {
   it('submits the trimmed title, definition and the outcome it serves', async () => {
     const onSubmit = renderForm();
     expect(screen.getByRole('button', { name: 'Set Must Ship' })).toBeDisabled();
-    await userEvent.type(screen.getByLabelText('Must Ship'), '  Delivery tracker sent ');
+    await userEvent.type(screen.getByLabelText('One thing to finish'), '  Delivery tracker sent ');
     await userEvent.type(screen.getByLabelText('Definition of done'), 'Sent to all 20 suppliers');
     await userEvent.selectOptions(screen.getByLabelText('Serves outcome'), 'Supplier plan confirmed');
     await userEvent.click(screen.getByRole('button', { name: 'Set Must Ship' }));
@@ -27,9 +27,9 @@ describe('MustShipForm', () => {
 
   it('nudges an activity, moves to the definition, and still saves', async () => {
     const onSubmit = renderForm();
-    await userEvent.type(screen.getByLabelText('Must Ship'), 'Follow up with suppliers');
+    await userEvent.type(screen.getByLabelText('One thing to finish'), 'Follow up with suppliers');
     expect(screen.getByRole('note')).toHaveTextContent(NUDGE_MESSAGE);
-    fireEvent.blur(screen.getByLabelText('Must Ship'));
+    fireEvent.blur(screen.getByLabelText('One thing to finish'));
     expect(screen.getByLabelText('Definition of done')).toHaveFocus();
     await userEvent.click(screen.getByRole('button', { name: 'Set Must Ship' }));
     expect(onSubmit).toHaveBeenCalledWith({ title: 'Follow up with suppliers', definitionOfDone: '', outcomeId: null });
@@ -37,8 +37,8 @@ describe('MustShipForm', () => {
 
   it('leaves focus alone when leaving an activity title goes to another control', async () => {
     renderForm();
-    await userEvent.type(screen.getByLabelText('Must Ship'), 'Follow up with suppliers');
-    fireEvent.blur(screen.getByLabelText('Must Ship'), { relatedTarget: screen.getByRole('button', { name: 'Set Must Ship' }) });
+    await userEvent.type(screen.getByLabelText('One thing to finish'), 'Follow up with suppliers');
+    fireEvent.blur(screen.getByLabelText('One thing to finish'), { relatedTarget: screen.getByRole('button', { name: 'Set Must Ship' }) });
     expect(screen.getByLabelText('Definition of done')).not.toHaveFocus();
   });
 });

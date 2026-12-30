@@ -29,6 +29,18 @@ const EDGE_TYPES: EdgeTypes = { link: LinkArrow };
 const DELETE_KEYS = ['Delete', 'Backspace'];
 const FIT = { padding: 0.12, maxZoom: 1 };
 
+/**
+ * Where the canvas opens. A whole project, or any canvas on a phone, does not fit in
+ * letters that can be read: it opens at full size where it begins. Fit View shows all of it.
+ */
+function startOf({ segments, thoughts }: LoadedCanvas['canvas'], big: boolean) {
+  const phone = window.innerWidth < 768;
+  const [segment] = segments;
+  const card = thoughts.find((thought) => thought.segmentId === segment?.id) ?? thoughts[0];
+  const at = phone ? (card ?? segment) : segment;
+  return at && (big || phone) ? { ...FIT, minZoom: 1, nodes: [{ id: at.id }] } : FIT;
+}
+
 /** What a deletion says, beside its Undo. */
 function deletedText(nodes: readonly CanvasNode[], links: number): string {
   if (nodes.length === 0) return links === 1 ? 'Unlinked' : `Removed ${plural(links, 'link')}`;
@@ -188,13 +200,11 @@ function CanvasScreen({ address }: { address: CanvasAddress }) {
   }, [arriving, map.nodes, flow]);
 
   if (address && loaded.error?.code === 'NOT_FOUND') return <div className="p-6"><EmptyState title="There is no such canvas."><Link to="/canvas/projects" className={LINK}>Project canvases</Link></EmptyState></div>;
-  // A whole project does not fit on a phone in letters that can be read: it opens on where the project stands.
-  const first = data?.canvas.segments[0];
-  const start = address && first && window.innerWidth < 768 ? { ...FIT, nodes: [{ id: first.id }] } : FIT;
+  const start = data ? startOf(data.canvas, address !== null) : FIT;
 
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-3 md:px-6 dark:border-ink-muted">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-3 md:px-6 dark:border-edge">
         <Heading project={data?.canvas.project} area={data?.canvas.area} />
         <QuickDump onAdd={(content) => addInView((middle) => addThought(content, middle))} />
         <div className="flex items-center gap-3 max-md:w-full max-md:justify-between">

@@ -6,7 +6,7 @@ import { SECTION_TITLE } from '../ui';
 
 type Props = { before: string; enabled: boolean; selected: string | null; onSelect: (weekId: string) => void };
 
-const ROW = 'w-full rounded-lg border border-line px-4 py-3 text-left hover:border-ink aria-pressed:border-ink dark:border-ink-muted';
+const ROW = 'w-full rounded-lg border border-line px-4 py-3 text-left hover:border-ink aria-pressed:border-ink dark:border-edge';
 
 /** Spec C "Review" item 2: earlier weeks as rows; choosing one shows its scoreboard. */
 export function WeekHistory({ before, enabled, selected, onSelect }: Props) {
@@ -24,7 +24,7 @@ export function WeekHistory({ before, enabled, selected, onSelect }: Props) {
               <button type="button" aria-pressed={selected === board.weekId} onClick={() => onSelect(board.weekId)} className={ROW}>
                 <span className="block font-medium">Week {weekNumber(board.startDate)} · {weekRangeLabel(board.startDate)}</span>
                 <span className="block text-sm text-ink-muted">
-                  {scoreLine(board)} · {board.rolledForward} rolled · {board.killed} killed · {board.delegated} delegated
+                  {scoreLine(board)} · {board.rolledForward} rolled · {board.killed} dropped · {board.delegated} delegated
                 </span>
               </button>
             </li>

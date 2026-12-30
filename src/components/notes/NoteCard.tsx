@@ -10,7 +10,7 @@ import { NOTE_KIND_LABELS, type Note } from '../../shared/exec/noteSchemas';
 type Named = { id: string; name: string };
 type Props = { note: Note; today: string; people: readonly Named[]; projects: readonly Named[]; open: boolean; onToggle: () => void };
 
-const CHIP = 'rounded border border-line px-1.5 py-0.5 text-xs text-ink-muted dark:border-ink-muted';
+const CHIP = 'rounded border border-line px-1.5 py-0.5 text-xs text-ink-muted dark:border-edge';
 
 /** One note in the list. Clicking opens it in place: the text as written, what it is tied to, and a way to edit it. */
 export function NoteCard({ note, today, people, projects, open, onToggle }: Props) {
@@ -25,7 +25,7 @@ export function NoteCard({ note, today, people, projects, open, onToggle }: Prop
         {note.date && <span className="text-sm text-ink-muted">{formatDay(note.date, today)}</span>}
       </button>
       {open && (
-        <section aria-label={note.title} className="space-y-3 border-t border-line px-3 py-3 text-sm dark:border-ink-muted">
+        <section aria-label={note.title} className="space-y-3 border-t border-line px-3 py-3 text-sm dark:border-edge">
           {editing ? (
             <NoteEditForm
               note={note}

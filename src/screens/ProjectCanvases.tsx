@@ -15,7 +15,7 @@ function Tile({ glance: { project, area, openTasks, overdue, segments, thoughts 
   return (
     <Link
       to={project ? `/projects/${project.id}/canvas` : `/canvas/areas/${area?.area}`}
-      className="flex flex-col overflow-hidden rounded-xl border border-line bg-paper-raised transition-colors hover:border-brand focus-visible:border-brand dark:border-ink-muted dark:bg-ink"
+      className="flex flex-col overflow-hidden rounded-xl border border-line bg-paper-raised transition-colors hover:border-brand focus-visible:border-brand dark:border-edge dark:bg-ink"
     >
       <MiniMap segments={segments} thoughts={thoughts} />
       <span className="flex items-start justify-between gap-3 px-4 pt-3">
@@ -24,7 +24,7 @@ function Tile({ glance: { project, area, openTasks, overdue, segments, thoughts 
       </span>
       <span className="px-4 pb-3 pt-1 text-sm text-ink-muted">
         {openTasks === 0 ? 'No open tasks' : plural(openTasks, 'open task')}
-        {overdue > 0 && <span className="font-medium text-red-700 dark:text-red-400">, {overdue} overdue</span>}
+        {overdue > 0 && `, ${overdue} late`}
       </span>
     </Link>
   );
@@ -45,10 +45,10 @@ export default function ProjectCanvases() {
   const areaNames = useAreaNames();
   const groups = groupsOf(query.data ?? [], areaNames);
   return (
-    <ScreenShell title="Project canvases" subtitle="One for each project, drawn from what Taskflow holds on it. Move, reword or add anything; it stays as you leave it." wide actions={<Link to="/canvas" className={SECONDARY}>Your own canvas</Link>}>
+    <ScreenShell title="Project canvases" subtitle="One for each project, drawn from what Taskflow holds on it. Move, reword or add anything; it stays as you leave it." actions={<Link to="/canvas" className={SECONDARY}>Your own canvas</Link>}>
       {query.isError && <LoadError what="the canvases" error={query.error} onRetry={() => void query.refetch()} />}
       {!query.data && !query.isError && <Loading what="the canvases" lines={5} />}
-      {query.data && groups.length === 0 && <EmptyState title="No projects yet."><Link to="/projects" className="underline">Add one on the portfolio</Link></EmptyState>}
+      {query.data && groups.length === 0 && <EmptyState title="No projects yet."><Link to="/projects" className="underline">Add one on Projects</Link></EmptyState>}
       {groups.map((group) => (
         <section key={group.key} aria-label={group.title} className="space-y-3">
           <h2 className={OVERLINE}>{group.title}</h2>

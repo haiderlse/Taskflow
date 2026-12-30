@@ -2,8 +2,9 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import type { Project, ProjectPatch, Task, TaskPatch } from '../shared/exec/schemas';
 import type { Milestone, MilestoneCreate, MilestonePatch, TaskChase, Update, UpdateCreate } from '../shared/exec/projectSchemas';
 import type { Event } from '../shared/exec/eventSchemas';
-import type { Brief, History, Portfolio, Timeline } from '../shared/exec/recordViews';
+import type { Brief, Gantt, History, Portfolio, Timeline } from '../shared/exec/recordViews';
 import { api, ApiError, EXEC_API_BASE } from './client';
+import { tickHoldOf } from '../lib/tickHold';
 import { daysKey, projectsKey, tasksKey, weeksKey } from './keys';
 
 /**
@@ -39,6 +40,10 @@ export const useTimeline = (from: string, to: string, enabled: boolean) =>
     enabled,
     placeholderData: keepPreviousData,
   });
+
+/** One project for its Gantt chart. It sits under the projects key, so every write to a task or milestone refreshes it. */
+export const useGantt = (id: string, enabled: boolean) =>
+  useQuery<Gantt, ApiError>({ queryKey: [...projectsKey, id, 'gantt'], queryFn: () => api.get<Gantt>(`/projects/${id}/gantt`), enabled });
 
 function useRecordMutation<TVariables, TData>(mutationFn: (variables: TVariables) => Promise<TData>) {
   const queryClient = useQueryClient();
@@ -91,6 +96,22 @@ export const useAddProjectTask = () =>
 export const HISTORY_LIMIT = 100;
 
 export const useSetTask = () => useRecordMutation(({ id, patch }: { id: string; patch: TaskPatch }) => api.patch<Task>(`/tasks/${id}`, patch));
+
+/** Finishing a task from its row. The lists wait to be read again until the row may go: see tickHold. */
+export function useFinishInPlace() {
+  const queryClient = useQueryClient();
+  const hold = tickHoldOf(queryClient);
+  const refresh = () => Promise.all([projectsKey, tasksKey, daysKey, weeksKey].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+  return useMutation<Task, ApiError, string>({
+    mutationFn: (id) => api.patch<Task>(`/tasks/${id}`, { status: 'done' }),
+    onMutate: (id) => hold.hold(id),
+    onSuccess: () => hold.whenFree(refresh),
+    onError: (_error, id) => {
+      hold.drop(id);
+      hold.whenFree(refresh);
+    },
+  });
+}
 
 export const useChaseTask = () =>
   useRecordMutation(({ id, input }: { id: string; input: Pick<TaskChase, 'note' | 'followUpDate'> }) => api.post<Task>(`/tasks/${id}/chase`, input));

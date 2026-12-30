@@ -49,7 +49,7 @@ function ScheduleForm({ initial, pending, onSave }: { initial: SettingsUpdate; p
       <fieldset className={`${CARD} space-y-3`}>
         <legend className="sr-only">Work days</legend>
         <p aria-hidden="true" className={SECTION_TITLE}>Work days</p>
-        <p className={HINT}>The days a Must Ship and deep work are expected.</p>
+        <p className={HINT}>The days you plan one thing to finish, and focus time.</p>
         <div className="flex flex-wrap gap-2">
           {WEEKDAY_NAMES.map((name, day) => (
             <label key={name} className={`${chip(schedule.workDays.includes(day))} cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand`}>
@@ -62,13 +62,13 @@ function ScheduleForm({ initial, pending, onSave }: { initial: SettingsUpdate; p
       <div className={CARD}>
         <p className={SECTION_TITLE}>Hours</p>
         <p className={`${HINT} mb-1`}>Today uses these to decide what to show at each moment of the day.</p>
-        <div className="divide-y divide-line dark:divide-ink-muted">
+        <div className="divide-y divide-line dark:divide-edge">
       <TimeField label="Deep work starts" value={schedule.deepWorkStart} onChange={(deepWorkStart) => set({ deepWorkStart })} />
       <label className="flex items-center justify-between gap-3 py-2.5 text-sm">
         <span className="font-medium">Deep work minutes</span>
         <input type="number" min={15} max={240} value={schedule.deepWorkMinutes} onChange={(e) => set({ deepWorkMinutes: Number(e.target.value) })} className={`${FIELD} w-24`} />
       </label>
-      <TimeField label="Shutdown" value={schedule.shutdownTime} onChange={(shutdownTime) => set({ shutdownTime })} />
+      <TimeField label="Close the day at" value={schedule.shutdownTime} onChange={(shutdownTime) => set({ shutdownTime })} />
       <TimeField label="Office opens" value={schedule.officeStart} onChange={(officeStart) => set({ officeStart })} />
       <TimeField label="Office closes" value={schedule.officeEnd} onChange={(officeEnd) => set({ officeEnd })} />
         </div>

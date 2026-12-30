@@ -3,7 +3,7 @@ import { calendarDateSchema, fields } from './schemas';
 
 /** Milestones, a project's update log, and chasing what others owe: the bodies and rows of those routes. */
 
-const { uuid, timestamp } = fields;
+const { uuid, timestamp, responsible } = fields;
 const note = z.string().trim().max(2000, 'note is too long');
 
 // ---- Milestones ----
@@ -12,6 +12,16 @@ export const MILESTONE_STATUSES = ['planned', 'active', 'done', 'dropped'] as co
 export const milestoneStatusSchema = z.enum(MILESTONE_STATUSES);
 export type MilestoneStatus = z.infer<typeof milestoneStatusSchema>;
 export const CLOSED_MILESTONE_STATUSES: readonly MilestoneStatus[] = ['done', 'dropped'];
+
+/** A gate sits in the same list as the milestones: a checkpoint that a decision closes. */
+export const MILESTONE_KINDS = ['milestone', 'gate'] as const;
+export const milestoneKindSchema = z.enum(MILESTONE_KINDS);
+export type MilestoneKind = z.infer<typeof milestoneKindSchema>;
+export const GATE_DECISIONS = ['go', 'hold', 'stop'] as const;
+export const gateDecisionSchema = z.enum(GATE_DECISIONS);
+export type GateDecision = z.infer<typeof gateDecisionSchema>;
+/** The decisions that close a gate. Hold leaves it open. */
+export const FINAL_DECISIONS: readonly GateDecision[] = ['go', 'stop'];
 
 const milestoneTitle = z.string().trim().min(1, 'title is required').max(200, 'title is too long');
 const definitionOfDone = z.string().max(4000, 'text is too long');
@@ -24,6 +34,12 @@ export const milestoneSchema = z.object({
   startDate: calendarDateSchema.nullable(),
   dueDate: calendarDateSchema.nullable(),
   status: milestoneStatusSchema,
+  kind: milestoneKindSchema,
+  ownerName: z.string().nullable(),
+  /** A gate's decision; null while undecided, and always null for a milestone. */
+  decision: gateDecisionSchema.nullable(),
+  decisionNote: z.string(),
+  decidedAt: timestamp.nullable(),
   sortOrder: z.number().int(),
   closedAt: timestamp.nullable(),
   createdAt: timestamp,
@@ -41,8 +57,11 @@ export const milestoneCreateSchema = z
     startDate: calendarDateSchema.nullable().default(null),
     dueDate: calendarDateSchema.nullable().default(null),
     status: milestoneStatusSchema.default('planned'),
+    kind: milestoneKindSchema.default('milestone'),
+    ownerName: responsible.default(null),
   })
-  .refine(startsBeforeDue, 'startDate must not be after dueDate');
+  .refine(startsBeforeDue, 'startDate must not be after dueDate')
+  .refine((value) => value.kind !== 'gate' || value.status !== 'done', 'a gate is closed by its decision; add it open, then decide it');
 export type MilestoneCreate = z.infer<typeof milestoneCreateSchema>;
 
 /** Position and timestamps are never client-writable; reorder moves a milestone, a status change stamps it. */
@@ -53,6 +72,11 @@ export const milestonePatchSchema = z
     startDate: calendarDateSchema.nullable().optional(),
     dueDate: calendarDateSchema.nullable().optional(),
     status: milestoneStatusSchema.optional(),
+    kind: milestoneKindSchema.optional(),
+    ownerName: responsible.optional(),
+    /** Gates only. Go and stop close the gate, hold keeps it open, null takes the decision back. */
+    decision: gateDecisionSchema.nullable().optional(),
+    decisionNote: note.optional(),
   })
   .refine((patch) => Object.keys(patch).length > 0, 'nothing to change');
 export type MilestonePatch = z.infer<typeof milestonePatchSchema>;

@@ -22,11 +22,12 @@ export type ExecTable =
   | 'notes'
   | 'segments'
   | 'thoughts'
-  | 'connections';
+  | 'connections'
+  | 'goals';
 
 /** Tables with a column that holds JSON or a yes or no. Reading or writing one of them must name the table. */
 const SPECS: Partial<Record<ExecTable, FieldSpec>> = {
-  projects: { json: ['people', 'links'], dates: [], bools: [] },
+  projects: { json: ['people', 'links', 'successCriteria'], dates: [], bools: [] },
   tasks: { json: ['tags'], dates: [], bools: [] },
   people: { json: ['aliases'], dates: [], bools: [] },
   segments: { json: [], dates: [], bools: ['follows'] },

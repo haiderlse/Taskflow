@@ -37,8 +37,8 @@ describe('OpenItems', () => {
     expect(within(open).getAllByRole('listitem').map((item) => item.firstChild?.textContent)).toEqual(['Pricing memo', 'Call the bank']);
     expect(within(screen.getByRole('list', { name: 'Waiting on others' })).getByText('Venue quote — Sana')).toBeInTheDocument();
     expect(screen.getByText('3 still open.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: "Next: tomorrow's Must Ship" })).toBeDisabled();
-    expect(screen.getByRole('link', { name: 'Process now' })).toHaveAttribute('href', '/inbox');
+    expect(screen.getByRole('button', { name: "Next: one thing for tomorrow" })).toBeDisabled();
+    expect(screen.getByRole('link', { name: 'Decide now' })).toHaveAttribute('href', '/inbox');
     expect(screen.getByText(/^3 captured items/)).toBeInTheDocument();
   });
 
@@ -49,7 +49,7 @@ describe('OpenItems', () => {
     await waitFor(() => expect(lastWrite(calls)).toMatchObject({ method: 'POST', url: `/api/exec/tasks/${memo.id}/roll`, body: { date: NEXT } }));
     await userEvent.click(screen.getByRole('button', { name: 'Park "Call the bank" for later' }));
     await waitFor(() => expect(lastWrite(calls)).toMatchObject({ method: 'PATCH', url: `/api/exec/tasks/${call.id}`, body: { status: 'later', scheduledDate: null } }));
-    await userEvent.click(screen.getByRole('button', { name: 'Kill "Call the bank"' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Drop "Call the bank"' }));
     await waitFor(() => expect(lastWrite(calls)).toMatchObject({ method: 'PATCH', body: { status: 'killed' } }));
     await userEvent.click(screen.getByRole('button', { name: 'Follow up on "Venue quote" tomorrow' }));
     await waitFor(() => expect(lastWrite(calls)).toMatchObject({ method: 'PATCH', url: `/api/exec/tasks/${quote.id}`, body: { followUpDate: NEXT } }));
@@ -67,11 +67,11 @@ describe('OpenItems', () => {
     });
     render(makeDayView({ waiting: [quote] }));
     await userEvent.click(await screen.findByRole('button', { name: 'Received "Venue quote"' }));
-    for (const name of ['Follow up on "Venue quote" tomorrow', 'Received "Venue quote"', 'Kill "Venue quote"']) {
+    for (const name of ['Follow up on "Venue quote" tomorrow', 'Received "Venue quote"', 'Drop "Venue quote"']) {
       await waitFor(() => expect(screen.getByRole('button', { name })).toBeDisabled());
     }
     release();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Kill "Venue quote"' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Drop "Venue quote"' })).toBeEnabled());
   });
 
   it('schedules and delegates through their panels', async () => {
@@ -96,8 +96,8 @@ describe('OpenItems', () => {
     api([makeTask({ status: 'this_week', scheduledDate: NEXT })]);
     const onNext = render(makeDayView());
     expect(await screen.findByText('Nothing left open today.')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Process now' })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: "Next: tomorrow's Must Ship" }));
+    expect(screen.queryByRole('link', { name: 'Decide now' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: "Next: one thing for tomorrow" }));
     expect(onNext).toHaveBeenCalledOnce();
   });
 
@@ -105,6 +105,6 @@ describe('OpenItems', () => {
     stubFetch(() => failure(500, 'INTERNAL', 'internal server error'));
     render(makeDayView());
     expect(await screen.findByRole('alert')).toHaveTextContent("Could not load today's tasks: internal server error");
-    expect(screen.getByRole('button', { name: "Next: tomorrow's Must Ship" })).toBeDisabled();
+    expect(screen.getByRole('button', { name: "Next: one thing for tomorrow" })).toBeDisabled();
   });
 });

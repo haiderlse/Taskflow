@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { screen, waitFor, fireEvent } from '@testing-library/react';
+import { screen, waitFor, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderRoute } from '../test/render';
 import { stubFetch, json } from '../test/fetch';
@@ -63,10 +63,10 @@ describe('/settings', () => {
     expect(calls.some((call) => call.url === '/api/exec/keys')).toBe(true);
   });
 
-  it('is reachable from the shell without joining the five-entry navigation', async () => {
+  it('is the last entry of the menu', async () => {
     api();
     renderRoute('/');
     expect(await screen.findByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
-    expect(screen.getByRole('navigation', { name: 'Primary' })).not.toHaveTextContent('Settings');
+    expect(within(screen.getByRole('navigation', { name: 'Primary' })).getAllByRole('link').at(-1)).toHaveTextContent('Settings');
   });
 });

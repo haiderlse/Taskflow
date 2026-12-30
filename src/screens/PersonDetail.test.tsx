@@ -28,7 +28,7 @@ function api(detail: PersonDetail = { person: sara, asked: [slab], waitingOn: [f
     }
     if (path.endsWith(`/people/${sara.id}`)) return json({ ...detail, person });
     if (path.includes('/people/')) return failure(404, 'NOT_FOUND', 'no such person');
-    if (path.includes('/tasks/') && !path.endsWith('/sources')) return json({ task: slab, sources: [], blockedBy: [], blocks: [] });
+    if (path.includes('/tasks/') && !path.endsWith('/sources')) return json({ task: path.endsWith(form.id) ? form : slab, sources: [], blockedBy: [], blocks: [] });
     return json([]);
   });
 }
@@ -64,19 +64,20 @@ describe('/people/:id', () => {
     expect(screen.getByText('Nothing is waiting on them.')).toBeInTheDocument();
   });
 
-  it('opens a task in place, where the name that matched is a link to the person', async () => {
+  it('opens a task in the side panel, where the name that matched is a link to the person', async () => {
     api();
     renderRoute(`/people/${sara.id}`);
     const asked = await screen.findByRole('region', { name: 'Asked by them' });
-    await userEvent.click(within(asked).getByRole('button', { expanded: false }));
-    const peek = await within(asked).findByRole('region', { name: 'Confirm the slab' });
+    await userEvent.click(within(asked).getByRole('button', { name: /Confirm the slab/ }));
+    const peek = await screen.findByRole('dialog', { name: 'Confirm the slab' });
     expect(within(peek).getByText('Q1 rebate.')).toBeInTheDocument();
     expect(await within(peek).findByRole('link', { name: 'Sara Example' })).toHaveAttribute('href', `/people/${sara.id}`);
     expect(peek).toHaveTextContent('Asked by Sara Example');
 
+    await userEvent.keyboard('{Escape}');
     const waiting = screen.getByRole('region', { name: 'Waiting on them' });
-    await userEvent.click(within(waiting).getByRole('button', { expanded: false }));
-    const owed = await within(waiting).findByRole('region', { name: 'Send the signed form' });
+    await userEvent.click(within(waiting).getByRole('button', { name: /Send the signed form/ }));
+    const owed = await screen.findByRole('dialog');
     expect(owed).toHaveTextContent('Waiting on Sara Example');
     expect(within(owed).getByRole('link', { name: 'Sara Example' })).toHaveAttribute('href', `/people/${sara.id}`);
   });

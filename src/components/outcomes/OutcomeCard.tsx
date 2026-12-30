@@ -17,7 +17,7 @@ function KillPrompt({ onConfirm, onCancel }: { onConfirm: (reason: ReviewReason)
     <div className="space-y-2 pt-2">
       <ReasonSelect label="Why does it go?" value={reason} onChange={setReason} />
       <div className="flex gap-2">
-        <button type="button" className={BUTTON} onClick={() => onConfirm(reason)}>Kill outcome</button>
+        <button type="button" className={BUTTON} onClick={() => onConfirm(reason)}>Drop outcome</button>
         <button type="button" className={BUTTON} onClick={onCancel}>Cancel</button>
       </div>
     </div>
@@ -63,7 +63,7 @@ export function OutcomeCard({ outcome, onUpdate, onKill, mustShipCount, deepWork
         </details>
       )}
       {outcome.targetDate && <p className="text-sm text-ink-muted">Target {outcome.targetDate}</p>}
-      {mustShipCount && mustShipCount.total > 0 && <p className="text-sm text-ink-muted">Must Ships shipped {mustShipCount.shipped} of {mustShipCount.total}</p>}
+      {mustShipCount && mustShipCount.total > 0 && <p className="text-sm text-ink-muted">Daily picks finished {mustShipCount.shipped} of {mustShipCount.total}</p>}
       {deepWork && <p className="text-sm text-ink-muted">{deepWork.planned === 0 ? 'No time allocated' : `Deep work ${deepWork.planned} min planned · ${deepWork.done} min done`}</p>}
       {mode === 'kill' ? (
         <KillPrompt onCancel={() => setMode('view')} onConfirm={(reason) => { onKill(reason); setMode('view'); }} />
@@ -71,7 +71,7 @@ export function OutcomeCard({ outcome, onUpdate, onKill, mustShipCount, deepWork
         <div className="flex gap-2 pt-1">
           <button type="button" className={BUTTON} onClick={() => onUpdate({ status: done ? 'active' : 'done' })}>{done ? 'Reopen' : 'Mark done'}</button>
           <button type="button" className={BUTTON} onClick={() => setMode('edit')}>Edit</button>
-          {!done && <button type="button" className={BUTTON} onClick={() => setMode('kill')}>Kill</button>}
+          {!done && <button type="button" className={BUTTON} onClick={() => setMode('kill')}>Drop</button>}
         </div>
       )}
     </article>

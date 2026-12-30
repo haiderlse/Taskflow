@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { countsByPerson, createPersonFinder, personKey, tasksOfPerson, upsertPatch } from './people';
+import { countsByPerson, createPersonFinder, personKey, tasksOfPerson, unlistedAskers, upsertPatch } from './people';
 import { personCreateSchema, personPatchSchema, personUpsertSchema, type PersonRecord } from './peopleSchemas';
 import { makeTask } from '../../test/fixtures';
 
@@ -104,5 +104,19 @@ describe('upsertPatch', () => {
 
   it('keeps the name as it is stored, even when found by an alias', () => {
     expect(upsertPatch(sara, { name: 'S. Example', notes: 'Prefers a call' })).toEqual({ notes: 'Prefers a call' });
+  });
+});
+
+describe('unlistedAskers', () => {
+  it('names each asker nobody has added yet once, most asks first, their soonest ask on top', () => {
+    const soon = makeTask({ askedBy: 'bilal  example', dueDate: '2026-12-20' });
+    const later = makeTask({ askedBy: 'Bilal Example', dueDate: '2026-12-28' });
+    const alone = makeTask({ askedBy: 'Asad Example' });
+    const known = makeTask({ askedBy: 'S. Example' });
+    const closed = makeTask({ askedBy: 'Gone Example', status: 'done' });
+    expect(unlistedAskers([sara], [later, alone, known, closed, soon, makeTask()])).toEqual([
+      { name: 'Bilal Example', tasks: [soon, later] },
+      { name: 'Asad Example', tasks: [alone] },
+    ]);
   });
 });

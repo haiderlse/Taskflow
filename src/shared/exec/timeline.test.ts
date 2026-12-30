@@ -80,7 +80,7 @@ describe('buildTimeline', () => {
       makeTask({ projectId: project.id, title: 'First day', status: 'done', dueDate: FROM }),
       makeTask({ projectId: project.id, title: 'Day before', status: 'later', dueDate: '2026-12-05' }),
       makeTask({ projectId: project.id, title: 'Day after', status: 'later', dueDate: '2026-12-20' }),
-      makeTask({ projectId: project.id, title: 'Killed', status: 'killed', dueDate: '2026-12-10' }),
+      makeTask({ projectId: project.id, title: 'Dropped', status: 'killed', dueDate: '2026-12-10' }),
       makeTask({ projectId: project.id, title: 'No date', status: 'later' }),
       makeTask({ title: 'No project', status: 'later', dueDate: '2026-12-10' }),
     ];

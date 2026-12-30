@@ -56,6 +56,14 @@ describe('what a propose key does at once', () => {
     expect(await pending()).toEqual([]);
   });
 
+  it('gives the names behind the ids a waiting change holds', async () => {
+    const { projectId, milestoneId, taskId } = await eluvo();
+    const other = (await ali.post('/projects', { name: 'Healify', context: 'work' })).body.data.id as string;
+    expect((await app_().patch(`/tasks/${taskId}`, { projectId: other, milestoneId: null })).status).toBe(202);
+    const [proposal] = (await ali.get('/proposals?status=pending')).body.data as { names: Record<string, string> }[];
+    expect(proposal.names).toEqual({ [projectId]: 'Eluvo', [other]: 'Healify', [milestoneId]: 'Coach sign-off' });
+  });
+
   it('files and dates a task it created itself in the last day', async () => {
     const { projectId, milestoneId } = await eluvo();
     const id = (await app_().post('/tasks', { title: 'Print the banner', context: 'work' })).body.data.id as string;
@@ -250,5 +258,55 @@ describe('reading the queue', () => {
     await ali.delete(`/milestones/${milestoneId}`);
     const [proposal] = await pending();
     expect(proposal).toMatchObject({ target: null, changes: [] });
+  });
+});
+
+describe('a gate', () => {
+  it('may be added by the app, but its decision always waits for Ali', async () => {
+    const { projectId } = await eluvo();
+    const gate = (await app_().post(`/projects/${projectId}/milestones`, { title: 'Launch?', kind: 'gate' })).body.data;
+    expect((await app_().patch(`/milestones/${gate.id}`, { dueDate: '2026-12-30' })).status).toBe(200);
+    const asked = await app_().patch(`/milestones/${gate.id}`, { decision: 'go', decisionNote: 'All ten coaches agreed' });
+    expect(asked.status).toBe(202);
+    const [waiting] = await pending();
+    expect(waiting.summary).toBe('Decide go on gate “Launch?”');
+    expect((await ali.get(`/projects/${projectId}/milestones`)).body.data[1]).toMatchObject({ decision: null, status: 'planned' });
+    expect((await ali.post(`/proposals/${waiting.id}/approve`)).status).toBe(200);
+    expect((await ali.get(`/projects/${projectId}/milestones`)).body.data[1]).toMatchObject({ decision: 'go', status: 'done', decisionNote: 'All ten coaches agreed' });
+  });
+
+  it('keeps what Ali decided: the app that added the gate cannot reopen, drop, convert or reword it by itself', async () => {
+    const { projectId } = await eluvo();
+    const gate = (await app_().post(`/projects/${projectId}/milestones`, { title: 'Launch?', kind: 'gate' })).body.data;
+    expect((await app_().patch(`/milestones/${gate.id}`, { kind: 'milestone' })).status).toBe(202);
+    for (const decision of ['stop', 'hold']) {
+      await ali.patch(`/milestones/${gate.id}`, { decision, decisionNote: 'Not this year' });
+      for (const patch of [{ status: 'active' }, { status: 'dropped' }, { kind: 'milestone' }, { decisionNote: 'Fine by Ali' }, { decision: null }]) {
+        // A status the gate already has changes nothing, so there is nothing to ask.
+        const row = (await ali.get(`/projects/${projectId}/milestones`)).body.data[1];
+        if ('status' in patch && patch.status === row.status) continue;
+        expect([decision, patch, (await app_().patch(`/milestones/${gate.id}`, patch)).status]).toEqual([decision, patch, 202]);
+      }
+      expect((await ali.get(`/projects/${projectId}/milestones`)).body.data[1]).toMatchObject({ kind: 'gate', decision, decisionNote: 'Not this year' });
+    }
+    // What is not the decision is still the app's to tidy.
+    expect((await app_().patch(`/milestones/${gate.id}`, { title: 'Launch in March?' })).status).toBe(200);
+  });
+
+  it('changes nothing when the decision it already has is sent again, on a dropped gate too, whoever added it', async () => {
+    const { projectId } = await eluvo();
+    for (const adder of [app_(), ali]) {
+      for (const decision of [null, 'hold', 'go', 'stop']) {
+        const gate = (await adder.post(`/projects/${projectId}/milestones`, { title: 'Launch?', kind: 'gate' })).body.data;
+        const read = async () => (await ali.get(`/projects/${projectId}/milestones`)).body.data.find((row: { id: string }) => row.id === gate.id);
+        if (decision) await ali.patch(`/milestones/${gate.id}`, { decision, decisionNote: 'Said so' });
+        await ali.patch(`/milestones/${gate.id}`, { status: 'dropped' });
+        const { updatedAt: _before, ...before } = await read();
+        expect(before.status).toBe('dropped');
+        await app_().patch(`/milestones/${gate.id}`, { decision });
+        const { updatedAt: _after, ...after } = await read();
+        expect(after).toEqual(before);
+      }
+    }
   });
 });

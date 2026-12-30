@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { areaSchema, calendarDateSchema, projectSchema, ragSchema, taskSchema, taskStatusSchema } from './schemas';
-import { milestoneSchema, milestoneStatusSchema, updateSchema } from './projectSchemas';
+import { gateDecisionSchema, milestoneKindSchema, milestoneSchema, milestoneStatusSchema, updateSchema } from './projectSchemas';
 import { entityTypeSchema, eventSchema } from './eventSchemas';
 import { noteRefSchema } from './noteSchemas';
+import { goalRefSchema } from './goalSchemas';
 
 /** What the read routes answer: the portfolio, a project's brief, the timeline and search. */
 
@@ -23,12 +24,20 @@ export const portfolioCardSchema = z.object({
   openTasks: count,
   /** Open tasks whose due date has passed. */
   overdue: count,
+  /** The first gate in order that is not decided, or is on hold. */
+  nextGate: milestoneSchema.nullable(),
+  /** Milestones and gates done, out of those not dropped. */
+  milestones: z.object({ done: count, total: count }),
+  /** What the project has not set yet: vision, goal, success criteria, owner, target date, milestones, gates. */
+  gaps: z.array(z.string()),
   /** Delegated or waiting tasks. */
   owedToMe: count,
   lastUpdateDate: calendarDateSchema.nullable(),
   daysSinceUpdate: count.nullable(),
   /** No update for more than 14 days, or never. */
   stale: z.boolean(),
+  /** The goals the project supports, soonest end of period first. */
+  goals: z.array(goalRefSchema),
 });
 export type PortfolioCard = z.infer<typeof portfolioCardSchema>;
 
@@ -54,6 +63,8 @@ export const briefSchema = z.object({
   context: z.string(),
   /** The standalone notes tied to this project, newest first. */
   linkedNotes: z.array(noteRefSchema),
+  /** The goals the project supports, soonest end of period first. */
+  goals: z.array(goalRefSchema),
 });
 export type Brief = z.infer<typeof briefSchema>;
 
@@ -68,6 +79,8 @@ export const timelineBarSchema = z.object({
   milestoneId: z.string(),
   title: z.string(),
   status: milestoneStatusSchema,
+  kind: milestoneKindSchema,
+  decision: gateDecisionSchema.nullable(),
   /** The milestone's own dates. A milestone with one date starts and ends on it. */
   startDate: calendarDateSchema,
   dueDate: calendarDateSchema,
@@ -85,12 +98,27 @@ export const timelineDotSchema = z.object({
 });
 export type TimelineDot = z.infer<typeof timelineDotSchema>;
 
+/** A task with a start date: drawn as a bar from its start to its due date (a start alone is one day). */
+export const timelineTaskBarSchema = z.object({
+  taskId: z.string(),
+  title: z.string(),
+  status: taskStatusSchema,
+  startDate: calendarDateSchema,
+  dueDate: calendarDateSchema,
+  /** The part inside the window. */
+  from: calendarDateSchema,
+  to: calendarDateSchema,
+});
+export type TimelineTaskBar = z.infer<typeof timelineTaskBarSchema>;
+
 export const timelineRowSchema = z.object({
   projectId: z.string(),
   name: z.string(),
   area: areaSchema,
   rag: ragSchema,
   bars: z.array(timelineBarSchema),
+  /** Tasks that have a start date; the rest of the dated tasks are in `dots`. */
+  taskBars: z.array(timelineTaskBarSchema),
   dots: z.array(timelineDotSchema),
 });
 export type TimelineRow = z.infer<typeof timelineRowSchema>;
@@ -104,6 +132,35 @@ export const timelineSchema = z.object({
 export type Timeline = z.infer<typeof timelineSchema>;
 
 export const TIMELINE_MAX_DAYS = 800;
+
+/** One task as the Gantt chart needs it. */
+export const ganttTaskSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  status: taskStatusSchema,
+  milestoneId: z.string().nullable(),
+  startDate: calendarDateSchema.nullable(),
+  dueDate: calendarDateSchema.nullable(),
+});
+export type GanttTask = z.infer<typeof ganttTaskSchema>;
+
+/** "taskId waits on blockedById"; both are tasks of the project. */
+export const ganttLinkSchema = z.object({ taskId: z.string(), blockedById: z.string() });
+export type GanttLink = z.infer<typeof ganttLinkSchema>;
+
+/** One project for its Gantt chart: milestones in order, every task that is not killed, and what waits on what. */
+export const ganttSchema = z.object({
+  projectId: z.string(),
+  name: z.string(),
+  today: calendarDateSchema,
+  /** The project's own dates. */
+  startDate: calendarDateSchema.nullable(),
+  targetDate: calendarDateSchema.nullable(),
+  milestones: z.array(milestoneSchema),
+  tasks: z.array(ganttTaskSchema),
+  links: z.array(ganttLinkSchema),
+});
+export type Gantt = z.infer<typeof ganttSchema>;
 
 const idList = z
   .string()

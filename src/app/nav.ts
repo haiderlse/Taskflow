@@ -26,7 +26,7 @@ export const MOMENTS: NavItem[] = [
   { to: '/focus', label: 'Focus', icon: 'focus' },
   { to: '/plan', label: 'Plan', icon: 'plan' },
   { to: '/review', label: 'Review', icon: 'review' },
-  { to: '/shutdown', label: 'Shutdown', icon: 'moon' },
+  { to: '/shutdown', label: 'Close the day', icon: 'moon' },
 ];
 
 /** What a phone's bottom bar has room for, on each side of Add. */

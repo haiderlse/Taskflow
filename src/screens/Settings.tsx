@@ -68,7 +68,7 @@ function ScheduleForm({ initial, pending, onSave }: { initial: SettingsUpdate; p
         <span className="font-medium">Deep work minutes</span>
         <input type="number" min={15} max={240} value={schedule.deepWorkMinutes} onChange={(e) => set({ deepWorkMinutes: Number(e.target.value) })} className={`${FIELD} w-24`} />
       </label>
-      <TimeField label="Shutdown" value={schedule.shutdownTime} onChange={(shutdownTime) => set({ shutdownTime })} />
+      <TimeField label="Close the day at" value={schedule.shutdownTime} onChange={(shutdownTime) => set({ shutdownTime })} />
       <TimeField label="Office opens" value={schedule.officeStart} onChange={(officeStart) => set({ officeStart })} />
       <TimeField label="Office closes" value={schedule.officeEnd} onChange={(officeEnd) => set({ officeEnd })} />
         </div>

@@ -100,7 +100,7 @@ export function rollMustShip(db: Database.Database, id: string, date: string, no
     .transaction((): MustShip | null => {
       const source = getMustShip(db, id);
       if (!source) return null;
-      if (UNROLLABLE.includes(source.status)) throw new ApiError(400, 'VALIDATION', 'a shipped or killed must ship is not rolled forward');
+      if (UNROLLABLE.includes(source.status)) throw new ApiError(400, 'VALIDATION', 'something finished or dropped is not rolled forward');
       if (source.date === date) throw new ApiError(400, 'VALIDATION', 'a must ship cannot be rolled onto its own day');
       assertDayFree(db, date, source.context, null);
       const copyId = randomUUID();

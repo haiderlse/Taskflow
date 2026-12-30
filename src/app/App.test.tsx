@@ -38,7 +38,7 @@ describe('the app shell', () => {
     ['/projects', 'Projects'],
     ['/review', 'Review'],
     ['/focus', 'Focus'],
-    ['/shutdown', 'Shutdown'],
+    ['/shutdown', 'Close the day'],
     ['/plan', 'Plan the week'],
     ['/capture', 'Add a task'],
   ])('shows %s inside the shell', async (path, title) => {
@@ -55,8 +55,8 @@ describe('the app shell', () => {
     await userEvent.click(within(bar).getByRole('button', { name: 'More' }));
     const more = within(await screen.findByRole('dialog', { name: 'More' }));
     expect(more.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/projects', '/week', '/goals', '/canvas', '/notes', '/people', '/focus', '/plan', '/review', '/shutdown', '/settings']);
-    await userEvent.click(more.getByRole('link', { name: 'Shutdown' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Shutdown' })).toBeInTheDocument();
+    await userEvent.click(more.getByRole('link', { name: 'Close the day' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Close the day' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'More' })).toBeNull();
   });
 

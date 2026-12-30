@@ -43,7 +43,7 @@ describe('Today, by the moment', () => {
     const main = within(screen.getByRole('main'));
     expect(main.getByRole('link', { name: 'Plan your first week' })).toHaveAttribute('href', '/plan');
     expect(main.getByRole('link', { name: 'Focus' })).toHaveAttribute('href', '/focus');
-    expect(main.getByRole('link', { name: 'Shutdown' })).toHaveAttribute('href', '/shutdown');
+    expect(main.getByRole('link', { name: 'Close the day' })).toHaveAttribute('href', '/shutdown');
     await userEvent.type(line, 'Delivery tracker sent{enter}');
     await waitFor(() => expect(calls.find((call) => call.method === 'POST')).toMatchObject({ url: '/api/exec/must-ships', body: { title: 'Delivery tracker sent', definitionOfDone: '', outcomeId: null, context: 'work', date: '2026-09-29' } }));
   });

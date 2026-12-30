@@ -15,7 +15,6 @@ import { useOpenTasks } from '../api/tasks';
 import { useProjects } from '../api/projects';
 import { useSettings } from '../api/settings';
 import { useToday } from '../lib/useToday';
-import { useSourceMarks } from '../lib/useSourceMarks';
 import { addDays } from '../shared/exec/dates';
 import { weekStartOf } from '../shared/exec/time';
 import { AREAS, OPEN_STATUSES, type Area, type Task } from '../shared/exec/schemas';
@@ -44,7 +43,6 @@ export default function AllTasks() {
   const settingsFailed = useSettings().isError;
   const tasks = useOpenTasks({ enabled: ready || settingsFailed });
   const projects = useProjects();
-  const marksOf = useSourceMarks();
   const [params, setParams] = useSearchParams();
   const panel = useTaskPanel();
 
@@ -135,7 +133,6 @@ export default function AllTasks() {
       addContext={group.archived || !group.projectId ? null : (byId.get(group.projectId)?.context ?? null)}
       note={group.key === 'inbox' && !narrowed && split.inProjects > 0 ? `Your Inbox holds ${split.total}. ${split.loose === 1 ? 'This one has' : `These ${split.loose} have`} no project yet; the other ${split.inProjects} ${split.inProjects === 1 ? 'is' : 'are'} listed under ${split.inProjects === 1 ? 'its own' : 'theirs'}.` : null}
       today={today}
-      marksOf={marksOf}
     />
   );
 

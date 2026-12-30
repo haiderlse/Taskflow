@@ -4,6 +4,7 @@ import type { Milestone, MilestoneCreate, MilestonePatch, TaskChase, Update, Upd
 import type { Event } from '../shared/exec/eventSchemas';
 import type { Brief, Gantt, History, Portfolio, Timeline } from '../shared/exec/recordViews';
 import { api, ApiError, EXEC_API_BASE } from './client';
+import { tickHoldOf } from '../lib/tickHold';
 import { daysKey, projectsKey, tasksKey, weeksKey } from './keys';
 
 /**
@@ -95,6 +96,22 @@ export const useAddProjectTask = () =>
 export const HISTORY_LIMIT = 100;
 
 export const useSetTask = () => useRecordMutation(({ id, patch }: { id: string; patch: TaskPatch }) => api.patch<Task>(`/tasks/${id}`, patch));
+
+/** Finishing a task from its row. The lists wait to be read again until the row may go: see tickHold. */
+export function useFinishInPlace() {
+  const queryClient = useQueryClient();
+  const hold = tickHoldOf(queryClient);
+  const refresh = () => Promise.all([projectsKey, tasksKey, daysKey, weeksKey].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+  return useMutation<Task, ApiError, string>({
+    mutationFn: (id) => api.patch<Task>(`/tasks/${id}`, { status: 'done' }),
+    onMutate: (id) => hold.hold(id),
+    onSuccess: () => hold.whenFree(refresh),
+    onError: (_error, id) => {
+      hold.drop(id);
+      hold.whenFree(refresh);
+    },
+  });
+}
 
 export const useChaseTask = () =>
   useRecordMutation(({ id, input }: { id: string; input: Pick<TaskChase, 'note' | 'followUpDate'> }) => api.post<Task>(`/tasks/${id}/chase`, input));

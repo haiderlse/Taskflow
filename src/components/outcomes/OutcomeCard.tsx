@@ -17,7 +17,7 @@ function KillPrompt({ onConfirm, onCancel }: { onConfirm: (reason: ReviewReason)
     <div className="space-y-2 pt-2">
       <ReasonSelect label="Why does it go?" value={reason} onChange={setReason} />
       <div className="flex gap-2">
-        <button type="button" className={BUTTON} onClick={() => onConfirm(reason)}>Kill outcome</button>
+        <button type="button" className={BUTTON} onClick={() => onConfirm(reason)}>Drop outcome</button>
         <button type="button" className={BUTTON} onClick={onCancel}>Cancel</button>
       </div>
     </div>
@@ -71,7 +71,7 @@ export function OutcomeCard({ outcome, onUpdate, onKill, mustShipCount, deepWork
         <div className="flex gap-2 pt-1">
           <button type="button" className={BUTTON} onClick={() => onUpdate({ status: done ? 'active' : 'done' })}>{done ? 'Reopen' : 'Mark done'}</button>
           <button type="button" className={BUTTON} onClick={() => setMode('edit')}>Edit</button>
-          {!done && <button type="button" className={BUTTON} onClick={() => setMode('kill')}>Kill</button>}
+          {!done && <button type="button" className={BUTTON} onClick={() => setMode('kill')}>Drop</button>}
         </div>
       )}
     </article>

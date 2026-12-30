@@ -107,7 +107,7 @@ export function tasksRouter(db: Database.Database, clock: () => string = nowIso)
     const result = deleteTask(db, req.params.id, contextOf(req, clock()));
     if (result === 'missing') throw notFound();
     if (result === 'not_allowed') {
-      throw new ApiError(409, 'DELETE_NOT_ALLOWED', 'only an inbox item can be deleted; kill it instead');
+      throw new ApiError(409, 'DELETE_NOT_ALLOWED', 'only an inbox item can be deleted; drop it instead');
     }
     ok(res, { id: req.params.id });
   });

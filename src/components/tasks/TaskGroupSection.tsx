@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { TaskGroup } from '../../shared/exec/allTasks';
-import type { Source } from '../../shared/exec/captureSchemas';
 import type { Context } from '../../shared/exec/schemas';
 import { AddTaskForm } from '../project/AddTaskForm';
 import { Icon } from '../Icon';
 import { TaskLine } from './TaskLine';
+import { SECONDARY } from '../ui';
 
 type Props = {
   group: TaskGroup;
@@ -14,12 +14,15 @@ type Props = {
   /** A line under the heading, when the group needs explaining. */
   note?: string | null;
   today: string;
-  marksOf: (taskId: string) => readonly Source['kind'][];
 };
 
+/** What a group shows on a phone before the rest is asked for. The list's own class counts to the same number. */
+const PHONE_ROWS = 10;
+
 /** One project's open tasks under a heading with their number. The arrow folds the rows away. */
-export function TaskGroupSection({ group, addContext = null, note = null, today, marksOf }: Props) {
+export function TaskGroupSection({ group, addContext = null, note = null, today }: Props) {
   const [shown, setShown] = useState(true);
+  const [all, setAll] = useState(false);
   return (
     <section aria-label={group.name}>
       <div className="flex items-center gap-1 pb-1">
@@ -33,9 +36,12 @@ export function TaskGroupSection({ group, addContext = null, note = null, today,
       </div>
       {shown && note && <p className="pb-1 text-sm text-ink-muted">{note}</p>}
       {shown && (
-        <ul>
-          {group.tasks.map((task) => <TaskLine key={task.id} task={task} today={today} marks={marksOf(task.id)} />)}
+        <ul className={all ? '' : 'max-md:[&>li:nth-child(n+11)]:hidden'}>
+          {group.tasks.map((task) => <TaskLine key={task.id} task={task} today={today} />)}
         </ul>
+      )}
+      {shown && group.tasks.length > PHONE_ROWS && (
+        <button type="button" aria-expanded={all} aria-label={all ? `Show fewer in ${group.name}` : `Show all ${group.tasks.length} in ${group.name}`} onClick={() => setAll(!all)} className={`${SECONDARY} mt-2 md:hidden`}>{all ? 'Show fewer' : `Show all ${group.tasks.length}`}</button>
       )}
       {shown && group.projectId && addContext && <AddTaskForm project={{ id: group.projectId, context: addContext }} milestoneId={null} label={`New task in ${group.name}`} />}
     </section>

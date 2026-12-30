@@ -85,7 +85,7 @@ describe('Tasks', () => {
     expect(within(supplyGroup).getByRole('link', { name: 'Supply Chain' })).toHaveAttribute('href', `/projects/${supply.id}`);
   });
 
-  it('shows on a row the due date (red when late, and nothing else), status when no date says more, who asked, the repeat rule and where it came from', async () => {
+  it('shows on a row the due date (red when late, and nothing else), who it waits on, who asked and the repeat rule, and leaves the rest to the panel', async () => {
     friday();
     api();
     renderRoute('/tasks');
@@ -95,7 +95,7 @@ describe('Tasks', () => {
     expect(within(row).queryByText('overdue')).toBeNull();
     expect(row).toHaveTextContent('asked by Fahad Anwar · Every Mon at 13:00');
     expect(row).not.toHaveTextContent('Later');
-    expect(within(row).getByRole('img', { name: 'From Mail' })).toBeInTheDocument();
+    expect(within(row).queryByRole('img')).toBeNull();
     const waiting = within(await group('Supply Chain')).getByRole('button', { name: /Sell-out data/ });
     expect(within(waiting).getByText(/Waiting on Umair/)).toBeInTheDocument();
     expect(within(waiting).queryByRole('img')).not.toBeInTheDocument();
@@ -199,7 +199,7 @@ describe('Tasks', () => {
     expect((await screen.findAllByTestId('task-title')).length).toBe(7);
   });
 
-  it('shows the type and tags on a row, finds them by search, and narrows by area and by type', async () => {
+  it('keeps the type and tags off the row, finds them by search, and narrows by area and by type', async () => {
     friday();
     const job = makeProjectSummary({ name: 'Supplier Terms', area: 'job' });
     const mine = makeProjectSummary({ name: 'Healify', area: 'business' });
@@ -216,7 +216,7 @@ describe('Tasks', () => {
     });
     renderRoute('/tasks');
     const row = await screen.findByRole('button', { name: /Decide on the AGP discount/ });
-    expect(row).toHaveTextContent('Decision · #agp · #credit-terms');
+    for (const hidden of ['Decision', '#agp', '#credit-terms', 'This week', 'Later']) expect(row).not.toHaveTextContent(hidden);
     const shown = () => screen.getAllByTestId('task-title').map((title) => title.textContent);
 
     const search = screen.getByRole('searchbox', { name: 'Search tasks' });
@@ -327,7 +327,11 @@ describe('Tasks', () => {
     await userEvent.click(circle);
     await waitFor(() => expect(calls.find((call) => call.method === 'PATCH')).toMatchObject({ url: `/api/exec/tasks/${logo.id}`, body: { status: 'done' } }));
     expect(await screen.findByRole('status')).toHaveTextContent('Done: "Approve the logo"');
-    await waitFor(() => expect(screen.queryByText('Approve the logo')).not.toBeInTheDocument());
+    // It stays in its place for a moment, ticked, and a second press does nothing.
+    await userEvent.click(within(row).getByRole('button', { name: 'Done' }));
+    expect(screen.getByText('Approve the logo')).toBeInTheDocument();
+    expect(calls.filter((call) => call.method === 'PATCH')).toHaveLength(1);
+    await waitFor(() => expect(screen.queryByText('Approve the logo')).not.toBeInTheDocument(), { timeout: 3000 });
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(calls.some((call) => call.method === 'POST' && call.url === '/api/exec/events/event-done/undo')).toBe(true));
     expect(await screen.findByText('Approve the logo')).toBeInTheDocument();

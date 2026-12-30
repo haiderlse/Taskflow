@@ -49,7 +49,7 @@ describe('OpenItems', () => {
     await waitFor(() => expect(lastWrite(calls)).toMatchObject({ method: 'POST', url: `/api/exec/tasks/${memo.id}/roll`, body: { date: NEXT } }));
     await userEvent.click(screen.getByRole('button', { name: 'Park "Call the bank" for later' }));
     await waitFor(() => expect(lastWrite(calls)).toMatchObject({ method: 'PATCH', url: `/api/exec/tasks/${call.id}`, body: { status: 'later', scheduledDate: null } }));
-    await userEvent.click(screen.getByRole('button', { name: 'Kill "Call the bank"' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Drop "Call the bank"' }));
     await waitFor(() => expect(lastWrite(calls)).toMatchObject({ method: 'PATCH', body: { status: 'killed' } }));
     await userEvent.click(screen.getByRole('button', { name: 'Follow up on "Venue quote" tomorrow' }));
     await waitFor(() => expect(lastWrite(calls)).toMatchObject({ method: 'PATCH', url: `/api/exec/tasks/${quote.id}`, body: { followUpDate: NEXT } }));
@@ -67,11 +67,11 @@ describe('OpenItems', () => {
     });
     render(makeDayView({ waiting: [quote] }));
     await userEvent.click(await screen.findByRole('button', { name: 'Received "Venue quote"' }));
-    for (const name of ['Follow up on "Venue quote" tomorrow', 'Received "Venue quote"', 'Kill "Venue quote"']) {
+    for (const name of ['Follow up on "Venue quote" tomorrow', 'Received "Venue quote"', 'Drop "Venue quote"']) {
       await waitFor(() => expect(screen.getByRole('button', { name })).toBeDisabled());
     }
     release();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Kill "Venue quote"' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Drop "Venue quote"' })).toBeEnabled());
   });
 
   it('schedules and delegates through their panels', async () => {

@@ -59,7 +59,7 @@ export const MUST_SHIP_STATUS_LABELS: Record<MustShipStatus, string> = {
   partial: 'Partial',
   missed: 'Missed',
   blocked: 'Blocked',
-  killed: 'Killed',
+  killed: 'Dropped',
 };
 
 export const WEEKDAY_NAMES: readonly string[] = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -81,5 +81,5 @@ export const DISPOSITION_LABELS: Record<NonNullable<Outcome['reviewDisposition']
   roll_forward: 'Roll into next week',
   reschedule: 'Reschedule',
   delegate: 'Delegate',
-  kill: 'Kill',
+  kill: 'Drop',
 };

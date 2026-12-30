@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useOpenTasks } from '../../api/tasks';
 import { useProjects } from '../../api/projects';
-import { useSourceMarks } from '../../lib/useSourceMarks';
 import { dueNow } from '../../shared/exec/allTasks';
 import type { Task } from '../../shared/exec/schemas';
 import { LoadError } from '../LoadError';
@@ -16,7 +15,6 @@ const LATE_SHOWN = 5;
 export function DueToday({ today }: { today: string }) {
   const tasks = useOpenTasks();
   const projects = useProjects();
-  const marksOf = useSourceMarks();
   const [all, setAll] = useState(false);
   const due = dueNow(tasks.data ?? [], today);
   const now = due.filter((task) => task.dueDate === today);
@@ -26,7 +24,7 @@ export function DueToday({ today }: { today: string }) {
     const name = task.projectId ? names.get(task.projectId) : undefined;
     return task.projectId && name ? { id: task.projectId, name } : null;
   };
-  const row = (task: Task) => <TaskLine key={task.id} task={task} today={today} marks={marksOf(task.id)} project={projectOf(task)} />;
+  const row = (task: Task) => <TaskLine key={task.id} task={task} today={today} project={projectOf(task)} />;
   if (tasks.isError) return <LoadError what="the tasks due" error={tasks.error} onRetry={() => void tasks.refetch()} />;
   if (!tasks.data) return <Loading what="the tasks due" lines={4} />;
   return (

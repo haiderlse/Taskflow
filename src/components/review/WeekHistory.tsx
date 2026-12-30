@@ -24,7 +24,7 @@ export function WeekHistory({ before, enabled, selected, onSelect }: Props) {
               <button type="button" aria-pressed={selected === board.weekId} onClick={() => onSelect(board.weekId)} className={ROW}>
                 <span className="block font-medium">Week {weekNumber(board.startDate)} · {weekRangeLabel(board.startDate)}</span>
                 <span className="block text-sm text-ink-muted">
-                  {scoreLine(board)} · {board.rolledForward} rolled · {board.killed} killed · {board.delegated} delegated
+                  {scoreLine(board)} · {board.rolledForward} rolled · {board.killed} dropped · {board.delegated} delegated
                 </span>
               </button>
             </li>

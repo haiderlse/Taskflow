@@ -13,7 +13,7 @@ export function ScoreboardCard({ board }: { board: Scoreboard }) {
     ['Daily picks finished', `${board.mustShips.shipped} of ${board.mustShips.total}`],
     ['Deep work', deepWorkLabel(board.deepWorkMinutes)],
     ['Rolled forward', String(board.rolledForward)],
-    ['Killed', String(board.killed)],
+    ['Dropped', String(board.killed)],
     ['Delegated', String(board.delegated)],
   ];
   return (

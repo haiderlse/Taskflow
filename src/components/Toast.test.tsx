@@ -26,7 +26,7 @@ describe('ToastProvider', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('keeps the newest three, so a run of ticks never fills the screen', () => {
+  it('shows one message at a time, the newest', () => {
     let count = 0;
     const Many = () => {
       const toast = useToast();
@@ -34,6 +34,6 @@ describe('ToastProvider', () => {
     };
     render(<ToastProvider><Many /></ToastProvider>);
     for (let press = 0; press < 5; press += 1) act(() => screen.getByText('go').click());
-    expect(screen.getAllByRole('status').map((toast) => toast.textContent)).toEqual(['Done 3', 'Done 4', 'Done 5']);
+    expect(screen.getAllByRole('status').map((toast) => toast.textContent)).toEqual(['Done 5']);
   });
 });

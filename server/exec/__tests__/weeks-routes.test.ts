@@ -108,7 +108,7 @@ describe('/api/exec/outcomes', () => {
     await request(app).patch(`/api/exec/outcomes/${id}`).send({ status: 'active' });
     await request(app).patch(`/api/exec/outcomes/${id}`).send({ status: 'killed' });
     const reopen = await request(app).patch(`/api/exec/outcomes/${id}`).send({ status: 'active' });
-    expect(reopen.body).toEqual({ success: false, error: 'a killed outcome cannot be reopened; add it again', code: 'VALIDATION' });
+    expect(reopen.body).toEqual({ success: false, error: 'a dropped outcome cannot be reopened; add it again', code: 'VALIDATION' });
   });
 
   it('refuses to kill a done outcome, by patch or as a replace target, and changes nothing', async () => {

@@ -54,7 +54,7 @@ export function moveOf(task: Task, to: BoardColumnId): Move {
   if (task.status === 'done' || task.status === 'killed') return refused('A finished task stays finished here. Undo, in its history, brings it back.');
   if (to === 'done') return { kind: 'done' };
   if (to === 'inbox') return refused('The Inbox only takes captures. Nothing moves back into it.');
-  if (to === 'waiting') return refused('Waiting is filed when work is blocked, from deep work or the shutdown. It is not a board move.');
+  if (to === 'waiting') return refused('Waiting is filed when work is blocked, from a focus session or when closing the day. It is not a board move.');
   if (WAITING_STATUSES.includes(task.status)) return refused('It is in someone else\u2019s hands. Mark it done, or received on its project page.');
   if (to === 'delegated') return { kind: 'delegate' };
   return { kind: 'status', status: to };

@@ -30,7 +30,7 @@ export const SECTION_TITLE = 'text-base font-semibold tracking-tight';
 export const OVERLINE = 'text-sm font-medium text-ink-muted';
 /** A choice among a few: pressed when it is the one in force. */
 export const chip = (on: boolean): string =>
-  `inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm transition-colors ${on ? 'border-brand bg-brand-soft font-medium text-brand-strong dark:border-paper dark:bg-paper dark:text-ink' : 'border-line bg-paper-raised text-ink-muted hover:bg-paper hover:text-ink dark:border-wash dark:bg-ink dark:hover:text-paper'}`;
+  `inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm transition-colors ${on ? 'border-brand bg-brand-soft font-medium text-brand-strong dark:border-paper dark:bg-paper dark:text-ink' : 'border-line bg-paper-raised text-ink-muted hover:bg-paper hover:text-ink dark:border-wash dark:bg-ink dark:hover:bg-wash/30 dark:hover:text-paper'}`;
 /** A key named in a hint. */
 export const KBD = 'rounded border border-line bg-paper px-1.5 py-0.5 font-mono text-xs text-ink-muted dark:border-edge dark:bg-wash/20';
 export const CARD = 'rounded-xl border border-line bg-paper-raised p-4 dark:border-transparent dark:bg-[#26282b]';

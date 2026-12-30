@@ -22,7 +22,7 @@ type Props = {
 
 const DONE_NOTE = `Finished in the last ${DONE_DAYS} days.`;
 
-/** The open tasks by status. Killed tasks have no column; Done holds the last fortnight and starts folded. */
+/** The open tasks by status. Dropped tasks have no column; Done holds the last fortnight and starts folded. */
 export function Board({ tasks, keepDone, today, timeZone, projectName, onOpen }: Props) {
   const [doneFolded, setDoneFolded] = useState(true);
   const done = useTasks({ status: ['done'] });
@@ -63,7 +63,7 @@ export function Board({ tasks, keepDone, today, timeZone, projectName, onOpen }:
           );
         })}
       </div>
-      <p className="text-sm text-ink-muted">Drag a card to another column, or use its Move to menu. Killed tasks are not shown.</p>
+      <p className="text-sm text-ink-muted">Drag a card to another column, or use its Move to menu. Dropped tasks are not shown.</p>
       {delegating && (
         <Overlay label={`Delegate "${delegating.title}"`} onClose={cancelDelegate}>
           <div className="px-4 pb-4">

@@ -1,3 +1,4 @@
+import type { ProposalView } from '../shared/exec/accessSchemas';
 import type { DeepWorkBlock, DayView, MustShip } from '../shared/exec/todaySchemas';
 import type { Scoreboard } from '../shared/exec/reviewSchemas';
 import type { Outcome, Project, ProjectSummary, Settings, Task, Week, WeekLookup, WeekView } from '../shared/exec/schemas';
@@ -356,6 +357,26 @@ export function makeGoal(overrides: Partial<Goal> = {}): Goal {
     projects: [],
     createdAt: STAMP,
     updatedAt: STAMP,
+    ...overrides,
+  };
+}
+
+let proposals = 0;
+export function makeProposal(overrides: Partial<ProposalView> = {}): ProposalView {
+  proposals += 1;
+  return {
+    id: `90000000-0000-4000-8000-${String(proposals).padStart(12, '0')}`,
+    actor: 'app:hermes',
+    summary: 'Close task “Sign off the wording”',
+    reason: 'Kiran replied on WhatsApp',
+    request: { method: 'PATCH', path: '/tasks/abc', body: { status: 'done' } },
+    status: 'pending',
+    result: null,
+    decisionReason: '',
+    createdAt: '2026-12-13T05:32:00.000Z',
+    decidedAt: null,
+    target: 'task “Sign off the wording”',
+    changes: [{ field: 'status', before: 'waiting', after: 'done' }],
     ...overrides,
   };
 }

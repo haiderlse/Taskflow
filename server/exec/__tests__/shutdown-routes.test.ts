@@ -23,7 +23,7 @@ describe('the shutdown routes', () => {
     const id = await tuesdayShip();
     const early = await request(app).post('/api/exec/days/2026-09-29/shutdown').send({});
     expect(early.status).toBe(409);
-    expect(early.body).toEqual({ success: false, error: "grade today's Must Ship before closing the day", code: 'SHUTDOWN_NOT_READY' });
+    expect(early.body).toEqual({ success: false, error: "say how today's one thing went before closing the day", code: 'SHUTDOWN_NOT_READY' });
     await request(app).patch(`/api/exec/must-ships/${id}`).send({ status: 'shipped' });
     const closed = await request(app).post('/api/exec/days/2026-09-29/shutdown').send({});
     expect(closed.status).toBe(200);

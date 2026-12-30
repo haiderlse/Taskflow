@@ -1,4 +1,6 @@
 import { useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { tickHoldOf } from '../../lib/tickHold';
 import { api, ApiError } from '../../api/client';
 import { useUndoEvent } from '../../api/record';
 import { useReportError } from '../../api/errors';
@@ -17,6 +19,7 @@ type Target = { id: string; title: string };
  */
 export function useTakeBack(): (task: Target, isTheChange: (event: Event) => boolean, restored: string) => ToastAction {
   const undo = useUndoEvent();
+  const hold = tickHoldOf(useQueryClient());
   const toast = useToast();
   const report = useReportError();
   // The row that asked is often gone by now (the change took it off the list), so this waits on the promise, not on a callback tied to the row.
@@ -27,12 +30,13 @@ export function useTakeBack(): (task: Target, isTheChange: (event: Event) => boo
         const change = events.find(isTheChange);
         if (!change) throw new ApiError(404, 'NOT_FOUND', 'the change is no longer in the history');
         await undo.mutateAsync(change.id);
+        hold.drop(task.id);
         toast.show(`${restored}: "${task.title}"`);
       } catch (error) {
         report('undo that')(asApiError(error));
       }
     },
-    [undo, toast, report]
+    [undo, hold, toast, report]
   );
   return useCallback((task, isTheChange, restored) => ({ label: 'Undo', run: () => void takeBack(task, isTheChange, restored) }), [takeBack]);
 }

@@ -72,7 +72,7 @@ export function patchOutcome(db: Database.Database, id: string, patch: OutcomePa
   if (!current) return null;
   const to = patch.status ?? current.status;
   if (current.status === 'killed' && to !== 'killed') {
-    throw new ApiError(400, 'VALIDATION', 'a killed outcome cannot be reopened; add it again');
+    throw new ApiError(400, 'VALIDATION', 'a dropped outcome cannot be reopened; add it again');
   }
   if (current.status === 'done' && to === 'killed') {
     throw new ApiError(400, 'VALIDATION', 'a finished outcome keeps its slot; reopen it first');

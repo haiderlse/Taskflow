@@ -32,7 +32,7 @@ export default function Today() {
           {/* On a phone these two are under More, until the day is ready to be closed. */}
           {mode?.banners.includes('plan') && <Link to="/plan" className={SECONDARY}><Icon name="plan" className="h-4 w-4" />{loaded?.view.hasHistory ? 'Plan this week' : 'Plan your first week'}</Link>}
           <Link to="/focus" className={`${SECONDARY} max-md:hidden`}><Icon name="focus" className="h-4 w-4" />Focus</Link>
-          <Link to="/shutdown" className={`${SECONDARY} ${mode?.banners.includes('close') ? '' : 'max-md:hidden'}`}><Icon name="moon" className="h-4 w-4" />Shutdown</Link>
+          <Link to="/shutdown" className={`${SECONDARY} ${mode?.banners.includes('close') ? '' : 'max-md:hidden'}`}><Icon name="moon" className="h-4 w-4" />Close the day</Link>
         </>
       }
     >

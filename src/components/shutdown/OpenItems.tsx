@@ -22,7 +22,7 @@ function WaitingRow({ task, next }: { task: Task; next: string }) {
       <span className="min-w-[11rem] flex-1 [overflow-wrap:anywhere] max-md:basis-full">{task.title} — {task.ownerName}</span>
       <button type="button" disabled={update.isPending} aria-label={`Follow up on "${task.title}" tomorrow`} onClick={() => act({ followUpDate: next }, 'move the follow-up')} className={SMALL}>Tomorrow</button>
       <button type="button" disabled={update.isPending} aria-label={`Received "${task.title}"`} onClick={() => act({ status: 'done' }, 'mark it received')} className={SMALL}>Received</button>
-      <button type="button" disabled={update.isPending} aria-label={`Kill "${task.title}"`} onClick={() => act({ status: 'killed' }, 'kill it')} className={SMALL}>Kill</button>
+      <button type="button" disabled={update.isPending} aria-label={`Drop "${task.title}"`} onClick={() => act({ status: 'killed' }, 'drop it')} className={SMALL}>Drop</button>
     </li>
   );
 }

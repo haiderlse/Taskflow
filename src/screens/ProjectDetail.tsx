@@ -78,7 +78,7 @@ export default function ProjectDetail() {
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1"><RagBadge rag={project.rag} /><span className="text-sm text-ink-muted">{status}</span></p>
         {project.nextMove && <p className="text-lg [overflow-wrap:anywhere]"><span className="text-ink-muted">Next: </span>{project.nextMove}</p>}
       </section>
-      <nav aria-label="Project pages" className="flex gap-1 overflow-x-auto border-b border-line dark:border-edge">
+      <nav aria-label="Project pages" className="flex gap-1 border-b border-line dark:border-edge">
         {TABS.map((item) => (
           <Link key={item.id} to={item.id === 'tasks' ? '?' : `?tab=${item.id}`} replace aria-current={tab === item.id ? 'page' : undefined} className={tabClass(tab === item.id)}>{item.label}</Link>
         ))}

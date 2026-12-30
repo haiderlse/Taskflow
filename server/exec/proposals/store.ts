@@ -10,7 +10,7 @@ import { getNote } from '../notes/store';
 import { getGoal } from '../goals/store';
 import type { EntityType } from '../../../src/shared/exec/eventSchemas';
 import type { Proposal, ProposalStatus, ProposalView, ProposedRequest } from '../../../src/shared/exec/accessSchemas';
-import { preview, type Lookup } from './gate';
+import { preview, type Lookup, type Preview } from './gate';
 
 type ProposalRow = {
   id: string;
@@ -84,6 +84,24 @@ export function getProposal(db: Database.Database, id: string): Proposal | null 
 
 export type ProposalFilter = { status?: ProposalStatus; actor?: string };
 
+/** What a changed field holds the id of, so it can be shown by name. */
+const NAMED: Record<string, (lookup: Lookup, id: string) => string | undefined> = {
+  projectId: (lookup, id) => lookup.project(id)?.name,
+  projects: (lookup, id) => lookup.project(id)?.name,
+  milestoneId: (lookup, id) => lookup.milestone(id)?.title,
+  blockedBy: (lookup, id) => lookup.task(id)?.title,
+};
+
+function withNames(proposal: Proposal, shown: Preview, lookup: Lookup): ProposalView {
+  const names = shown.changes.flatMap(({ field, before, after }) =>
+    [before, after].flatMap((id): [string, string][] => {
+      const name = typeof id === 'string' ? NAMED[field]?.(lookup, id) : undefined;
+      return name === undefined ? [] : [[id as string, name]];
+    })
+  );
+  return { ...proposal, ...shown, names: Object.fromEntries(names) };
+}
+
 /** Oldest pending first when asked for pending (a queue); otherwise newest first. Each comes with its preview. */
 export function listProposals(db: Database.Database, filter: ProposalFilter, now: string): ProposalView[] {
   const clauses: string[] = [];
@@ -100,7 +118,7 @@ export function listProposals(db: Database.Database, filter: ProposalFilter, now
   const order = filter.status === 'pending' ? 'created_at, rowid' : 'created_at DESC, rowid DESC';
   const rows = db.prepare(`SELECT * FROM proposals ${where} ORDER BY ${order} LIMIT 200`).all(...params) as ProposalRow[];
   const lookup = lookupFor(db, '', now);
-  return rows.map(toProposal).map((proposal) => ({ ...proposal, ...preview(proposal.request, lookup) }));
+  return rows.map(toProposal).map((proposal) => withNames(proposal, preview(proposal.request, lookup), lookup));
 }
 
 /** How many are waiting: all of them for Ali, an app's own for an app. */

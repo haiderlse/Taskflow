@@ -113,7 +113,7 @@ describe('patchOutcome', () => {
     expect(patchOutcome(db, a.id, { status: 'done', progress: 40 }, T1)).toMatchObject({ status: 'done', progress: 100 });
   });
 
-  it('killing frees the slot and stamps closedAt, and a killed outcome cannot be reopened', () => {
+  it('killing frees the slot and stamps closedAt, and a dropped outcome cannot be reopened', () => {
     const [a] = fill('A');
     expect(patchOutcome(db, a.id, { status: 'killed', reviewReason: 'no_longer_important' }, T1)).toMatchObject({
       status: 'killed',
@@ -121,7 +121,7 @@ describe('patchOutcome', () => {
       closedAt: T1,
       reviewReason: 'no_longer_important',
     });
-    expect(() => patchOutcome(db, a.id, { status: 'active' }, T1)).toThrow(/a killed outcome cannot be reopened/);
+    expect(() => patchOutcome(db, a.id, { status: 'active' }, T1)).toThrow(/a dropped outcome cannot be reopened/);
     expect(patchOutcome(db, a.id, { notes: 'why' }, T1)?.notes).toBe('why');
   });
 });

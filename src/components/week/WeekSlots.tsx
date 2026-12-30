@@ -49,7 +49,7 @@ function Slots({ outcomes, mustShips, minutes }: { outcomes: Outcome[]; mustShip
                 }
               )
             }
-            onKill={(reason) => update.mutate({ id: outcome.id, patch: { status: 'killed', reviewReason: reason } }, { onError: report('kill the outcome') })}
+            onKill={(reason) => update.mutate({ id: outcome.id, patch: { status: 'killed', reviewReason: reason } }, { onError: report('drop the outcome') })}
           />
         );
       })}

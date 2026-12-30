@@ -86,7 +86,7 @@ describe('Today, what is due', () => {
     api([task]);
     const first = renderRoute('/');
     await userEvent.click(within(await screen.findByRole('region', { name: 'Late' })).getByRole('button', { name: 'Mark done' }));
-    expect(await screen.findByText('Done. Next one: Fri 1 Jan')).toBeInTheDocument();
+    expect(await screen.findByText('Done: "Business review". Next one: Fri 1 Jan')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
     first.unmount();
     vi.unstubAllGlobals();

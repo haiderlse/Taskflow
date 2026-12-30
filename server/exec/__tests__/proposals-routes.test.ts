@@ -56,6 +56,14 @@ describe('what a propose key does at once', () => {
     expect(await pending()).toEqual([]);
   });
 
+  it('gives the names behind the ids a waiting change holds', async () => {
+    const { projectId, milestoneId, taskId } = await eluvo();
+    const other = (await ali.post('/projects', { name: 'Healify', context: 'work' })).body.data.id as string;
+    expect((await app_().patch(`/tasks/${taskId}`, { projectId: other, milestoneId: null })).status).toBe(202);
+    const [proposal] = (await ali.get('/proposals?status=pending')).body.data as { names: Record<string, string> }[];
+    expect(proposal.names).toEqual({ [projectId]: 'Eluvo', [other]: 'Healify', [milestoneId]: 'Coach sign-off' });
+  });
+
   it('files and dates a task it created itself in the last day', async () => {
     const { projectId, milestoneId } = await eluvo();
     const id = (await app_().post('/tasks', { title: 'Print the banner', context: 'work' })).body.data.id as string;

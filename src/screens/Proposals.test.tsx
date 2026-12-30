@@ -3,30 +3,10 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderRoute } from '../test/render';
 import { stubFetch, json, failure } from '../test/fetch';
-import { SETTINGS } from '../test/fixtures';
+import { SETTINGS, makeProposal } from '../test/fixtures';
 import type { ProposalView } from '../shared/exec/accessSchemas';
 
 afterEach(() => vi.unstubAllGlobals());
-
-let counter = 0;
-function makeProposal(overrides: Partial<ProposalView> = {}): ProposalView {
-  counter += 1;
-  return {
-    id: `90000000-0000-4000-8000-${String(counter).padStart(12, '0')}`,
-    actor: 'app:hermes',
-    summary: 'Close task “Sign off the wording”',
-    reason: 'Kiran replied on WhatsApp',
-    request: { method: 'PATCH', path: '/tasks/abc', body: { status: 'done' } },
-    status: 'pending',
-    result: null,
-    decisionReason: '',
-    createdAt: '2026-12-13T05:32:00.000Z',
-    decidedAt: null,
-    target: 'task “Sign off the wording”',
-    changes: [{ field: 'status', before: 'waiting', after: 'done' }],
-    ...overrides,
-  };
-}
 
 /** Answers the proposals list, the count and the settings; `decide` answers a POST. */
 function serve(list: ProposalView[], decide: (url: string) => Response = () => json(makeProposal({ status: 'approved' }))) {
@@ -50,11 +30,11 @@ describe('/proposals', () => {
     const waiting = await screen.findByRole('region', { name: 'Waiting' });
     const rows = await within(waiting).findAllByRole('article');
     expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([older.summary, 'Move the due date of task “Renew the domain” from Sun 20 Dec to none']);
-    expect(rows[0]).toHaveTextContent('app:hermes · Sun 13 Dec 10:32');
+    expect(rows[0]).toHaveTextContent('Hermes · Sun 13 Dec 10:32');
     expect(rows[0]).toHaveTextContent('Why: Kiran replied on WhatsApp');
     expect(rows[0]).toHaveTextContent('About task “Sign off the wording”');
     expect(rows[0]).toHaveTextContent('status: waiting → done');
-    expect(rows[1]).toHaveTextContent('dueDate: Sun 20 Dec → none');
+    expect(rows[1]).toHaveTextContent('due date: Sun 20 Dec → none');
     expect(rows[1]).not.toHaveTextContent('Why:');
   });
 
@@ -69,10 +49,10 @@ describe('/proposals', () => {
 
   it('says so when an approved change could not be carried out, and when it was already decided', async () => {
     const proposal = makeProposal();
-    serve([proposal], () => json(makeProposal({ status: 'failed', result: { status: 409, body: { success: false, error: 'only an inbox item can be deleted; kill it instead', code: 'DELETE_NOT_ALLOWED' } } })));
+    serve([proposal], () => json(makeProposal({ status: 'failed', result: { status: 409, body: { success: false, error: 'only an inbox item can be deleted; drop it instead', code: 'DELETE_NOT_ALLOWED' } } })));
     const first = renderRoute('/proposals');
     await userEvent.click(await screen.findByRole('button', { name: `Approve: ${proposal.summary}` }));
-    expect(await screen.findByText('Approved, but it could not be done: only an inbox item can be deleted; kill it instead')).toBeInTheDocument();
+    expect(await screen.findByText('Approved, but it could not be done: only an inbox item can be deleted; drop it instead')).toBeInTheDocument();
     first.unmount();
 
     vi.unstubAllGlobals();
@@ -101,7 +81,7 @@ describe('/proposals', () => {
     serve([
       makeProposal({ status: 'approved', summary: 'Close task “A”', decidedAt: '2026-12-13T06:00:00.000Z' }),
       makeProposal({ status: 'rejected', summary: 'Delete milestone “B”', decisionReason: 'still needed', decidedAt: '2026-12-13T06:00:00.000Z' }),
-      makeProposal({ status: 'failed', summary: 'Delete task “C”', decidedAt: '2026-12-13T06:00:00.000Z', result: { status: 409, body: { error: 'kill it instead' } } }),
+      makeProposal({ status: 'failed', summary: 'Delete task “C”', decidedAt: '2026-12-13T06:00:00.000Z', result: { status: 409, body: { error: 'drop it instead' } } }),
       makeProposal({ status: 'failed', summary: 'Delete task “D”', decidedAt: '2026-12-13T06:00:00.000Z', result: { status: 500, body: 'oops' } }),
     ]);
     renderRoute('/proposals');
@@ -110,7 +90,7 @@ describe('/proposals', () => {
     expect(rows[0]).toHaveTextContent('Approved: Close task “A”');
     expect(rows[1]).toHaveTextContent('Rejected: Delete milestone “B”');
     expect(rows[1]).toHaveTextContent('Sun 13 Dec 11:00 · still needed');
-    expect(rows[2]).toHaveTextContent('Could not be done: kill it instead');
+    expect(rows[2]).toHaveTextContent('Could not be done: drop it instead');
     expect(rows[3]).toHaveTextContent('Could not be done: the change was refused');
   });
 

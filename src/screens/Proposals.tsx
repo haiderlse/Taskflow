@@ -10,7 +10,7 @@ import { useSettings } from '../api/settings';
 import { useReportError } from '../api/errors';
 import { formatStamp } from '../lib/recordText';
 import { useToday } from '../lib/useToday';
-import { datesInText } from '../shared/exec/dates';
+import { readable } from '../lib/proposalWords';
 import type { ProposalView } from '../shared/exec/accessSchemas';
 
 const DEFAULT_ZONE = 'Asia/Karachi';
@@ -21,12 +21,6 @@ const STATUS_WORDS: Record<ProposalView['status'], string> = { pending: 'Waiting
 function shown(value: unknown): string {
   if (value === null || value === undefined || value === '') return 'none';
   return typeof value === 'object' ? JSON.stringify(value) : String(value);
-}
-
-/** The proposal with its stored dates written like every other date. */
-function withDates(proposal: ProposalView, today: string): ProposalView {
-  const words = (value: unknown): unknown => (typeof value === 'string' ? datesInText(value, today) : value);
-  return { ...proposal, summary: datesInText(proposal.summary, today), changes: proposal.changes.map((change) => ({ ...change, before: words(change.before), after: words(change.after) })) };
 }
 
 /** What a failed run answered, when it said so. */
@@ -126,10 +120,10 @@ export default function Proposals() {
   const recent = useProposals();
   const timeZone = useSettings().data?.timezone ?? DEFAULT_ZONE;
   const { today } = useToday();
-  const readable = (proposal: ProposalView): ProposalView => withDates(proposal, today);
-  const pending = (proposals.data ?? []).filter((proposal) => proposal.status === 'pending').sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(readable);
+  const inWords = (proposal: ProposalView): ProposalView => readable(proposal, today);
+  const pending = (proposals.data ?? []).filter((proposal) => proposal.status === 'pending').sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(inWords);
   // What was decided reads newest first, as the API lists it.
-  const decided = (recent.data ?? []).filter((proposal) => proposal.status !== 'pending').slice(0, DECIDED_SHOWN).map(readable);
+  const decided = (recent.data ?? []).filter((proposal) => proposal.status !== 'pending').slice(0, DECIDED_SHOWN).map(inWords);
   return (
     <ScreenShell title="Proposals" subtitle="Changes other apps asked for. Each one waits for your yes or no, one at a time.">
       {proposals.isError && <LoadError what="the proposals" error={proposals.error} onRetry={() => void proposals.refetch()} />}

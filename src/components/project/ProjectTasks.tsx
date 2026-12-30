@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { useSourceMarks } from '../../lib/useSourceMarks';
 import { CLOSED_MILESTONE_STATUSES } from '../../shared/exec/projectSchemas';
 import { isGate } from '../../shared/exec/structure';
 import type { Brief } from '../../shared/exec/recordViews';
@@ -12,11 +11,10 @@ import { AddTaskForm } from './AddTaskForm';
 /** A project's open tasks: those in no milestone first, then each open milestone's, then what others owe. */
 export function ProjectTasks({ brief }: { brief: Brief }) {
   const { project, milestones, otherTasks, owedToMe, today } = brief;
-  const marksOf = useSourceMarks();
   // A gate is a decision, so it has no list of its own until it has tasks.
   const groups = milestones.filter(({ milestone, openTasks }) => openTasks.length > 0 || (!CLOSED_MILESTONE_STATUSES.includes(milestone.status) && !isGate(milestone)));
   const owedIds = new Set(owedToMe.map((task) => task.id));
-  const row = (task: Task) => <TaskLine key={task.id} task={task} today={today} marks={marksOf(task.id)} />;
+  const row = (task: Task) => <TaskLine key={task.id} task={task} today={today} />;
   const mine = (tasks: Task[]) => tasks.filter((task) => !owedIds.has(task.id));
   const loose = mine(otherTasks);
   return (
@@ -39,7 +37,7 @@ export function ProjectTasks({ brief }: { brief: Brief }) {
       {owedToMe.length > 0 && (
         <section aria-label="Owed to me" className="space-y-1">
           <h2 className={SECTION_TITLE}>Waiting on others</h2>
-          <ul>{owedToMe.map((task) => <TaskLine key={task.id} task={task} today={today} marks={marksOf(task.id)} actions={<OwedActions task={task} today={today} />} />)}</ul>
+          <ul>{owedToMe.map((task) => <TaskLine key={task.id} task={task} today={today} actions={<OwedActions task={task} today={today} />} />)}</ul>
         </section>
       )}
       <p className="text-sm text-ink-muted">Milestones, gates and their dates are under <Link to="?tab=plan" className="underline underline-offset-2">Plan</Link>.</p>

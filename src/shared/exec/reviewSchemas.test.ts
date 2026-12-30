@@ -16,7 +16,7 @@ describe('outcomeReviewSchema', () => {
   it('needs a reason and a disposition for partial and missed', () => {
     expect(messages({ grade: 'partial' })).toEqual([
       'reason: a partial or missed outcome needs a reason',
-      'disposition: choose roll, reschedule, delegate or kill',
+      'disposition: choose roll, reschedule, delegate or drop',
     ]);
     expect(outcomeReviewSchema.parse({ grade: 'missed', reason: 'procrastination', disposition: 'kill' })).toEqual({
       grade: 'missed',

@@ -30,7 +30,7 @@ describe('carryCandidates', () => {
   it('offers only what a Friday review rolled forward, and nothing without a last week', () => {
     const rolled = makeOutcome({ title: 'Rolled', weekId: PREVIOUS, reviewGrade: 'partial', reviewDisposition: 'roll_forward' });
     const rescheduled = makeOutcome({ title: 'Rescheduled', weekId: PREVIOUS, slot: 2, reviewGrade: 'missed', reviewDisposition: 'reschedule' });
-    const killed = makeOutcome({ title: 'Killed', weekId: PREVIOUS, slot: null, status: 'killed', reviewGrade: 'missed', reviewDisposition: 'kill' });
+    const killed = makeOutcome({ title: 'Dropped', weekId: PREVIOUS, slot: null, status: 'killed', reviewGrade: 'missed', reviewDisposition: 'kill' });
     const previous = makeWeekView([rolled, rescheduled, killed], { id: PREVIOUS, reviewedAt: '2026-09-25T11:00:00.000Z' });
     expect(carryCandidates(previous, []).map((outcome) => outcome.title)).toEqual(['Rolled']);
     expect(carryCandidates(null, [])).toEqual([]);

@@ -147,7 +147,7 @@ describe('/shutdown', () => {
       if (url.endsWith('/settings')) return json(SETTINGS);
       if (url === `/api/exec/days/${TODAY}`) return json(makeDayView({ date: TODAY }));
       if (url === `/api/exec/days/${NEXT}`) return json(makeDayView({ date: NEXT, mustShip: makeMustShip({ title: 'Price list sent', date: NEXT }) }));
-      if (url.endsWith('/shutdown')) return failure(409, 'SHUTDOWN_NOT_READY', "grade today's Must Ship before closing the day");
+      if (url.endsWith('/shutdown')) return failure(409, 'SHUTDOWN_NOT_READY', "say how today's one thing went before closing the day");
       return json([]);
     });
     renderRoute('/shutdown');

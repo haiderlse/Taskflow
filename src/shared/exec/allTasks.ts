@@ -117,7 +117,7 @@ export function inboxSplit(tasks: readonly Task[]): { total: number; inProjects:
 export const dueNow = (tasks: readonly Task[], today: string): Task[] =>
   tasks.filter((task) => isOpen(task) && task.dueDate !== null && task.dueDate <= today).sort(byUrgency);
 
-const STATUS_LABELS: Record<Task['status'], string> = { inbox: 'Inbox', this_week: 'This week', later: 'Later', delegated: 'With', waiting: 'Waiting on', done: 'Done', killed: 'Killed' };
+const STATUS_LABELS: Record<Task['status'], string> = { inbox: 'Inbox', this_week: 'This week', later: 'Later', delegated: 'With', waiting: 'Waiting on', done: 'Done', killed: 'Dropped' };
 
 /** A status in words: "Waiting on Fahad". */
 export const statusLabel = (task: Task): string =>

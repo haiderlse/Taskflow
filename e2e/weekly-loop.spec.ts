@@ -40,8 +40,8 @@ async function planTheWeek(page: Page) {
 async function shutDownMonday(page: Page) {
   await page.clock.setFixedTime(MONDAY_1730);
   await page.goto('/');
-  await page.getByRole('main').getByRole('link', { name: 'Shutdown' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Shutdown' })).toBeVisible();
+  await page.getByRole('main').getByRole('link', { name: 'Close the day' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Close the day' })).toBeVisible();
   const grade = page.getByRole('region', { name: 'What shipped today?' });
   await grade.getByRole('button', { name: 'Partial' }).click();
   await expect(grade.getByRole('checkbox', { name: 'Roll to Tuesday 8 June' })).toBeChecked();
@@ -95,7 +95,7 @@ async function reviewFriday(page: Page) {
   await form.getByRole('button', { name: 'Save grade' }).click();
   form = review.getByRole('form', { name: `Review "${OUTCOMES[2]}"` });
   await form.getByRole('radio', { name: 'Missed' }).check();
-  await form.getByRole('radio', { name: 'Kill' }).check();
+  await form.getByRole('radio', { name: 'Drop' }).check();
   await form.getByRole('button', { name: 'Save grade' }).click();
   await review.getByRole('button', { name: 'Review done' }).click();
   await expect(review.getByText('Reviewed.')).toBeVisible();

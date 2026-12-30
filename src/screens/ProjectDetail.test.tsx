@@ -153,7 +153,7 @@ describe('/projects/:id', () => {
     expect(within(tabs).getByRole('link', { name: 'Canvas' })).toHaveAttribute('href', `/projects/${project.id}/canvas`);
 
     // Tasks: in no milestone, then by milestone, then what others owe, each task once.
-    expect(await screen.findByRole('region', { name: 'Tasks' })).toHaveTextContent('Renew the domainLater · Monthly on the last day');
+    expect(await screen.findByRole('region', { name: 'Tasks' })).toHaveTextContent('Renew the domainMonthly on the last day');
     expect(screen.getByRole('region', { name: 'Coach sign-off' })).toHaveTextContent('1 of 2 done');
     expect(within(screen.getByRole('region', { name: 'Owed to me' })).getByText('Sign off the wording')).toBeInTheDocument();
     expect(screen.getAllByText('Sign off the wording')).toHaveLength(1);

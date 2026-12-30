@@ -141,7 +141,7 @@ describe('rollMustShip', () => {
   it('refuses shipped and killed Must Ships, its own day, and a taken day', () => {
     const shipped = createMustShip(db, input('Done', { date: '2026-09-28' }), T0);
     patchMustShip(db, shipped.id, { status: 'shipped' }, T0);
-    expect(refusal(() => rollMustShip(db, shipped.id, '2026-09-30', T1))).toMatchObject({ code: 'VALIDATION', message: 'a shipped or killed must ship is not rolled forward' });
+    expect(refusal(() => rollMustShip(db, shipped.id, '2026-09-30', T1))).toMatchObject({ code: 'VALIDATION', message: 'something finished or dropped is not rolled forward' });
     const today = createMustShip(db, input('Today'), T0);
     expect(refusal(() => rollMustShip(db, today.id, '2026-09-29', T1))).toMatchObject({ code: 'VALIDATION', message: 'a must ship cannot be rolled onto its own day' });
     createMustShip(db, input('Tomorrow', { date: '2026-09-30' }), T0);

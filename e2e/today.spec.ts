@@ -73,7 +73,7 @@ test('moves through the day: the build work before the office, the shutdown afte
 
   await page.clock.setFixedTime(new Date('2027-03-02T12:30:00Z'));
   await page.reload();
-  await expect(page.getByRole('main').getByRole('link', { name: 'Shutdown' })).toHaveAttribute('href', '/shutdown');
+  await expect(page.getByRole('main').getByRole('link', { name: 'Close the day' })).toHaveAttribute('href', '/shutdown');
   await expect(page.getByRole('region', { name: 'One thing' })).toContainText('Delivery tracker sent to the top 20');
 });
 

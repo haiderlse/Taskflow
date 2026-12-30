@@ -62,6 +62,8 @@ test('a project from nothing to the portfolio, its page, the timeline and its br
   await panel.getByRole('button', { name: 'Close' }).click();
   await expect(panel).toHaveCount(0);
   await row('Agree the brand colours').getByRole('button', { name: 'Mark done' }).click();
+  // The list is read again once the pointer has left the circle.
+  await page.mouse.move(5, 5);
   await expect(milestone).toContainText('1 of 2 done');
 
   // About: the update log and the history; undo brings the closed task back.
@@ -141,7 +143,7 @@ test('an app proposes closing a task; nothing moves until Ali approves it', asyn
   await page.getByRole('link', { name: '1 proposal waiting' }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'Proposals' })).toBeVisible();
   const proposal = page.getByRole('article', { name: 'Close task “Send the price list”' });
-  await expect(proposal).toContainText('app:hermes');
+  await expect(proposal).toContainText('Hermes');
   await expect(proposal).toContainText('Why: The distributor confirmed receipt');
   await expect(proposal).toContainText('status: later → done');
   await proposal.getByRole('button', { name: 'Approve: Close task “Send the price list”' }).click();

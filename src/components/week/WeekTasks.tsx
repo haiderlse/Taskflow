@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useOpenTasks, useTasks } from '../../api/tasks';
 import { useProjects } from '../../api/projects';
-import { useSourceMarks } from '../../lib/useSourceMarks';
 import { formatDay } from '../../shared/exec/dates';
 import { isOwed } from '../../shared/exec/portfolio';
 import { planOfWeek } from '../../shared/exec/weekDays';
@@ -20,7 +19,6 @@ export function WeekTasks({ weekStartDate, today }: Props) {
   const open = useOpenTasks();
   const committed = useTasks({ week: weekStartDate });
   const projects = useProjects();
-  const marksOf = useSourceMarks();
   if (open.isError) return <LoadError what="the week's tasks" error={open.error} onRetry={() => void open.refetch()} />;
   if (!open.data) return <Loading what="the week's tasks" lines={5} />;
   const plan = planOfWeek(open.data, new Set((committed.data ?? []).map((task) => task.id)), weekStartDate);
@@ -28,7 +26,7 @@ export function WeekTasks({ weekStartDate, today }: Props) {
   const names = new Map((projects.data ?? []).map((project) => [project.id, project.name]));
   const row = (task: Task, actions?: ReactNode) => {
     const name = task.projectId ? names.get(task.projectId) : undefined;
-    return <TaskLine key={task.id} task={task} today={today} marks={marksOf(task.id)} project={task.projectId && name ? { id: task.projectId, name } : null} actions={actions} />;
+    return <TaskLine key={task.id} task={task} today={today} project={task.projectId && name ? { id: task.projectId, name } : null} actions={actions} />;
   };
   return (
     <>

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import type { Task, TaskStatus } from '../../shared/exec/schemas';
+import type { Task, TaskPatch, TaskStatus } from '../../shared/exec/schemas';
 import { WAITING_STATUSES } from '../../shared/exec/schemas';
 import { useSetTask } from '../../api/record';
 import { useTaskDetail } from '../../api/tasks';
@@ -13,16 +13,16 @@ import { isOwed } from '../../shared/exec/portfolio';
 import { SourceLinks } from '../inbox/SourceLinks';
 import { DuePicker } from '../quickAdd/DuePicker';
 import { Icon } from '../Icon';
+import { NotesField, ProjectField } from './TaskFields';
 import { OwedActions } from './OwedActions';
 import { LABEL, LINK, PRIMARY, SECONDARY, chip } from '../ui';
 
 type Props = { task: Task; project: { id: string; name: string } | null; today: string; completing: boolean; onComplete: () => void;
+  /** Saves a change made in here by hand. */
+  save: (patch: TaskPatch) => Promise<void>;
   /** Called when a link in here leaves the page. */
   onClose?: () => void;
 };
-
-/** The `asana:<id>` line the first import left at the end of the notes says nothing to a reader. */
-const readable = (notes: string): string => notes.replace(/\n?asana:\d+\s*$/, '').trim();
 
 /** Where Ali can put a task himself in one press. Handing it to someone needs a name, which the Inbox and the project page ask for. */
 const MOVES: { status: TaskStatus; label: string }[] = [
@@ -34,16 +34,15 @@ const MOVES: { status: TaskStatus; label: string }[] = [
  * The inside of the task panel. First what can be done about it (finish it, move it, date it),
  * then what it is: its facts, notes, latest news, what it waits on and the mail or message it came from.
  */
-export function TaskPeek({ task, project, today, completing, onComplete, onClose }: Props) {
+export function TaskPeek({ task, project, today, completing, onComplete, save, onClose }: Props) {
   const setTask = useSetTask();
   const report = useReportError();
   const settings = useSettings().data;
   const detail = useTaskDetail(task.id).data;
-  const notes = readable(task.notes);
   const waiting = WAITING_STATUSES.includes(task.status);
   const blockers = (detail?.blockedBy ?? []).filter((other) => other.status !== 'done' && other.status !== 'killed');
   const facts = [
-    project ? { name: 'Project', value: project.name } : null,
+    task.status === 'inbox' ? { name: 'Status', value: 'Inbox' } : null,
     task.askedBy ? { name: 'Asked by', value: task.askedBy } : null,
     waiting && task.ownerName ? { name: 'With', value: task.followUpDate ? `${task.ownerName} · follow up ${formatDay(task.followUpDate, today)}` : task.ownerName } : null,
     task.type ? { name: 'Type', value: TYPE_LABELS[task.type] } : null,
@@ -83,6 +82,8 @@ export function TaskPeek({ task, project, today, completing, onComplete, onClose
         <DuePicker value={task.dueDate} today={today} settings={settings} disabled={setTask.isPending} commitOnBlur onChange={setDue} />
       </div>
 
+      <ProjectField task={task} save={save} />
+
       {facts.length > 0 && (
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
           {facts.map((fact) => (
@@ -94,7 +95,7 @@ export function TaskPeek({ task, project, today, completing, onComplete, onClose
         </dl>
       )}
 
-      {notes && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{notes}</p>}
+      <NotesField task={task} save={save} />
       {task.lastUpdate && (
         <p>
           <span className="text-ink-muted">Latest: </span>

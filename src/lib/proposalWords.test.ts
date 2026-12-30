@@ -4,7 +4,12 @@ import { makeProposal } from '../test/fixtures';
 
 describe('proposals in plain words', () => {
   it('names the app, not its connection', () => {
-    expect(['app:chatgpt-connector', 'app:claude-connector', 'app:paperclip-localhost-3100-connector-2', 'app:hermes', 'ali'].map(actorName)).toEqual(['ChatGPT', 'Claude', 'Paperclip', 'Hermes', 'You']);
+    expect(['app:chatgpt-connector', 'app:claude-connector', 'app:paperclip-localhost-3100-connector-2', 'app:hermes', 'ali'].map(actorName)).toEqual(['ChatGPT', 'Claude', 'Paperclip (2)', 'Hermes', 'You']);
+  });
+
+  it('never shows an app as you, and tells two connections of one app apart', () => {
+    expect(['app:ali', 'app:ali-connector', 'app:ali-localhost-3100-connector-2', 'app:you', 'app:Ali', 'app:ali-haider'].map(actorName)).toEqual(['App “ali”', 'App “ali-connector”', 'App “ali-localhost-3100-connector-2”', 'App “you”', 'App “Ali”', 'App “ali-haider”']);
+    expect(['app:chatgpt-connector', 'app:chatgpt-connector-2'].map(actorName)).toEqual(['ChatGPT', 'ChatGPT (2)']);
   });
 
   it('puts field names into words, and leaves the names of things alone', () => {

@@ -7,7 +7,9 @@ import { HBars, type BarRow } from '../components/dashboard/HBars';
 import { StatTiles } from '../components/dashboard/StatTiles';
 import { WeekBars } from '../components/dashboard/WeekBars';
 import { ProjectsTable } from '../components/dashboard/ProjectsTable';
-import { FIELD, SECONDARY, plural } from '../components/ui';
+import { CARD, FIELD, LINK, PILL, SECONDARY, SECTION_TITLE, plural } from '../components/ui';
+import { formatDay } from '../shared/exec/dates';
+import { isGate } from '../shared/exec/structure';
 import { usePortfolio } from '../api/record';
 import { useOpenTasks, useTasks } from '../api/tasks';
 import { useProjects } from '../api/projects';
@@ -86,6 +88,74 @@ export default function Dashboard() {
           <StatTiles stats={view.stats} project={only?.id} />
           {portfolio.isError && <LoadError what="how the projects are run" error={portfolio.error} onRetry={() => void portfolio.refetch()} />}
           {portfolio.data && cards.length > 0 && <ProjectsTable cards={cards} today={portfolio.data.today} />}
+          {portfolio.data && (() => {
+            const items = cards.flatMap((card) => {
+              const out: { key: string; projectId: string; projectName: string; title: string; dueDate: string | null; gate: boolean; progress: string | null }[] = [];
+              const current = card.currentMilestone;
+              if (current) {
+                out.push({
+                  key: `m-${current.milestone.id}`,
+                  projectId: card.project.id,
+                  projectName: card.project.name,
+                  title: current.milestone.title,
+                  dueDate: current.milestone.dueDate,
+                  gate: isGate(current.milestone),
+                  progress: current.total > 0 ? `${current.done}/${current.total}` : null,
+                });
+              }
+              if (card.nextGate && card.nextGate.id !== current?.milestone.id) {
+                out.push({
+                  key: `g-${card.nextGate.id}`,
+                  projectId: card.project.id,
+                  projectName: card.project.name,
+                  title: card.nextGate.title,
+                  dueDate: card.nextGate.dueDate,
+                  gate: true,
+                  progress: null,
+                });
+              }
+              return out;
+            }).sort((a, b) => {
+              if (a.dueDate && b.dueDate) return a.dueDate.localeCompare(b.dueDate);
+              if (a.dueDate) return -1;
+              if (b.dueDate) return 1;
+              return a.projectName.localeCompare(b.projectName);
+            });
+            if (items.length === 0) return null;
+            return (
+              <section aria-label="Upcoming milestones and gates" className={`${CARD} space-y-2.5`}>
+                <div className="flex items-baseline justify-between gap-2">
+                  <h2 className={SECTION_TITLE}>Upcoming milestones & gates</h2>
+                  <span className="text-xs tabular-nums text-ink-muted">{items.length}</span>
+                </div>
+                <ul className="divide-y divide-line text-sm dark:divide-edge">
+                  {items.map((item) => {
+                    const late = item.dueDate !== null && item.dueDate < portfolio.data.today;
+                    return (
+                      <li key={item.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Link to={`/projects/${item.projectId}?tab=plan`} className={`${LINK} truncate font-medium`}>{item.title}</Link>
+                          {item.gate && <span className={PILL}>Gate</span>}
+                          <span className="truncate text-xs text-ink-muted">{item.projectName}</span>
+                        </div>
+                        <div className="flex items-center gap-3 text-xs tabular-nums">
+                          {item.progress && <span className="text-ink-muted">{item.progress}</span>}
+                          {item.dueDate ? (
+                            <span className={late ? 'font-medium text-red-700 dark:text-red-400' : 'text-ink-muted'}>
+                              {formatDay(item.dueDate, portfolio.data.today)}
+                              {late && ' · late'}
+                            </span>
+                          ) : (
+                            <span className="text-ink-muted">No date</span>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })()}
           <div className="grid gap-4 lg:grid-cols-2">
             <WeekBars title="Tasks finished per week, last 12 weeks" weeks={view.weeks} today={today} />
             <HBars title="Open tasks by status" rows={view.statuses} empty="Nothing is open." />

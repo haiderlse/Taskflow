@@ -1,4 +1,5 @@
 import { useProjects } from '../../api/projects';
+import { useBrief } from '../../api/record';
 import { useAutosave } from '../../lib/useAutosave';
 import type { Task, TaskPatch } from '../../shared/exec/schemas';
 import { FIELD, LABEL } from '../ui';
@@ -50,6 +51,24 @@ export function ProjectField({ task, save }: Props) {
       <select value={task.projectId ?? ''} disabled={!projects.isSuccess} onChange={(event) => void save({ projectId: event.target.value || null })} className={`${FIELD} w-full`}>
         <option value="">No project</option>
         {choices.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+      </select>
+    </label>
+  );
+}
+
+/** Assigns a task to a milestone within its project; hidden when the project has no milestones. */
+export function MilestoneField({ task, save }: Props) {
+  const brief = useBrief(task.projectId ?? '');
+  const entries = brief.data?.milestones ?? [];
+  if (!task.projectId || entries.length === 0) return null;
+  return (
+    <label className="block space-y-1.5">
+      <span className={LABEL}>Milestone</span>
+      <select value={task.milestoneId ?? ''} onChange={(event) => void save({ milestoneId: event.target.value || null })} className={`${FIELD} w-full`}>
+        <option value="">No milestone</option>
+        {entries.map(({ milestone }) => (
+          <option key={milestone.id} value={milestone.id}>{milestone.title}</option>
+        ))}
       </select>
     </label>
   );

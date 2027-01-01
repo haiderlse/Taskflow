@@ -1,5 +1,7 @@
 import { useState, type DragEvent } from 'react';
+import { Icon } from '../Icon';
 import { ProgressBar } from '../ProgressBar';
+import { TaskLine } from '../tasks/TaskLine';
 import { MilestoneForm } from './MilestoneForm';
 import { GateDecision } from './GateDecision';
 import { GATE_DECISION_LABELS, isGate } from '../../shared/exec/structure';
@@ -32,9 +34,12 @@ function dates(start: string | null, due: string | null, today: string): string 
 
 /** One milestone: a header that folds, how far it is, and what closes it. Its tasks are on the Tasks tab. Drag the header, or use Up and Down, to reorder. */
 export function MilestoneSection({ entry, today, position, count, moving, onMove }: Props) {
-  const { milestone, done, total } = entry;
-  const [open, setOpen] = useState(!CLOSED_MILESTONE_STATUSES.includes(milestone.status));
+  const { milestone, done, total, openTasks } = entry;
+  const closed = CLOSED_MILESTONE_STATUSES.includes(milestone.status);
+  const late = !closed && milestone.dueDate !== null && milestone.dueDate < today;
+  const [open, setOpen] = useState(!closed);
   const [mode, setMode] = useState<'view' | 'edit' | 'delete'>('view');
+  const [menuOpen, setMenuOpen] = useState(false);
   const update = useUpdateMilestone();
   const remove = useDeleteMilestone();
   const report = useReportError();
@@ -61,7 +66,7 @@ export function MilestoneSection({ entry, today, position, count, moving, onMove
   };
 
   return (
-    <section aria-label={milestone.title} onDragOver={onDragOver} onDrop={onDrop} className={`${CARD} space-y-3`}>
+    <section id={`milestone-${milestone.id}`} aria-label={milestone.title} onDragOver={onDragOver} onDrop={onDrop} className={`${CARD} space-y-3`}>
       <div draggable onDragStart={onDragStart} className="flex cursor-grab flex-wrap items-center gap-x-3 gap-y-2">
         <h3 className="min-w-0 flex-1 font-medium max-md:basis-full">
           <button type="button" aria-expanded={open} onClick={() => setOpen((current) => !current)} className="text-left">
@@ -70,7 +75,10 @@ export function MilestoneSection({ entry, today, position, count, moving, onMove
           </button>
           {gate && <span className={`${PILL} ml-2 font-normal`}>{milestone.decision ? `Gate: ${GATE_DECISION_LABELS[milestone.decision]}` : 'Gate'}</span>}
         </h3>
-        <span className="text-sm text-ink-muted">{gate && milestone.dueDate ? `decide by ${formatDay(milestone.dueDate, today)}` : dates(milestone.startDate, milestone.dueDate, today)}</span>
+        <span className={`text-sm ${late ? 'font-medium text-red-700 dark:text-red-400' : 'text-ink-muted'}`}>
+          {gate && milestone.dueDate ? `decide by ${formatDay(milestone.dueDate, today)}` : dates(milestone.startDate, milestone.dueDate, today)}
+          {late && <span className="ml-1">(late)</span>}
+        </span>
         {milestone.ownerName && <span className="text-sm text-ink-muted">Owner: {milestone.ownerName}</span>}
         <select
           aria-label={`Status of ${milestone.title}`}
@@ -80,18 +88,40 @@ export function MilestoneSection({ entry, today, position, count, moving, onMove
         >
           {statuses.map((status) => <option key={status} value={status}>{MILESTONE_STATUS_LABELS[status]}</option>)}
         </select>
+        <div className="relative">
+          <button
+            type="button"
+            aria-label={`Actions for ${milestone.title}`}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((value) => !value)}
+            className="flex h-7 w-7 items-center justify-center rounded-md text-ink-muted hover:bg-paper hover:text-ink dark:hover:bg-wash/30 dark:hover:text-paper"
+          >
+            <Icon name="more" className="h-4 w-4" />
+          </button>
+          {menuOpen && (
+            <>
+              <div className="fixed inset-0 z-20" aria-hidden="true" onClick={() => setMenuOpen(false)} />
+              <ul role="menu" aria-label={`Actions for ${milestone.title}`} className="absolute right-0 top-8 z-30 min-w-32 rounded-lg border border-line bg-paper-raised py-1 shadow-lg dark:border-edge dark:bg-[#26282b]">
+                <li role="none"><button type="button" role="menuitem" disabled={position === 1 || moving} onClick={() => { setMenuOpen(false); onMove(milestone.id, position - 1); }} className="block w-full px-3 py-1.5 text-left text-xs hover:bg-paper disabled:opacity-40 dark:hover:bg-wash/25">Move up</button></li>
+                <li role="none"><button type="button" role="menuitem" disabled={position === count || moving} onClick={() => { setMenuOpen(false); onMove(milestone.id, position + 1); }} className="block w-full px-3 py-1.5 text-left text-xs hover:bg-paper disabled:opacity-40 dark:hover:bg-wash/25">Move down</button></li>
+                <li role="none"><button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setOpen(true); setMode('edit'); }} className="block w-full px-3 py-1.5 text-left text-xs hover:bg-paper dark:hover:bg-wash/25">Edit</button></li>
+                <li role="none"><button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setOpen(true); setMode('delete'); }} className="block w-full px-3 py-1.5 text-left text-xs text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40">Delete</button></li>
+              </ul>
+            </>
+          )}
+        </div>
       </div>
       {(!gate || total > 0) && <ProgressBar label={`${milestone.title} progress`} done={done} total={total} />}
       {open && mode === 'view' && (
         <>
           {milestone.definitionOfDone && <p className="whitespace-pre-wrap text-sm"><span className="text-ink-muted">{gate ? 'To pass: ' : 'Done when: '}</span>{milestone.definitionOfDone}</p>}
           {gate && milestone.status !== 'dropped' && <GateDecision gate={milestone} today={today} pending={update.isPending} onDecide={(patch, done) => save(patch, done)} />}
-          <div className="flex flex-wrap gap-1">
-            <button type="button" aria-label={`Move ${milestone.title} up`} disabled={position === 1 || moving} onClick={() => onMove(milestone.id, position - 1)} className={QUIET}>Up</button>
-            <button type="button" aria-label={`Move ${milestone.title} down`} disabled={position === count || moving} onClick={() => onMove(milestone.id, position + 1)} className={QUIET}>Down</button>
-            <button type="button" aria-label={`Edit ${milestone.title}`} onClick={() => setMode('edit')} className={QUIET}>Edit</button>
-            <button type="button" aria-label={`Delete ${milestone.title}`} onClick={() => setMode('delete')} className={QUIET}>Delete</button>
-          </div>
+          {openTasks.length > 0 && (
+            <ul className="border-t border-line pt-1 dark:border-edge">
+              {openTasks.map((task) => <TaskLine key={task.id} task={task} today={today} compact />)}
+            </ul>
+          )}
         </>
       )}
       {open && mode === 'edit' && (

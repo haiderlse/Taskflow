@@ -13,7 +13,7 @@ import { isOwed } from '../../shared/exec/portfolio';
 import { SourceLinks } from '../inbox/SourceLinks';
 import { DuePicker } from '../quickAdd/DuePicker';
 import { Icon } from '../Icon';
-import { NotesField, ProjectField } from './TaskFields';
+import { MilestoneField, NotesField, ProjectField } from './TaskFields';
 import { OwedActions } from './OwedActions';
 import { LABEL, LINK, PRIMARY, SECONDARY, chip } from '../ui';
 
@@ -83,6 +83,7 @@ export function TaskPeek({ task, project, today, completing, onComplete, save, o
       </div>
 
       <ProjectField task={task} save={save} />
+      <MilestoneField task={task} save={save} />
 
       {facts.length > 0 && (
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">

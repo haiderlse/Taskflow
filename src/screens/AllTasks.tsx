@@ -74,14 +74,15 @@ export default function AllTasks() {
   const [folded, setFolded] = useState<Set<string>>(() => readFolded());
   const area = known(params.get('area'), AREAS);
   const type = known(params.get('type'), TASK_TYPES);
+  const parentParam = params.get('parent') ?? '';
   const viewName = params.get('view');
   const shape: TaskView = isTaskView(viewName) ? viewName : 'list';
   const groupName = params.get('group');
   const groupBy: TaskGroupBy = isTaskGroupBy(groupName) ? groupName : 'project';
   const showLaterParam = params.get('later') === '1';
   const month = isMonth(params.get('month')) ? (params.get('month') as string) : monthOf(today);
-  const view = (next: { filter?: TaskFilter; q?: string; area?: string; type?: string; shape?: TaskView; month?: string; group?: TaskGroupBy; later?: boolean }) => {
-    const merged = { filter, q: query, area, type, shape, month, group: groupBy, later: showLaterParam, ...next };
+  const view = (next: { filter?: TaskFilter; q?: string; area?: string; type?: string; parent?: string; shape?: TaskView; month?: string; group?: TaskGroupBy; later?: boolean }) => {
+    const merged = { filter, q: query, area, type, parent: parentParam, shape, month, group: groupBy, later: showLaterParam, ...next };
     const calendar = merged.shape === 'calendar';
     const kept = {
       ...(merged.shape === 'list' ? {} : { view: merged.shape }),
@@ -92,6 +93,7 @@ export default function AllTasks() {
       ...(merged.q ? { q: merged.q } : {}),
       ...(merged.area ? { area: merged.area } : {}),
       ...(merged.type ? { type: merged.type } : {}),
+      ...(merged.parent ? { parent: merged.parent } : {}),
     };
     setParams(kept, { replace: true });
   };
@@ -115,11 +117,23 @@ export default function AllTasks() {
     ];
     // `view` reads the address, which the other dependencies already follow.
   }, [areaNames, all, area, type, areaKey, filter, query]);
-  /** The search and the two facets, which make sense for a finished task as well. */
+  const parents = useMemo(() => {
+    const hasKids = new Set(refs.filter((project) => project.parentId).map((project) => project.parentId as string));
+    return refs.filter((project) => hasKids.has(project.id) && project.status !== 'archived');
+  }, [refs]);
+  const parentScope = useMemo(() => {
+    if (!parentParam) return null;
+    const kids = refs.filter((project) => project.parentId === parentParam).map((project) => project.id);
+    return new Set([parentParam, ...kids]);
+  }, [parentParam, refs]);
+  /** The search and the facets, which make sense for a finished task as well. */
   const narrows = useCallback(
     (task: Task): boolean =>
-      matchesSearch(task, task.projectId ? (byId.get(task.projectId)?.name ?? '') : '', query) && (area === '' || areaKey(task) === area) && (type === '' || (task.type ?? NONE) === type),
-    [byId, areaKey, query, area, type]
+      matchesSearch(task, task.projectId ? (byId.get(task.projectId)?.name ?? '') : '', query) &&
+      (area === '' || areaKey(task) === area) &&
+      (type === '' || (task.type ?? NONE) === type) &&
+      (parentScope === null || (task.projectId !== null && parentScope.has(task.projectId))),
+    [byId, areaKey, query, area, type, parentScope]
   );
   const laterCount = useMemo(() => all.filter((task) => task.status === 'later').length, [all]);
   const hidingLater = shape === 'list' && filter === 'all' && query.trim() === '' && groupBy !== 'status' && !showLaterParam;
@@ -153,7 +167,7 @@ export default function AllTasks() {
 
   const live = groups.filter((group) => !group.archived);
   const archived = groups.filter((group) => group.archived);
-  const narrowed = filter !== 'all' || query.trim() !== '' || area !== '' || type !== '';
+  const narrowed = filter !== 'all' || query.trim() !== '' || area !== '' || type !== '' || parentParam !== '';
   const allFolded = live.length > 0 && live.every((group) => folded.has(group.key));
   const toggleGroup = (key: string) => {
     setFolded((prev) => {
@@ -222,6 +236,17 @@ export default function AllTasks() {
                     <span className="tabular-nums">{laterCount}</span>
                   </button>
                 )}
+                {parents.map((parent) => (
+                  <button
+                    key={parent.id}
+                    type="button"
+                    aria-pressed={parentParam === parent.id}
+                    onClick={() => view({ parent: parentParam === parent.id ? '' : parent.id })}
+                    className={chip(parentParam === parent.id)}
+                  >
+                    {parent.name}
+                  </button>
+                ))}
               </div>
               {live.length > 1 && !narrowed && (
                 <button type="button" onClick={toggleAllGroups} className={QUIET}>

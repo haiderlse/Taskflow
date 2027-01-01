@@ -44,12 +44,24 @@ export function plainSummary(summary: string, today?: string): string {
     .join('');
 }
 
-const APPS: Record<string, string> = { chatgpt: 'ChatGPT', ali: 'You' };
+const OWNER = 'ali';
+const APPS: Record<string, string> = { chatgpt: 'ChatGPT' };
+/** Names an app's own may not start with here: they would read as the person deciding. */
+const RESERVED = new Set([OWNER, 'you']);
 
-/** `app:chatgpt-connector` is ChatGPT. What a connection adds to the name (its host, port and number) says nothing to a reader. */
+/**
+ * `app:chatgpt-connector` is ChatGPT. A program on this computer keeps its host and port,
+ * and a second connection its number, so none of them passes for the app whose name it uses. An app chooses its own
+ * name, so only the owner's own actor is ever "You".
+ */
 export function actorName(actor: string): string {
-  const name = actor.replace(/^app:/, '').replace(/-connector(-\d+)?$/, '').replace(/-localhost(-\d+)?$/, '');
-  return APPS[name] ?? name.replace(/[-_]+/g, ' ').replace(/^./, (first) => first.toUpperCase());
+  if (actor === OWNER) return 'You';
+  const raw = actor.replace(/^app:/, '');
+  const [, base, port, number] = raw.match(/^(.*?)(?:-(localhost(?:-\d+)?))?(?:-connector(?:-(\d+))?)?$/) ?? [raw, raw];
+  if (base === '' || RESERVED.has(base.toLowerCase().split(/[-_ ]/)[0])) return `App “${raw}”`;
+  const name = APPS[base] ?? base.replace(/[-_]+/g, ' ').replace(/^./, (first) => first.toUpperCase());
+  const rest = [port?.replace('-', ' '), number].filter(Boolean).join(', ');
+  return rest ? `${name} (${rest})` : name;
 }
 
 function valueWords(field: string, value: unknown, names: ProposalView['names'], today: string): unknown {

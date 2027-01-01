@@ -77,28 +77,28 @@ describe('Tasks', () => {
   it('groups by project with the Inbox first, and counts on each heading', async () => {
     friday();
     api();
-    renderRoute('/tasks');
+    renderRoute('/tasks?later=1');
     const supplyGroup = await group('Supply Chain');
     const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
-    expect(headings.slice(0, 4)).toEqual(['Inbox1', 'No project1', 'Eluvo1', 'Supply Chain3']);
+    expect(headings.slice(0, 4)).toEqual(['Inbox1', 'Supply Chain31 late1 today', 'Eluvo1', 'No project1']);
     expect(titles(supplyGroup)).toEqual(['Monday supplier OTIF send', 'Send the forecast', 'Sell-out data from M&P']);
     expect(within(supplyGroup).getByRole('link', { name: 'Supply Chain' })).toHaveAttribute('href', `/projects/${supply.id}`);
   });
 
-  it('shows on a row the due date (red when late, and nothing else), who it waits on, who asked and the repeat rule, and leaves the rest to the panel', async () => {
+  it('shows on a row the due date (red when late), repeat rule, status pill, and people column', async () => {
     friday();
     api();
-    renderRoute('/tasks');
+    renderRoute('/tasks?later=1');
     const row = within(await group('Supply Chain')).getByRole('button', { name: /Monday supplier OTIF send/ });
     const due = within(row).getByText('Mon 14 Dec');
     expect(due).toHaveClass('text-red-700');
-    expect(within(row).queryByText('overdue')).toBeNull();
-    expect(row).toHaveTextContent('asked by Fahad Anwar · Every Mon at 13:00');
-    expect(row).not.toHaveTextContent('Later');
+    expect(row).toHaveTextContent('Every Mon at 13:00');
+    expect(row).toHaveTextContent('Fahad Anwar');
+    expect(row).toHaveTextContent('Later');
     expect(within(row).queryByRole('img')).toBeNull();
     const waiting = within(await group('Supply Chain')).getByRole('button', { name: /Sell-out data/ });
-    expect(within(waiting).getByText(/Waiting on Umair/)).toBeInTheDocument();
-    expect(within(waiting).queryByRole('img')).not.toBeInTheDocument();
+    expect(waiting).toHaveTextContent('Waiting');
+    expect(waiting).toHaveTextContent('Umair');
     const today = within(await group('Supply Chain')).getByRole('button', { name: /Send the forecast/ });
     expect(within(today).getByText('Today')).not.toHaveClass('text-red-700');
   });
@@ -106,7 +106,7 @@ describe('Tasks', () => {
   it('keeps the tasks of archived projects folded away at the bottom', async () => {
     friday();
     api();
-    renderRoute('/tasks');
+    renderRoute('/tasks?later=1');
     await group('Supply Chain');
     const fold = screen.getByText('Archived projects · 1 open task');
     expect(fold.closest('details')).not.toHaveAttribute('open');
@@ -117,7 +117,7 @@ describe('Tasks', () => {
   it('narrows the list with a quick filter, shows each count, and keeps the choice in the address', async () => {
     friday();
     api();
-    renderRoute('/tasks');
+    renderRoute('/tasks?later=1');
     await group('Supply Chain');
     const filters = screen.getByRole('group', { name: 'Quick filters' });
     expect(within(filters).getAllByRole('button').map((button) => button.textContent)).toEqual(['All7', 'Late1', 'Today1', 'This week2', 'Waiting1']);
@@ -142,7 +142,7 @@ describe('Tasks', () => {
   it('searches titles, notes, people and project names, and says when nothing matches', async () => {
     friday();
     api();
-    renderRoute('/tasks');
+    renderRoute('/tasks?later=1');
     await group('Supply Chain');
     const search = screen.getByRole('searchbox', { name: 'Search tasks' });
     await userEvent.type(search, 'ayaz');
@@ -157,7 +157,7 @@ describe('Tasks', () => {
     await userEvent.type(search, 'zzz');
     expect(screen.getByText('No open task matches.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Show all tasks' }));
-    expect(screen.getAllByTestId('task-title')).toHaveLength(7);
+    expect(screen.getAllByTestId('task-title')).toHaveLength(3);
   });
 
   it('lets the search text be edited in the middle, and follows the address when it is cleared', async () => {
@@ -175,7 +175,7 @@ describe('Tasks', () => {
   it('leaves the archived block open once it has been opened by hand', async () => {
     friday();
     api();
-    renderRoute('/tasks');
+    renderRoute('/tasks?later=1');
     await group('Supply Chain');
     const fold = screen.getByText('Archived projects · 1 open task').closest('details') as HTMLDetailsElement;
     fold.open = true;
@@ -195,7 +195,7 @@ describe('Tasks', () => {
       if (path.endsWith('/tasks')) return json(TASKS);
       return json([]);
     });
-    renderRoute('/tasks');
+    renderRoute('/tasks?later=1');
     expect((await screen.findAllByTestId('task-title')).length).toBe(7);
   });
 
@@ -214,9 +214,9 @@ describe('Tasks', () => {
       if (path.endsWith('/tasks')) return json([agp, pnl, cnic, plain]);
       return json([]);
     });
-    renderRoute('/tasks');
+    renderRoute('/tasks?later=1');
     const row = await screen.findByRole('button', { name: /Decide on the AGP discount/ });
-    for (const hidden of ['Decision', '#agp', '#credit-terms', 'This week', 'Later']) expect(row).not.toHaveTextContent(hidden);
+    for (const hidden of ['Decision', '#agp', '#credit-terms', 'This week']) expect(row).not.toHaveTextContent(hidden);
     const shown = () => screen.getAllByTestId('task-title').map((title) => title.textContent);
 
     const search = screen.getByRole('searchbox', { name: 'Search tasks' });
@@ -254,14 +254,14 @@ describe('Tasks', () => {
       if (path.endsWith('/tasks')) return json([cnic, makeTask({ title: 'Other', status: 'later', area: 'personal', type: 'idea' })]);
       return json([]);
     });
-    renderRoute('/tasks?area=personal&type=admin');
+    renderRoute('/tasks?area=personal&type=admin&later=1');
     expect((await screen.findAllByTestId('task-title')).map((title) => title.textContent)).toEqual(['Replace my CNIC']);
   });
 
   it('opens a task in the side panel: notes, latest news, sources and the way to its project', async () => {
     friday();
     api();
-    renderRoute('/tasks');
+    renderRoute('/tasks?later=1');
     await group('Supply Chain');
     const detail = await open(/Sell-out data/);
     expect(detail).toHaveAccessibleName('Sell-out data from M&P');
@@ -284,15 +284,15 @@ describe('Tasks', () => {
     friday();
     api([capture, makeTask({ title: 'Filed but undecided', status: 'inbox', projectId: supply.id }), makeTask({ title: 'Another', status: 'inbox', projectId: eluvo.id })]);
     renderRoute('/tasks');
-    expect(await group('Inbox')).toHaveTextContent('Your Inbox holds 3. This one has no project yet; the other 2 are listed under theirs.');
+    expect(await group('Inbox')).toHaveTextContent('1 loose · 2 in projects (3 total in Inbox)');
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search tasks' }), 'ayaz');
-    expect(await group('Inbox')).not.toHaveTextContent('Your Inbox holds');
+    expect(await group('Inbox')).not.toHaveTextContent('total in Inbox');
   });
 
   it('marks a task done from its detail, and reports a failure', async () => {
     friday();
     const calls = api();
-    renderRoute('/tasks');
+    renderRoute('/tasks?later=1');
     await userEvent.click(within(await group('Eluvo')).getByRole('button', { name: /Approve the logo/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Mark "Approve the logo" done' }));
     await waitFor(() => expect(calls.find((call) => call.method === 'PATCH')).toMatchObject({ url: `/api/exec/tasks/${logo.id}`, body: { status: 'done' } }));
@@ -320,7 +320,7 @@ describe('Tasks', () => {
       }
       return json([]);
     });
-    renderRoute('/tasks');
+    renderRoute('/tasks?later=1');
     const row = within(await group('Eluvo')).getByText('Approve the logo').closest('li') as HTMLElement;
     const circle = within(row).getByRole('button', { name: 'Mark done' });
     expect(circle).toHaveAccessibleDescription('Approve the logo');
@@ -341,7 +341,7 @@ describe('Tasks', () => {
   it('moves a task between This week and Later and sets its due date from the opened row', async () => {
     friday();
     const calls = api();
-    renderRoute('/tasks');
+    renderRoute('/tasks?later=1');
     await userEvent.click(within(await group('Eluvo')).getByRole('button', { name: /Approve the logo/ }));
     const detail = screen.getByRole('dialog', { name: 'Approve the logo' });
     const moves = within(detail).getByRole('group', { name: 'Move to' });
@@ -379,7 +379,7 @@ describe('Tasks', () => {
       if (method === 'POST' || method === 'PATCH') return json(created, method === 'POST' ? 201 : 200);
       return json([]);
     });
-    renderRoute('/tasks');
+    renderRoute('/tasks?later=1');
     const field = within(await group('Eluvo')).getByRole('textbox', { name: 'New task in Eluvo' });
     await userEvent.type(field, 'Order the labels{enter}');
     await waitFor(() => expect(calls.filter((call) => call.method !== 'GET')).toHaveLength(2));

@@ -48,12 +48,13 @@ describe('Today, by the moment', () => {
     await waitFor(() => expect(calls.find((call) => call.method === 'POST')).toMatchObject({ url: '/api/exec/must-ships', body: { title: 'Delivery tracker sent', definitionOfDone: '', outcomeId: null, context: 'work', date: '2026-09-29' } }));
   });
 
-  it('puts the tasks before the one thing', async () => {
+  it('puts the one thing before the tasks', async () => {
     at('2026-09-29T04:00:00Z');
     api({});
     renderRoute('/');
+    const one = await thing();
     const due = await screen.findByRole('region', { name: 'Due today' });
-    expect(due.compareDocumentPosition(await thing()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(one.compareDocumentPosition(due) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('keeps the suggestions, what done means and the outcome under More choices', async () => {

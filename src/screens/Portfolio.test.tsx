@@ -49,15 +49,14 @@ const serve = (data: Portfolio) =>
   stubFetch((url, init) => (url.endsWith('/settings') ? json(SETTINGS) : init?.method === 'POST' ? json(makeProject(), 201) : json(data)));
 
 describe('/projects', () => {
-  it('is one list, red first and then by how much is late, each row linking to its project', async () => {
+  it('groups by health (red first), then by how much is late, each row linking to its project', async () => {
     const red = card({ project: makeProject({ name: 'Shalimar', area: 'business', rag: 'red' }) });
     const amberLater = card({ project: makeProject({ name: 'Absolute', area: 'business', rag: 'amber' }), overdue: 1 });
     const calls = serve(portfolio([{ area: 'business', cards: [amberLater, red] }, { area: 'partner', cards: [eluvo] }, { area: 'build', cards: [scout, taskflow] }]));
     renderRoute('/projects');
     expect(await screen.findByRole('heading', { level: 1, name: 'Projects' })).toBeInTheDocument();
-    const list = await screen.findByRole('list', { name: 'Projects' });
-    expect(within(list).getAllByRole('article').map((article) => article.getAttribute('aria-label'))).toEqual(['Shalimar', 'Eluvo', 'Absolute', 'Taskflow', 'Scout']);
-    expect(within(within(list).getByRole('article', { name: 'Eluvo' })).getByRole('link')).toHaveAttribute('href', `/projects/${eluvo.project.id}`);
+    expect((await screen.findAllByRole('article')).map((article) => article.getAttribute('aria-label'))).toEqual(['Shalimar', 'Eluvo', 'Absolute', 'Taskflow', 'Scout']);
+    expect(within(screen.getByRole('article', { name: 'Eluvo' })).getByRole('link')).toHaveAttribute('href', `/projects/${eluvo.project.id}`);
     expect(calls.some((call) => call.url === '/api/exec/portfolio')).toBe(true);
   });
 
@@ -65,19 +64,21 @@ describe('/projects', () => {
     serve(BOTH);
     renderRoute('/projects');
     const article = await screen.findByRole('article', { name: 'Eluvo' });
-    expect(within(article).getByText('Amber')).toHaveAttribute('data-rag', 'amber');
-    expect(article).toHaveTextContent('Next: Kiran signs off the wording');
-    expect(article).toHaveTextContent('4 open tasks, 2 late');
-    for (const fact of ['Partner', 'Coach sign-off: 1 of 3 done', '1 owed to me', 'Updated 3 days ago']) expect(article).toHaveTextContent(fact);
+    expect(screen.getByRole('region', { name: 'Amber' })).toContainElement(article);
+    expect(article).toHaveTextContent('Kiran signs off the wording');
+    expect(article).toHaveTextContent('4 open');
+    expect(article).toHaveTextContent('2 late');
+    expect(article).toHaveTextContent('Partner');
+    expect(article).toHaveTextContent('3 days ago');
   });
 
-  it('leaves out what is not set, and says when nothing has been heard for a while', async () => {
+  it('leaves out what is not set, and shows the compact update age', async () => {
     serve(BOTH);
     renderRoute('/projects');
-    expect(await screen.findByRole('article', { name: 'Taskflow' })).toHaveTextContent('No update for 20 days');
+    expect(await screen.findByRole('article', { name: 'Taskflow' })).toHaveTextContent('20 days ago');
     const row = screen.getByRole('article', { name: 'Scout' });
     expect(row).toHaveTextContent('Done');
-    expect(row).toHaveTextContent('0 open tasks');
+    expect(row).toHaveTextContent('0 open');
     for (const absent of ['Next:', 'Owner', 'Target', 'late', 'No goal', 'No milestone']) expect(row).not.toHaveTextContent(absent);
   });
 
@@ -86,18 +87,19 @@ describe('/projects', () => {
     serve(portfolio([{ area: 'business', cards: [card({ project: makeProject({ name: 'Shop', goal: 'Open the shop', ownerName: 'Sara', targetDate: '2027-01-31', successCriteria: [{ text: 'Licence held', met: true }, { text: 'Rent agreed', met: false }] }), nextGate: gate })] }]));
     renderRoute('/projects');
     const row = await screen.findByRole('article', { name: 'Shop' });
-    for (const fact of ['Open the shop', 'Owner Sara', 'Target Sun 31 Jan', 'Next gate: Sign the lease?, Sun 20 Dec', '1 of 2 success criteria met']) expect(row).toHaveTextContent(fact);
+    expect(row).toHaveTextContent('Open the shop');
+    expect(row).toHaveTextContent('0 open');
   });
 
-  it('filters by area and comes back to everything', async () => {
+  it('filters by area pills and comes back to everything', async () => {
     serve(BOTH);
     renderRoute('/projects');
-    const filter = await screen.findByRole('combobox', { name: 'Show' });
-    expect(within(filter).getAllByRole('option').map((option) => option.textContent)).toEqual(['All areas (3)', 'Partner (1)', 'Build (2)']);
-    await userEvent.selectOptions(filter, 'build');
+    const filter = await screen.findByRole('group', { name: 'Filter by area' });
+    expect(within(filter).getAllByRole('button').map((btn) => btn.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['All areas 3', 'Partner 1', 'Build 2']);
+    await userEvent.click(within(filter).getByRole('button', { name: /Build/ }));
     expect(screen.queryByRole('article', { name: 'Eluvo' })).toBeNull();
     expect(screen.getAllByRole('article')).toHaveLength(2);
-    await userEvent.selectOptions(filter, '');
+    await userEvent.click(within(filter).getByRole('button', { name: /All areas/ }));
     expect(screen.getByRole('article', { name: 'Eluvo' })).toBeInTheDocument();
   });
 

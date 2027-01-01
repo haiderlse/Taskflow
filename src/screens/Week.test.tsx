@@ -49,11 +49,11 @@ describe('/week', () => {
     expect(within(screen.getByRole('region', { name: 'Waiting on others' })).getByText(/With Bilal/)).toBeInTheDocument();
   });
 
-  it('lists the tasks a day at a time, before the outcomes, and points to what is late from before', async () => {
+  it('lists upcoming days side by side before the outcomes, and points to what is late from before', async () => {
     api(makeLookup({ current: makeWeekView(three()) }));
     renderRoute('/week');
     const tasks = await screen.findByRole('region', { name: "This week's tasks" });
-    expect(within(tasks).getAllByRole('heading', { level: 2 }).map((day) => day.textContent)).toEqual(['Sun 20 Sep', 'Mon 21 Sep', 'Today', 'Wed 23 Sep', 'Thu 24 Sep', 'Fri 25 Sep', 'Sat 26 Sep']);
+    expect(within(tasks).getAllByRole('heading', { level: 2 }).map((day) => day.querySelector('span')?.textContent ?? day.textContent)).toEqual(['Today', 'Wed 23 Sep', 'Thu 24 Sep', 'Fri 25 Sep', 'Sat 26 Sep']);
     expect(within(within(tasks).getByRole('region', { name: 'Thu 24 Sep' })).getByText('Price list')).toBeInTheDocument();
     expect(within(tasks).getByText(/1 from before this week still open/)).toBeInTheDocument();
     expect(within(tasks).getByRole('link', { name: 'Show them' })).toHaveAttribute('href', '/tasks?filter=overdue');

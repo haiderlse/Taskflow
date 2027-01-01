@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useDeleteTask, useTasks, useUpdateTask } from '../api/tasks';
 import { useSettings } from '../api/settings';
 import { useToast } from '../components/Toast';
@@ -36,8 +36,23 @@ const TABS: { id: Tab; label: 'Inbox' | 'Later' }[] = [
 const tabClass = (on: boolean): string =>
   `-mb-px border-b-2 px-3 py-2 text-sm transition-colors ${on ? 'border-brand font-semibold text-ink dark:border-paper dark:text-paper' : 'border-transparent text-ink-muted hover:text-ink dark:hover:text-paper'}`;
 
+/** Tracks whether the viewport is wide enough for the two-pane desktop layout. */
+function useIsDesktop(): boolean {
+  const [desktop, setDesktop] = useState(() => (typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 1024px)').matches : false));
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (event: MediaQueryListEvent) => setDesktop(event.matches);
+    setDesktop(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return desktop;
+}
+
 /** Everything captured but not decided about (§10). Keyboard first; the row buttons mirror the keys, and a one-press decision can be undone from its toast. */
 export default function Inbox() {
+  const isDesktop = useIsDesktop();
   const [tab, setTab] = useState<Tab>('inbox');
   const [panel, setPanel] = useState<Panel>(null);
   const tasks = useTasks({ status: [tab] });
@@ -119,54 +134,51 @@ export default function Inbox() {
             <EmptyState title={parked ? 'Nothing parked for later.' : 'Inbox zero.'}>
               {parked ? 'What you put off with Later, or schedule beyond this week, waits here.' : 'Everything has been decided. What you add, and what arrives from mail and other apps, waits here until you say where it goes.'}
             </EmptyState>
+          ) : !isDesktop ? (
+            <InboxList label={parked ? 'Later' : 'Inbox'} tasks={items} selected={selected} now={now} today={today} panel={panel && form ? { taskId: panel.task.id, node: form } : null} onSelect={(index) => { if (index !== selected) setPanel(null); setSelected(index); }} onAction={act} />
           ) : (
-            <>
-              <div className="lg:hidden">
-                <InboxList label={parked ? 'Later' : 'Inbox'} tasks={items} selected={selected} now={now} today={today} panel={panel && form ? { taskId: panel.task.id, node: form } : null} onSelect={(index) => { if (index !== selected) setPanel(null); setSelected(index); }} onAction={act} />
-              </div>
-              <div className="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_27rem] lg:items-start lg:gap-5">
-                <ul role="listbox" aria-label={parked ? 'Later' : 'Inbox'} className="max-h-[calc(100dvh-15rem)] divide-y divide-line overflow-y-auto rounded-xl border border-line bg-paper-raised dark:divide-edge dark:border-edge dark:bg-ink">
-                  {items.map((task, index) => {
-                    const isSelected = index === selected;
-                    const meta = [task.askedBy, task.repeat ? describeRepeat(task.repeat) : null].filter(Boolean).join(' · ');
-                    return (
-                      <li
-                        key={task.id}
-                        role="option"
-                        aria-selected={isSelected}
-                        onClick={() => { if (index !== selected) setPanel(null); setSelected(index); }}
-                        className={`cursor-pointer px-3.5 py-2.5 transition-colors ${isSelected ? 'bg-brand-soft/60 dark:bg-[#26282b]' : 'hover:bg-paper dark:hover:bg-[#232528]'}`}
-                      >
-                        <div className="flex items-baseline justify-between gap-3">
-                          <span className={`min-w-0 truncate text-sm ${isSelected ? 'font-semibold' : ''}`}>{task.title}</span>
-                          <Due date={task.dueDate} today={today} />
-                        </div>
-                        {meta && <p className="mt-0.5 truncate text-xs text-ink-muted">{meta}</p>}
-                      </li>
-                    );
-                  })}
-                </ul>
-                {current && (
-                  <aside aria-label="Selected item" className="sticky top-6 space-y-3 rounded-xl border border-line bg-paper p-5 dark:border-edge dark:bg-[#26282b]">
-                    <div className="flex items-start justify-between gap-3">
-                      <h2 className="min-w-0 text-lg font-semibold leading-snug [overflow-wrap:anywhere]">{current.title}</h2>
-                      <Due date={current.dueDate} today={today} />
-                    </div>
-                    {currentFacts.length > 0 && <p className="text-xs text-ink-muted">{currentFacts.join(' · ')}</p>}
-                    {current.lastUpdate && <p className="text-sm">{current.lastUpdate}</p>}
-                    {current.notes && <p className="max-h-56 overflow-y-auto whitespace-pre-wrap text-sm text-ink-muted [overflow-wrap:anywhere]">{current.notes}</p>}
-                    <SourceLinks taskId={current.id} />
-                    <div className="border-t border-line pt-1 dark:border-edge">
-                      {panel && form && panel.task.id === current.id ? (
-                        <div className="pt-2">{form}</div>
-                      ) : (
-                        <RowActions onAction={(action) => act(action, selected)} parked={parked} />
-                      )}
-                    </div>
-                  </aside>
-                )}
-              </div>
-            </>
+            <div className="grid grid-cols-[minmax(0,1fr)_27rem] items-start gap-5">
+              <ul role="listbox" aria-label={parked ? 'Later' : 'Inbox'} className="max-h-[calc(100dvh-15rem)] divide-y divide-line overflow-y-auto rounded-xl border border-line bg-paper-raised dark:divide-edge dark:border-edge dark:bg-ink">
+                {items.map((task, index) => {
+                  const isSelected = index === selected;
+                  const meta = [task.askedBy, task.repeat ? describeRepeat(task.repeat) : null].filter(Boolean).join(' · ');
+                  return (
+                    <li
+                      key={task.id}
+                      role="option"
+                      aria-selected={isSelected}
+                      onClick={() => { if (index !== selected) setPanel(null); setSelected(index); }}
+                      className={`cursor-pointer px-3.5 py-2.5 transition-colors ${isSelected ? 'bg-brand-soft/60 dark:bg-[#26282b]' : 'hover:bg-paper dark:hover:bg-[#232528]'}`}
+                    >
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className={`min-w-0 truncate text-sm ${isSelected ? 'font-semibold' : ''}`}>{task.title}</span>
+                        <Due date={task.dueDate} today={today} />
+                      </div>
+                      {meta && <p className="mt-0.5 truncate text-xs text-ink-muted">{meta}</p>}
+                    </li>
+                  );
+                })}
+              </ul>
+              {current && (
+                <aside aria-label="Selected item" className="sticky top-6 space-y-3 rounded-xl border border-line bg-paper p-5 dark:border-edge dark:bg-[#26282b]">
+                  <div className="flex items-start justify-between gap-3">
+                    <h2 className="min-w-0 text-lg font-semibold leading-snug [overflow-wrap:anywhere]">{current.title}</h2>
+                    <Due date={current.dueDate} today={today} />
+                  </div>
+                  {currentFacts.length > 0 && <p className="text-xs text-ink-muted">{currentFacts.join(' · ')}</p>}
+                  {current.lastUpdate && <p className="text-sm">{current.lastUpdate}</p>}
+                  {current.notes && <p className="max-h-56 overflow-y-auto whitespace-pre-wrap text-sm text-ink-muted [overflow-wrap:anywhere]">{current.notes}</p>}
+                  <SourceLinks taskId={current.id} />
+                  <div className="border-t border-line pt-1 dark:border-edge">
+                    {panel && form && panel.task.id === current.id ? (
+                      <div className="pt-2">{form}</div>
+                    ) : (
+                      <RowActions onAction={(action) => act(action, selected)} parked={parked} />
+                    )}
+                  </div>
+                </aside>
+              )}
+            </div>
           )}
         </>
       )}

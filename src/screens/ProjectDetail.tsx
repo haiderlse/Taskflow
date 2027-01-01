@@ -18,7 +18,7 @@ import { Candidates } from '../components/project/Candidates';
 import { FIELD, SECONDARY, SECTION_TITLE } from '../components/ui';
 import { LinkedNotes } from '../components/notes/LinkedNotes';
 import { SupportsLine } from '../components/goals/SupportsLine';
-import { useProject } from '../api/projects';
+import { useProject, useProjects } from '../api/projects';
 import { useBrief, useSaveProject } from '../api/record';
 import { errorMessage, useReportError } from '../api/errors';
 import { useToday } from '../lib/useToday';
@@ -53,6 +53,7 @@ export default function ProjectDetail() {
   const tab = tabOf(useSearchParams()[0].get('tab'));
   const areaNames = useAreaNames();
   const detail = useProject(id);
+  const allProjects = useProjects();
   const brief = useBrief(id);
   const save = useSaveProject();
   const report = useReportError();
@@ -70,14 +71,38 @@ export default function ProjectDetail() {
   }
   if (!detail.data) return <ScreenShell title="Project" back={{ to: '/projects', label: 'All projects' }}><Loading what="the project" lines={5} /></ScreenShell>;
   const { project, outcomes } = detail.data;
+  const parent = project.parentId ? allProjects.data?.find((p) => p.id === project.parentId) ?? null : null;
+  const subProjects = (allProjects.data ?? []).filter((p) => p.parentId === project.id && p.status !== 'archived');
   const status = [areaNames[project.area], project.status !== 'active' ? PROJECT_STATUS_LABELS[project.status] : '', project.targetDate ? `target ${formatDay(project.targetDate, today)}` : ''].filter(Boolean).join(' · ');
   const saveBrief = (patch: Parameters<typeof save.mutate>[0]['patch'], done: () => void) => save.mutate({ id, patch }, { onSuccess: done, onError: report('update the project') });
   return (
-    <ScreenShell title={project.name} back={{ to: '/projects', label: 'All projects' }} actions={<Link to={`/dashboard?project=${id}`} className={SECONDARY}>Dashboard</Link>}>
+    <ScreenShell
+      title={project.name}
+      back={parent ? { to: `/projects/${parent.id}`, label: parent.name } : { to: '/projects', label: 'All projects' }}
+      actions={<Link to={`/dashboard?project=${id}`} className={SECONDARY}>Dashboard</Link>}
+    >
       <section aria-label="Where it stands" className="space-y-1.5">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1"><RagBadge rag={project.rag} /><span className="text-sm text-ink-muted">{status}</span></p>
         {project.nextMove && <p className="text-lg [overflow-wrap:anywhere]"><span className="text-ink-muted">Next: </span>{project.nextMove}</p>}
       </section>
+      {subProjects.length > 0 && (
+        <section aria-label="Sub-projects" className="space-y-2 rounded-xl border border-line bg-paper p-3.5 dark:border-edge dark:bg-[#26282b]">
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{`Sub-projects · ${subProjects.length}`}</h2>
+          <ul className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+            {subProjects.map((sub) => (
+              <li key={sub.id}>
+                <Link to={`/projects/${sub.id}`} className="flex items-center justify-between gap-2 rounded-lg border border-line bg-paper-raised px-3 py-2 text-sm transition-colors hover:bg-paper dark:border-edge dark:bg-ink dark:hover:bg-wash/25">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <RagBadge rag={sub.rag} />
+                    <span className="truncate font-medium">{sub.name}</span>
+                  </span>
+                  <span className="shrink-0 text-xs tabular-nums text-ink-muted">{`${sub.openTasks} open`}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <nav aria-label="Project pages" className="flex gap-1 border-b border-line dark:border-edge">
         {TABS.map((item) => (
           <Link key={item.id} to={item.id === 'tasks' ? '?' : `?tab=${item.id}`} replace aria-current={tab === item.id ? 'page' : undefined} className={tabClass(tab === item.id)}>{item.label}</Link>

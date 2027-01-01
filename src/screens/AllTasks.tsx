@@ -10,7 +10,7 @@ import { useTaskPanel } from '../components/tasks/TaskPanel';
 import { ViewSwitch, isTaskView, type TaskView } from '../components/tasks/ViewSwitch';
 import { Board } from '../components/board/Board';
 import { MonthCalendar } from '../components/calendar/MonthCalendar';
-import { QUIET, plural } from '../components/ui';
+import { QUIET, SMALL_FIELD, chip, plural } from '../components/ui';
 import { useOpenTasks } from '../api/tasks';
 import { useProjects } from '../api/projects';
 import { useSettings } from '../api/settings';
@@ -21,7 +21,24 @@ import { AREAS, OPEN_STATUSES, type Area, type Task } from '../shared/exec/schem
 import { isMonth, monthOf } from '../shared/exec/calendarGrid';
 import { TASK_TYPES, TYPE_LABELS, areaOf } from '../shared/exec/categories';
 import { useAreaNames } from '../api/areas';
-import { filterCounts, groupOpenTasks, inboxSplit, isTaskFilter, matchesFilter, matchesSearch, type TaskFilter, type TaskGroup } from '../shared/exec/allTasks';
+import { GROUP_BY_LABELS, TASK_GROUP_MODES, filterCounts, groupTasksBy, inboxSplit, isTaskFilter, isTaskGroupBy, matchesFilter, matchesSearch, type TaskFilter, type TaskGroup, type TaskGroupBy } from '../shared/exec/allTasks';
+
+const FOLD_KEY = 'taskflow:folded-groups';
+function readFolded(): Set<string> {
+  try {
+    const raw = localStorage.getItem(FOLD_KEY);
+    return raw ? new Set(JSON.parse(raw) as string[]) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+function writeFolded(keys: Set<string>) {
+  try {
+    localStorage.setItem(FOLD_KEY, JSON.stringify([...keys]));
+  } catch {
+    // ignore storage quota / privacy mode
+  }
+}
 
 /** `none` in the address means tasks with no area, or no type. */
 const NONE = 'none';
@@ -54,17 +71,23 @@ export default function AllTasks() {
   // The / key brings the cursor along.
   const searching = (useLocation().state as { search?: boolean } | null)?.search === true;
   const [archivedOpen, setArchivedOpen] = useState(false);
+  const [folded, setFolded] = useState<Set<string>>(() => readFolded());
   const area = known(params.get('area'), AREAS);
   const type = known(params.get('type'), TASK_TYPES);
   const viewName = params.get('view');
   const shape: TaskView = isTaskView(viewName) ? viewName : 'list';
+  const groupName = params.get('group');
+  const groupBy: TaskGroupBy = isTaskGroupBy(groupName) ? groupName : 'project';
+  const showLaterParam = params.get('later') === '1';
   const month = isMonth(params.get('month')) ? (params.get('month') as string) : monthOf(today);
-  const view = (next: { filter?: TaskFilter; q?: string; area?: string; type?: string; shape?: TaskView; month?: string }) => {
-    const merged = { filter, q: query, area, type, shape, month, ...next };
+  const view = (next: { filter?: TaskFilter; q?: string; area?: string; type?: string; shape?: TaskView; month?: string; group?: TaskGroupBy; later?: boolean }) => {
+    const merged = { filter, q: query, area, type, shape, month, group: groupBy, later: showLaterParam, ...next };
     const calendar = merged.shape === 'calendar';
     const kept = {
       ...(merged.shape === 'list' ? {} : { view: merged.shape }),
       ...(calendar && merged.month !== monthOf(today) ? { month: merged.month } : {}),
+      ...(merged.group === 'project' ? {} : { group: merged.group }),
+      ...(merged.later ? { later: '1' } : {}),
       ...(merged.filter === 'all' ? {} : { filter: merged.filter }),
       ...(merged.q ? { q: merged.q } : {}),
       ...(merged.area ? { area: merged.area } : {}),
@@ -98,8 +121,13 @@ export default function AllTasks() {
       matchesSearch(task, task.projectId ? (byId.get(task.projectId)?.name ?? '') : '', query) && (area === '' || areaKey(task) === area) && (type === '' || (task.type ?? NONE) === type),
     [byId, areaKey, query, area, type]
   );
-  const shown = useMemo(() => all.filter((task) => matchesFilter(task, filter, today, week) && narrows(task)), [all, narrows, filter, today, week]);
-  const groups = useMemo(() => groupOpenTasks(shown, refs, today), [shown, refs, today]);
+  const laterCount = useMemo(() => all.filter((task) => task.status === 'later').length, [all]);
+  const hidingLater = shape === 'list' && filter === 'all' && query.trim() === '' && groupBy !== 'status' && !showLaterParam;
+  const shown = useMemo(
+    () => all.filter((task) => matchesFilter(task, filter, today, week) && narrows(task) && (!hidingLater || task.status !== 'later')),
+    [all, narrows, filter, today, week, hidingLater]
+  );
+  const groups = useMemo(() => groupTasksBy(shown, refs, today, week, groupBy, areaNames), [shown, refs, today, week, groupBy, areaNames]);
   // The board and the calendar show live projects only; the archived ones keep their block on the list.
   const isLive = useCallback((task: Task): boolean => task.projectId === null || byId.get(task.projectId)?.status !== 'archived', [byId]);
   const current = useMemo(() => shown.filter((task) => OPEN_STATUSES.includes(task.status) && isLive(task)), [shown, isLive]);
@@ -113,6 +141,10 @@ export default function AllTasks() {
       (area === '' || milestone.area === area) && words.every((word) => `${milestone.title} ${milestone.projectName}`.toLowerCase().includes(word));
   }, [filter, type, query, area]);
   const projectName = useCallback((task: Task): string | null => (task.projectId ? (byId.get(task.projectId)?.name ?? null) : null), [byId]);
+  const projectOf = useCallback((task: Task) => {
+    const name = task.projectId ? byId.get(task.projectId)?.name : undefined;
+    return task.projectId && name ? { id: task.projectId, name } : null;
+  }, [byId]);
   const openTask = (taskId: string) => {
     const task = all.find((other) => other.id === taskId);
     if (task) panel.open(task);
@@ -122,6 +154,25 @@ export default function AllTasks() {
   const live = groups.filter((group) => !group.archived);
   const archived = groups.filter((group) => group.archived);
   const narrowed = filter !== 'all' || query.trim() !== '' || area !== '' || type !== '';
+  const allFolded = live.length > 0 && live.every((group) => folded.has(group.key));
+  const toggleGroup = (key: string) => {
+    setFolded((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      writeFolded(next);
+      return next;
+    });
+  };
+  const toggleAllGroups = () => {
+    setFolded((prev) => {
+      const next = new Set(prev);
+      if (allFolded) for (const group of live) next.delete(group.key);
+      else for (const group of live) next.add(group.key);
+      writeFolded(next);
+      return next;
+    });
+  };
   const clear = () => {
     setDraft('');
     setParams(shape === 'list' ? {} : { view: shape }, { replace: true });
@@ -130,8 +181,13 @@ export default function AllTasks() {
     <TaskGroupSection
       key={group.key}
       group={group}
+      compact
+      expanded={narrowed || !folded.has(group.key)}
+      onToggle={toggleGroup}
+      expandRows={narrowed}
+      projectOf={groupBy === 'project' ? undefined : projectOf}
       addContext={group.archived || !group.projectId ? null : (byId.get(group.projectId)?.context ?? null)}
-      note={group.key === 'inbox' && !narrowed && split.inProjects > 0 ? `Your Inbox holds ${split.total}. ${split.loose === 1 ? 'This one has' : `These ${split.loose} have`} no project yet; the other ${split.inProjects} ${split.inProjects === 1 ? 'is' : 'are'} listed under ${split.inProjects === 1 ? 'its own' : 'theirs'}.` : null}
+      note={group.key === 'inbox' && !narrowed && split.inProjects > 0 ? `${split.loose} loose · ${split.inProjects} in projects (${split.total} total in Inbox)` : null}
       today={today}
     />
   );
@@ -144,21 +200,53 @@ export default function AllTasks() {
       {tasks.data && (
         <>
           <TaskFilters filter={filter} counts={counts} query={draft} facets={facets} focusSearch={searching} onClear={clear} onFilter={(next) => view({ filter: next })} onQuery={(q) => { setDraft(q); view({ q }); }} />
+          {shape === 'list' && all.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex items-center gap-2 text-ink-muted">
+                  <span>Group by</span>
+                  <select aria-label="Group by" value={groupBy} onChange={(event) => view({ group: event.target.value as TaskGroupBy })} className={SMALL_FIELD}>
+                    {TASK_GROUP_MODES.map((mode) => (
+                      <option key={mode} value={mode}>{GROUP_BY_LABELS[mode]}</option>
+                    ))}
+                  </select>
+                </label>
+                {filter === 'all' && query.trim() === '' && groupBy !== 'status' && laterCount > 0 && (
+                  <button
+                    type="button"
+                    aria-pressed={showLaterParam}
+                    onClick={() => view({ later: !showLaterParam })}
+                    className={chip(showLaterParam)}
+                  >
+                    {showLaterParam ? 'Showing later' : 'Hide later'}
+                    <span className="tabular-nums">{laterCount}</span>
+                  </button>
+                )}
+              </div>
+              {live.length > 1 && !narrowed && (
+                <button type="button" onClick={toggleAllGroups} className={QUIET}>
+                  {allFolded ? 'Expand all' : 'Collapse all'}
+                </button>
+              )}
+            </div>
+          )}
           {all.length === 0 && <EmptyState title="Nothing is open.">Tasks from every project come together here. Add task (or the C key) starts the list.</EmptyState>}
           {shape === 'list' && all.length > 0 && groups.length === 0 && (
             <p className="text-ink-muted">
-              No open task matches.{' '}
-              <button type="button" onClick={clear} className={QUIET}>Show all tasks</button>
+              {hidingLater && laterCount > 0 ? `${plural(laterCount, 'later task')} hidden. ` : 'No open task matches. '}
+              <button type="button" onClick={hidingLater && laterCount > 0 ? () => view({ later: true }) : clear} className={QUIET}>
+                {hidingLater && laterCount > 0 ? 'Show later tasks' : 'Show all tasks'}
+              </button>
             </p>
           )}
           {shape === 'board' && all.length > 0 && <Board tasks={current} keepDone={keepDone} today={today} timeZone={settings?.timezone ?? 'UTC'} projectName={projectName} onOpen={openTask} />}
           {shape === 'calendar' && all.length > 0 && <MonthCalendar month={month} today={today} weekStartDay={weekStartDay} tasks={current} keepMilestone={keepMilestone} ready={ready} onMonth={(next) => view({ month: next })} onOpen={openTask} />}
           {shape !== 'list' && shelved > 0 && <p className="text-sm text-ink-muted">{`${plural(shelved, 'open task')} in archived projects ${shelved === 1 ? 'is' : 'are'} on the List.`}</p>}
-          {shape === 'list' && <div className="space-y-7">{live.map(section)}</div>}
+          {shape === 'list' && <div className="space-y-5">{live.map(section)}</div>}
           {shape === 'list' && archived.length > 0 && (
             <details open={archivedOpen || (narrowed && live.length === 0)} onToggle={(event) => setArchivedOpen(event.currentTarget.open)}>
               <summary className="cursor-pointer text-sm text-ink-muted">{`Archived projects · ${plural(total(archived), 'open task')}`}</summary>
-              <div className="mt-4 space-y-6">{archived.map(section)}</div>
+              <div className="mt-4 space-y-5">{archived.map(section)}</div>
             </details>
           )}
         </>

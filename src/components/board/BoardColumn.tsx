@@ -37,7 +37,11 @@ export function BoardColumn({ column, folded, onFold, state = null, onDropCard, 
       onDragOver={onDragOver}
       onDragLeave={() => setOver(false)}
       onDrop={onDrop}
-      className={`flex w-[17rem] shrink-0 snap-start flex-col rounded-xl border bg-paper p-2 xl:w-auto xl:min-w-[13rem] xl:flex-1 dark:bg-wash/10 ${over ? 'border-brand ring-2 ring-brand-soft dark:border-paper dark:ring-paper/20' : 'border-line dark:border-edge'}`}
+      className={`flex snap-start flex-col rounded-xl border bg-paper p-2 dark:bg-wash/10 ${
+        folded
+          ? 'w-auto shrink-0 self-start'
+          : 'w-[15rem] shrink-0 lg:w-auto lg:min-w-0 lg:flex-1'
+      } ${over ? 'border-brand ring-2 ring-brand-soft dark:border-paper dark:ring-paper/20' : 'border-line dark:border-edge'}`}
     >
       <h2 className="px-1 text-sm font-semibold">
         {onFold ? (

@@ -44,7 +44,7 @@ export function Board({ tasks, keepDone, today, timeZone, projectName, onOpen }:
 
   return (
     <>
-      <div role="group" aria-label="Board" className="relative flex snap-x gap-3 overflow-x-auto pb-3">
+      <div role="group" aria-label="Board" className="relative flex snap-x gap-2.5 overflow-x-auto pb-3">
         {columns.map((column) => {
           const isDone = column.id === 'done';
           return (
@@ -63,7 +63,7 @@ export function Board({ tasks, keepDone, today, timeZone, projectName, onOpen }:
           );
         })}
       </div>
-      <p className="text-sm text-ink-muted">Drag a card to another column, or use its Move to menu. Dropped tasks are not shown.</p>
+      <p className="text-xs text-ink-muted">Drag a card to another column, or hover it and click ••• to move. Dropped tasks are not shown.</p>
       {delegating && (
         <Overlay label={`Delegate "${delegating.title}"`} onClose={cancelDelegate}>
           <div className="px-4 pb-4">

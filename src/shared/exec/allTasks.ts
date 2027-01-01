@@ -6,6 +6,16 @@ import { TYPE_LABELS } from './categories';
 export const TASK_FILTERS = ['all', 'overdue', 'today', 'this_week', 'waiting', 'recurring', 'no_project'] as const;
 export type TaskFilter = (typeof TASK_FILTERS)[number];
 
+export const TASK_GROUP_MODES = ['project', 'due', 'status', 'area'] as const;
+export type TaskGroupBy = (typeof TASK_GROUP_MODES)[number];
+export const GROUP_BY_LABELS: Record<TaskGroupBy, string> = {
+  project: 'Project',
+  due: 'Due date',
+  status: 'Status',
+  area: 'Area',
+};
+export const isTaskGroupBy = (value: string | null): value is TaskGroupBy => TASK_GROUP_MODES.includes(value as TaskGroupBy);
+
 export const FILTER_LABELS: Record<TaskFilter, string> = {
   all: 'All',
   overdue: 'Late',
@@ -21,7 +31,7 @@ export const isTaskFilter = (value: string | null): value is TaskFilter => TASK_
 /** The first and last day of the planning week. */
 export type WeekSpan = { start: string; end: string };
 
-export type ProjectRef = { id: string; name: string; status: string };
+export type ProjectRef = { id: string; name: string; status: string; area?: string };
 
 export type TaskGroup = {
   /** `inbox`, `none`, or the project's id. */
@@ -95,6 +105,96 @@ export function groupOpenTasks(tasks: readonly Task[], projects: readonly Projec
   });
   const rank = (group: TaskGroup): number => (group.key === 'inbox' ? 0 : group.key === 'none' ? 1 : group.archived ? 3 : 2);
   return groups.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+}
+
+function makeGroup(key: string, name: string, list: Task[], today: string, extra?: { projectId?: string | null; archived?: boolean }): TaskGroup {
+  return {
+    key,
+    name,
+    projectId: extra?.projectId ?? null,
+    archived: extra?.archived ?? false,
+    tasks: [...list].sort(byUrgency),
+    overdue: list.filter((task) => overdue(task, today)).length,
+    dueToday: list.filter((task) => dueToday(task, today)).length,
+  };
+}
+
+/** Group open tasks by project (with urgent projects first), due date, status, or area. */
+export function groupTasksBy(
+  tasks: readonly Task[],
+  projects: readonly ProjectRef[],
+  today: string,
+  week: WeekSpan,
+  mode: TaskGroupBy,
+  areaNames: Record<string, string> = {}
+): TaskGroup[] {
+  const open = tasks.filter(isOpen);
+  const byId = new Map(projects.map((project) => [project.id, project]));
+
+  if (mode === 'project') {
+    const groups = groupOpenTasks(open, projects, today);
+    const rank = (group: TaskGroup): number => {
+      if (group.archived) return 4;
+      if (group.key === 'inbox') return 0;
+      if (group.overdue > 0 || group.dueToday > 0) return 1;
+      if (group.key === 'none') return 3;
+      return 2;
+    };
+    return groups.sort((a, b) => rank(a) - rank(b) || b.overdue - a.overdue || b.dueToday - a.dueToday || a.name.localeCompare(b.name));
+  }
+
+  if (mode === 'due') {
+    const order = ['late', 'today', 'week', 'upcoming', 'none'] as const;
+    const names: Record<(typeof order)[number], string> = {
+      late: 'Late',
+      today: 'Today',
+      week: 'This week',
+      upcoming: 'Upcoming',
+      none: 'No due date',
+    };
+    const buckets = new Map<string, Task[]>();
+    for (const task of open) {
+      const key =
+        task.dueDate === null
+          ? 'none'
+          : task.dueDate < today
+            ? 'late'
+            : task.dueDate === today
+              ? 'today'
+              : task.dueDate <= week.end
+                ? 'week'
+                : 'upcoming';
+      buckets.set(key, [...(buckets.get(key) ?? []), task]);
+    }
+    return order.filter((key) => buckets.has(key)).map((key) => makeGroup(`due:${key}`, names[key], buckets.get(key)!, today));
+  }
+
+  if (mode === 'status') {
+    const order: Task['status'][] = ['this_week', 'waiting', 'delegated', 'inbox', 'later'];
+    const labels: Record<string, string> = {
+      this_week: 'This week',
+      waiting: 'Waiting',
+      delegated: 'Delegated',
+      inbox: 'Inbox',
+      later: 'Later',
+    };
+    const buckets = new Map<string, Task[]>();
+    for (const task of open) {
+      buckets.set(task.status, [...(buckets.get(task.status) ?? []), task]);
+    }
+    return order.filter((key) => buckets.has(key)).map((key) => makeGroup(`status:${key}`, labels[key] ?? key, buckets.get(key)!, today));
+  }
+
+  // area
+  const buckets = new Map<string, Task[]>();
+  for (const task of open) {
+    const project = task.projectId ? byId.get(task.projectId) : undefined;
+    const area = project?.area ?? 'none';
+    buckets.set(area, [...(buckets.get(area) ?? []), task]);
+  }
+  return [...buckets.entries()]
+    .map(([area, list]) => makeGroup(`area:${area}`, area === 'none' ? 'No area' : (areaNames[area] ?? area), list, today))
+    .sort((a, b) => (a.key === 'area:none' ? 1 : b.key === 'area:none' ? -1 : b.overdue - a.overdue || a.name.localeCompare(b.name)));
 }
 
 /** How many open tasks each quick filter holds. */

@@ -52,6 +52,7 @@ export const PROJECT_EVENT_KINDS: Readonly<Record<string, EventKind>> = {
   status: 'status_changed',
   rag: 'status_changed',
   area: 'moved',
+  parentId: 'moved',
   sortOrder: 'moved',
   startDate: 'due_set',
   targetDate: 'due_set',
@@ -81,6 +82,10 @@ export function patchProject(db: Database.Database, id: string, patch: ProjectPa
   if (!current) return null;
   if (!startsByTarget({ ...current, ...patch })) {
     throw new ApiError(400, 'VALIDATION', 'startDate must not be after targetDate; send both dates to move the project');
+  }
+  if (patch.parentId !== undefined && patch.parentId !== null) {
+    if (patch.parentId === id) throw new ApiError(400, 'VALIDATION', 'a project cannot be its own parent');
+    if (!getProject(db, patch.parentId)) throw new ApiError(400, 'VALIDATION', 'parent project not found');
   }
   return db.transaction(() => {
     updateRow(db, 'projects', id, { ...patch, updatedAt: ctx.now });

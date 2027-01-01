@@ -36,12 +36,17 @@ export default function Dashboard() {
   const wanted = params.get('project');
   // A project that is not there falls back to everything, as a filter does.
   const only = projects.data?.find((project) => project.id === wanted) ?? null;
-  const cards = (portfolio.data?.areas ?? []).flatMap((group) => group.cards).filter((card) => only === null || card.project.id === only.id);
+  const scopeIds = useMemo(() => {
+    if (!only) return null;
+    const kids = (projects.data ?? []).filter((project) => project.parentId === only.id).map((project) => project.id);
+    return new Set([only.id, ...kids]);
+  }, [only, projects.data]);
+  const cards = (portfolio.data?.areas ?? []).flatMap((group) => group.cards).filter((card) => scopeIds === null || scopeIds.has(card.project.id));
   const clock = useMemo((): Clock => ({ today, weekStartDay, timeZone: settings?.timezone ?? 'UTC' }), [today, weekStartDay, settings]);
 
   const view = useMemo(() => {
     if (!open.data || !done.data || !projects.data || !enabled) return null;
-    const mine = (tasks: readonly Task[]) => (only === null ? tasks : tasks.filter((task) => task.projectId === only.id));
+    const mine = (tasks: readonly Task[]) => (scopeIds === null ? tasks : tasks.filter((task) => task.projectId !== null && scopeIds.has(task.projectId)));
     const openTasks = mine(open.data);
     const doneTasks = mine(done.data);
     const top = openByProject(openTasks, projects.data);
@@ -55,7 +60,7 @@ export default function Dashboard() {
       owners: openByOwner(openTasks).map((row): BarRow => ({ key: row.key, label: row.label, value: row.count })),
       waiting: waitingAges(openTasks, clock),
     };
-  }, [open.data, done.data, projects.data, clock, enabled, areaNames, only]);
+  }, [open.data, done.data, projects.data, clock, enabled, areaNames, scopeIds]);
 
   return (
     <ScreenShell title="Dashboard" back={{ to: '/projects', label: 'All projects' }} subtitle="Counts of what is open, what is late and what got finished. Nothing here is a score.">

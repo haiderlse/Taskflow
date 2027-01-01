@@ -118,6 +118,7 @@ export const PROJECT_RECORD_DEFAULTS = {
   startDate: null,
   targetDate: null,
   nextMove: '',
+  parentId: null,
   people: [],
   links: [],
   sortOrder: null,

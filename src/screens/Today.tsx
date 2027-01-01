@@ -37,7 +37,6 @@ export default function Today() {
       }
     >
       {settings.isError && <LoadError what="the schedule" error={settings.error} onRetry={() => void settings.refetch()} />}
-      {ready && <DueToday today={today} />}
       {day.isError && <LoadError what="today" error={day.error} onRetry={() => void day.refetch()} />}
       {tomorrow.isError && <LoadError what="tomorrow" error={tomorrow.error} onRetry={() => void tomorrow.refetch()} />}
       {!loaded && !settings.isError && !day.isError && <Loading what="today" lines={4} />}
@@ -45,6 +44,11 @@ export default function Today() {
         <>
           <OneThing mode={mode} settings={loaded.settings} view={loaded.view} tomorrow={tomorrow.isSuccess ? { date: next, mustShip: tomorrow.data.mustShip } : null} />
           <Secondaries date={loaded.view.date} secondaries={loaded.view.secondaries} />
+        </>
+      )}
+      {ready && <DueToday today={today} />}
+      {loaded && mode && (
+        <>
           <Waiting today={loaded.view.date} workDays={loaded.settings.workDays} waiting={loaded.view.waiting} />
           <NoticePrompt />
         </>
